@@ -89,7 +89,10 @@ export function FormulaSandboxModal({
         });
         detectedGroups.forEach((groupName) => {
             const firstOption = parameters.find((p) => p.group === groupName);
-            initial[groupName] = firstOption ? Number(firstOption.value) : 0;
+            initial[groupName] =
+                firstOption?.type === 'text'
+                    ? String(firstOption.value)
+                    : Number(firstOption?.value) || 0;
         });
         return initial;
     };
@@ -113,9 +116,13 @@ export function FormulaSandboxModal({
     };
 
     const handleParameterChange = (groupName: string, selectedValue: string) => {
+        const param = parameters.find((p) => p.group === groupName);
         setValues((prev) => ({
             ...prev,
-            [groupName]: Number(selectedValue) || 0,
+            [groupName]:
+                param?.type === 'text'
+                    ? selectedValue
+                    : Number(selectedValue) || 0,
         }));
     };
 
@@ -336,7 +343,9 @@ export function FormulaSandboxModal({
                                                         >
                                                             {groupOptions.map((opt) => (
                                                                 <option key={opt.id} value={String(opt.value)}>
-                                                                    {opt.name} ({opt.type === 'percentage' ? `${opt.value}%` : opt.value})
+                                                                    {opt.type === 'text'
+                                                                        ? opt.name
+                                                                        : `${opt.name} (${opt.type === 'percentage' ? `${opt.value}%` : opt.value})`}
                                                                 </option>
                                                             ))}
                                                         </select>

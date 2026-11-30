@@ -84,20 +84,19 @@ export function QuoteServiceSheetBlock({
         });
     });
 
-    // Inyectar el valor numérico del parámetro de servicio al scope de Math.js
+    // Inyectar el valor del parámetro de servicio al scope de Math.js (preservando texto si type === 'text')
     referencedServiceParamGroups.forEach((pg) => {
         const userVal = variablesValues[pg.group];
-        const defaultVal = pg.items[0]?.value ?? 0;
-        values[pg.group] = userVal !== undefined && userVal !== ''
-            ? Number(userVal) || 0
-            : Number(defaultVal) || 0;
+        const rawVal = userVal !== undefined && userVal !== '' ? userVal : (pg.items[0]?.value ?? 0);
+        values[pg.group] = pg.items[0]?.type === 'text' ? String(rawVal) : (Number(rawVal) || 0);
     });
 
     if (designParameters) {
         Object.entries(designParameters).forEach(([k, val]) => {
-            // Parámetros globales de diseño (como project_category) se inyectan a Math.js
+            // Parámetros globales de diseño se inyectan a Math.js
             if (val !== undefined && val !== '' && !k.endsWith('_label') && !k.endsWith('_id')) {
-                values[k] = Number(val) || 0;
+                const paramDef = availableParameters.find((p) => p.group === k);
+                values[k] = paramDef?.type === 'text' ? String(val) : (Number(val) || 0);
             }
         });
     }
@@ -317,6 +316,7 @@ export function QuoteServiceSheetBlock({
                                 const selectedVal = variablesValues[col.group] !== undefined && variablesValues[col.group] !== ''
                                     ? String(variablesValues[col.group])
                                     : String(col.items[0]?.value ?? '0');
+                                const selectedOpt = col.items.find((item) => String(item.value) === selectedVal) ?? col.items[0];
 
                                 return (
                                     <div
@@ -328,7 +328,7 @@ export function QuoteServiceSheetBlock({
                                             onChange={(e) =>
                                                 onChangeVariable(service.id, col.group, e.target.value)
                                             }
-                                            className="w-full max-w-[8.5rem] text-center font-mono font-bold text-xs bg-transparent border-b-2 border-dashed border-[#2684a8]/50 hover:border-primary focus:border-primary focus:outline-hidden p-0.5 text-foreground transition-colors cursor-pointer"
+                                            className="w-full max-w-[9.5rem] text-center font-mono font-bold text-xs bg-transparent border-b-2 border-dashed border-[#2684a8]/50 hover:border-primary focus:border-primary focus:outline-hidden p-0.5 text-foreground transition-colors cursor-pointer"
                                             title={`Seleccionar ${col.label}`}
                                         >
                                             {col.items.map((opt) => (
@@ -337,10 +337,19 @@ export function QuoteServiceSheetBlock({
                                                     value={String(opt.value)}
                                                     className="bg-popover text-popover-foreground text-xs"
                                                 >
-                                                    {opt.name} ({Number(opt.value).toLocaleString('en-US', { minimumFractionDigits: 0 })} Bs.)
+                                                    {opt.type === 'text'
+                                                        ? opt.name
+                                                        : opt.type === 'percentage'
+                                                          ? `${opt.name} (${opt.value}%)`
+                                                          : `${opt.name} (${Number(opt.value).toLocaleString('en-US', { minimumFractionDigits: 0 })} Bs.)`}
                                                 </option>
                                             ))}
                                         </select>
+                                        {selectedOpt?.description && (
+                                            <span className="mt-1 text-[10px] font-sans font-normal text-muted-foreground whitespace-pre-line leading-tight">
+                                                {selectedOpt.description}
+                                            </span>
+                                        )}
                                     </div>
                                 );
                             }

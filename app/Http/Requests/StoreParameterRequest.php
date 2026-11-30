@@ -37,6 +37,8 @@ class StoreParameterRequest extends FormRequest
      */
     public function rules(): array
     {
+        $isText = $this->input('type') === 'text';
+
         return [
             'group' => [
                 'required',
@@ -52,9 +54,9 @@ class StoreParameterRequest extends FormRequest
                 'max:100',
                 Rule::unique('parameters', 'name')->where(fn ($query) => $query->where('group', $this->input('group'))),
             ],
-            'type' => ['required', 'string', Rule::in(['number', 'percentage'])],
-            'value' => ['required', 'numeric', 'min:0'],
-            'description' => ['nullable', 'string', 'max:255'],
+            'type' => ['required', 'string', Rule::in(['number', 'percentage', 'text'])],
+            'value' => $isText ? ['required', 'string', 'max:100'] : ['required', 'numeric', 'min:0'],
+            'description' => ['nullable', 'string', 'max:500'],
             'is_active' => ['boolean'],
         ];
     }
@@ -76,11 +78,13 @@ class StoreParameterRequest extends FormRequest
             'name.max' => 'El nombre no debe superar los 100 caracteres.',
             'name.unique' => 'Ya existe un parámetro con este nombre en este grupo.',
             'type.required' => 'El tipo de parámetro es obligatorio.',
-            'type.in' => 'El tipo de parámetro debe ser número o porcentaje.',
+            'type.in' => 'El tipo de parámetro debe ser número, porcentaje o texto.',
             'value.required' => 'El valor es obligatorio.',
+            'value.string' => 'El valor debe ser una cadena de texto válida.',
+            'value.max' => 'El valor no debe superar los 100 caracteres.',
             'value.numeric' => 'El valor debe ser numérico.',
             'value.min' => 'El valor no puede ser menor a 0.',
-            'description.max' => 'La descripción no debe superar los 255 caracteres.',
+            'description.max' => 'La descripción no debe superar los 500 caracteres.',
             'is_active.boolean' => 'El estado activo debe ser verdadero o falso.',
         ];
     }

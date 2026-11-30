@@ -237,11 +237,16 @@ export function ParameterDialog({
                                         id="param-type"
                                         name="type"
                                         value={paramType}
-                                        onChange={(e) => setParamType(e.target.value as 'number' | 'percentage')}
+                                        onChange={(e) =>
+                                            setParamType(
+                                                e.target.value as 'number' | 'percentage' | 'text'
+                                            )
+                                        }
                                         className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-xs text-foreground shadow-xs focus:border-primary focus:ring-1 focus:ring-primary"
                                     >
                                         <option value="number">Numérico (Monto fijo o factor)</option>
                                         <option value="percentage">Porcentaje (%)</option>
+                                        <option value="text">Texto (ej. contado, 2_pagos)</option>
                                     </select>
                                     <InputError message={errors.type} className="mt-1" />
                                 </div>
@@ -252,16 +257,24 @@ export function ParameterDialog({
                                             Valor
                                         </Label>
                                         <span className="text-[10px] text-muted-foreground font-mono">
-                                            {paramType === 'percentage' ? '%' : 'número'}
+                                            {paramType === 'percentage'
+                                                ? '%'
+                                                : paramType === 'text'
+                                                  ? 'texto'
+                                                  : 'número'}
                                         </span>
                                     </div>
                                     <Input
                                         id="param-value"
                                         name="value"
-                                        type="number"
-                                        step="any"
-                                        defaultValue={parameterToEdit?.value !== undefined ? String(parameterToEdit.value) : '0'}
-                                        placeholder="0.00"
+                                        type={paramType === 'text' ? 'text' : 'number'}
+                                        step={paramType === 'text' ? undefined : 'any'}
+                                        defaultValue={
+                                            parameterToEdit?.value !== undefined
+                                                ? String(parameterToEdit.value)
+                                                : ''
+                                        }
+                                        placeholder={paramType === 'text' ? 'ej. contado, 2_pagos' : '0.00'}
                                         className="text-xs font-mono font-bold text-primary mt-1"
                                         required
                                     />
@@ -269,17 +282,18 @@ export function ParameterDialog({
                                 </div>
                             </div>
 
-                            {/* Descripción Opcional */}
+                            {/* Descripción Opcional (Multilínea) */}
                             <div>
                                 <Label htmlFor="param-description" className="text-xs font-semibold">
-                                    Descripción o Alcance (Opcional)
+                                    Descripción o Detalle (Opcional)
                                 </Label>
-                                <Input
+                                <textarea
                                     id="param-description"
                                     name="description"
+                                    rows={2}
                                     defaultValue={parameterToEdit?.description ?? ''}
-                                    placeholder="ej. Aplica para clientes con pago al contado o proyectos mayores a 300 m²"
-                                    className="text-xs text-foreground mt-1"
+                                    placeholder={'ej. (50% firma de contrato)\n(50% Presentación)'}
+                                    className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-xs text-foreground shadow-xs focus:border-primary focus:ring-1 focus:ring-primary focus:outline-hidden resize-y"
                                 />
                                 <InputError message={errors.description} className="mt-1" />
                             </div>

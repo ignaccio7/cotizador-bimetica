@@ -39,4 +39,5 @@ export interface ParameterItem {
     name: string;
     type: string;
     value: string | number;
+    description?: string | null;
 }

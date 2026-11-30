@@ -160,7 +160,10 @@ export function calculateQuoteBreakdown(
     eligibleTotalParams.forEach((param) => {
         const val = designParameters[param.group];
         if (val !== undefined && val !== '') {
-            totalScope[param.group] = parseFloat(String(val)) || 0;
+            totalScope[param.group] =
+                param.type === 'text'
+                    ? String(val)
+                    : parseFloat(String(val)) || 0;
 
             const isReferencedInFormula = new RegExp(`\\b${param.group}\\b`, 'i').test(totalFormula);
             if ((param.scope === 'total' || isReferencedInFormula) && !seenTotalGroups.has(param.group)) {

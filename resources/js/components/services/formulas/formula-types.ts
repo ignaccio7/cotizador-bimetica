@@ -25,7 +25,8 @@ export interface ParameterItem {
     group_label?: string | null;
     scope?: 'total' | 'global' | 'service';
     name: string;
-    type: 'number' | 'percentage';
+    type: 'number' | 'percentage' | 'text';
     value: string | number;
+    description?: string | null;
 }
 

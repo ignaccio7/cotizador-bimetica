@@ -60,7 +60,7 @@ class ServiceController extends Controller
             ->forServices()
             ->orderBy('group', 'asc')
             ->orderBy('name', 'asc')
-            ->get(['id', 'group', 'group_label', 'scope', 'name', 'type', 'value']);
+            ->get(['id', 'group', 'group_label', 'scope', 'name', 'type', 'value', 'description']);
 
         return Inertia::render('services/index', [
             'services' => $services,

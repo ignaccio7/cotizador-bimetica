@@ -6,6 +6,12 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import type { ParameterGroupOption, ParameterItem } from './parameter-dialog';
 
+const TYPE_LABELS: Record<ParameterItem['type'], string> = {
+    number: 'Numérico',
+    percentage: 'Porcentaje',
+    text: 'Texto',
+};
+
 interface ParameterTableProps {
     group: ParameterGroupOption;
     parameters: ParameterItem[];
@@ -138,10 +144,10 @@ export function ParameterTable({
                                         </td>
                                         <td className="px-4 py-3">
                                             <Badge variant="outline" className="text-[10px] uppercase font-mono">
-                                                {p.type}
+                                                {TYPE_LABELS[p.type] ?? p.type}
                                             </Badge>
                                         </td>
-                                        <td className="px-4 py-3 text-muted-foreground max-w-sm truncate">
+                                        <td className="px-4 py-3 text-muted-foreground max-w-sm whitespace-pre-line leading-snug">
                                             {p.description || '—'}
                                         </td>
                                         <td className="px-4 py-3 text-center">

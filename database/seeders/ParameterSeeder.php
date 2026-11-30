@@ -204,6 +204,28 @@ class ParameterSeeder extends Seeder
                 'value'       => 20.00,
                 'description' => 'Descuento corporativo máximo del 20%',
             ],
+
+            // ──────────────────────────────────────────────
+            // 4. Modalidad de Pago — Ámbito Servicio (Tipo Texto)
+            // ──────────────────────────────────────────────
+            [
+                'group'       => 'modalidad_pago',
+                'group_label' => 'Modalidad de Pago',
+                'scope'       => 'service',
+                'name'        => 'Al contado',
+                'type'        => 'text',
+                'value'       => 'contado',
+                'description' => "5% desc. (1 a 1000 m²)\n3% desc. (1001+ m²)",
+            ],
+            [
+                'group'       => 'modalidad_pago',
+                'group_label' => 'Modalidad de Pago',
+                'scope'       => 'service',
+                'name'        => '2 pagos (sin descuento)',
+                'type'        => 'text',
+                'value'       => '2_pagos',
+                'description' => "(50% firma de contrato)\n(50% Presentación)",
+            ],
         ];
 
         foreach ($parameters as $param) {

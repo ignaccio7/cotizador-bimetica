@@ -107,19 +107,18 @@ function PrintServiceBlock({
         });
     });
 
-    // Inyectar el valor numérico del parámetro de servicio al scope de Math.js
+    // Inyectar el valor del parámetro de servicio al scope de Math.js (preservando texto si type === 'text')
     referencedServiceParamGroups.forEach((pg) => {
         const userVal = varValues[pg.group];
-        const defaultVal = pg.items[0]?.value ?? 0;
-        values[pg.group] = userVal !== undefined && userVal !== ''
-            ? Number(userVal) || 0
-            : Number(defaultVal) || 0;
+        const rawVal = userVal !== undefined && userVal !== '' ? userVal : (pg.items[0]?.value ?? 0);
+        values[pg.group] = pg.items[0]?.type === 'text' ? String(rawVal) : (Number(rawVal) || 0);
     });
 
     if (designParameters) {
         Object.entries(designParameters).forEach(([k, val]) => {
             if (val !== undefined && val !== '' && !k.endsWith('_label') && !k.endsWith('_id')) {
-                values[k] = Number(val) || 0;
+                const paramDef = availableParameters.find((p) => p.group === k);
+                values[k] = paramDef?.type === 'text' ? String(val) : (Number(val) || 0);
             }
         });
     }
@@ -261,9 +260,16 @@ function PrintServiceBlock({
                             return (
                                 <div
                                     key={`prt-cell-param-${col.group}`}
-                                    className="p-1.5 flex items-center justify-center font-mono font-bold text-black text-center text-[9.5px]"
+                                    className="p-1.5 flex flex-col items-center justify-center text-black text-center leading-tight"
                                 >
-                                    {selectedOpt ? selectedOpt.name : '—'}
+                                    <span className="font-mono font-bold text-[9.5px]">
+                                        {selectedOpt ? selectedOpt.name : '—'}
+                                    </span>
+                                    {selectedOpt?.description && (
+                                        <span className="mt-0.5 text-[8.5px] font-normal text-gray-600 whitespace-pre-line leading-tight">
+                                            {selectedOpt.description}
+                                        </span>
+                                    )}
                                 </div>
                             );
                         }

@@ -34,7 +34,6 @@ class Parameter extends Model
     protected function casts(): array
     {
         return [
-            'value' => 'decimal:2',
             'is_active' => 'boolean',
         ];
     }
