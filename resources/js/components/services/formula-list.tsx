@@ -4,6 +4,7 @@ import { Calculator, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import formulasRoute from '@/routes/services/formulas';
+import { FormulaFlowModal } from './formulas/formula-flow-modal';
 import { FormulaForm } from './formulas/formula-form';
 import { FormulaCard } from './formulas/formula-item';
 import { FormulaSandboxModal } from './formulas/formula-sandbox-modal';
@@ -29,6 +30,7 @@ export function FormulaList({
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [editingFormula, setEditingFormula] = useState<FormulaItem | null>(null);
     const [testingFormula, setTestingFormula] = useState<FormulaItem | null>(null);
+    const [treeFormula, setTreeFormula] = useState<FormulaItem | null>(null);
 
     const handleStartCreate = () => {
         setEditingFormula(null);
@@ -118,6 +120,7 @@ export function FormulaList({
                                 onEdit={handleStartEdit}
                                 onDelete={handleDeleteFormula}
                                 onTest={(f) => setTestingFormula(f)}
+                                onInspectTree={(f) => setTreeFormula(f)}
                             />
                         ))}
                     </div>
@@ -130,6 +133,15 @@ export function FormulaList({
                     parameters={parameters}
                     open={Boolean(testingFormula)}
                     onOpenChange={(open) => !open && setTestingFormula(null)}
+                />
+
+                {/* Modal de Caminos de una Fórmula (if / ? :) */}
+                <FormulaFlowModal
+                    name={treeFormula?.name}
+                    code={treeFormula?.code}
+                    expression={treeFormula?.expression ?? ''}
+                    open={Boolean(treeFormula)}
+                    onOpenChange={(open) => !open && setTreeFormula(null)}
                 />
             </CardContent>
         </Card>

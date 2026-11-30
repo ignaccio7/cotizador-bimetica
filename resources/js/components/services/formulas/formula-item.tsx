@@ -1,4 +1,4 @@
-import { BadgeCheck, Calculator, Eye, EyeOff, Pencil, Trash2 } from 'lucide-react';
+import { BadgeCheck, Calculator, Eye, EyeOff, GitBranch, Pencil, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { FormulaItem } from './formula-types';
@@ -9,9 +9,10 @@ interface FormulaCardProps {
     onEdit: (formula: FormulaItem) => void;
     onDelete: (id: number) => void;
     onTest: (formula: FormulaItem) => void;
+    onInspectTree?: (formula: FormulaItem) => void;
 }
 
-export function FormulaCard({ formula, index, onEdit, onDelete, onTest }: FormulaCardProps) {
+export function FormulaCard({ formula, index, onEdit, onDelete, onTest, onInspectTree }: FormulaCardProps) {
     return (
         <div className="rounded-lg border border-border/80 bg-background p-3 space-y-2 transition-all hover:border-primary/30">
             <div className="flex items-center justify-between gap-2">
@@ -50,6 +51,19 @@ export function FormulaCard({ formula, index, onEdit, onDelete, onTest }: Formul
                             <EyeOff className="size-3" />
                             Cálculo Interno
                         </Badge>
+                    )}
+
+                    {onInspectTree && (
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => onInspectTree(formula)}
+                            className="size-7 text-muted-foreground hover:text-[#2684a8] cursor-pointer"
+                            title="Ver árbol de decisiones (if / ? :) y paréntesis"
+                        >
+                            <GitBranch className="size-3.5" />
+                        </Button>
                     )}
 
                     <Button

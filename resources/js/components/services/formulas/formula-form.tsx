@@ -1,13 +1,14 @@
 import { Form } from '@inertiajs/react';
 import { useState } from 'react';
-import { BadgeCheck, Eye, EyeOff, Pencil, Plus, X } from 'lucide-react';
+import { BadgeCheck, Eye, EyeOff, GitBranch, Pencil, Plus, X } from 'lucide-react';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import formulasRoute from '@/routes/services/formulas';
-import { FormulaAssistant } from './formula-assistant';
 import { isReservedMathKeyword, resolveFormulaDependencies } from '@/lib/formula-validator';
+import { FormulaAssistant } from './formula-assistant';
+import { FormulaFlowModal } from './formula-flow-modal';
 import { FormulaItem, ParameterItem } from './formula-types';
 
 interface FormulaFormProps {
@@ -46,6 +47,7 @@ export function FormulaForm({
     const [expression, setExpression] = useState(initialFormula?.expression ?? '');
     const [isVisible, setIsVisible] = useState(initialFormula?.is_visible ?? true);
     const [isSubtotal, setIsSubtotal] = useState(Boolean(initialFormula?.is_subtotal));
+    const [isTreeOpen, setIsTreeOpen] = useState(false);
 
     // Otras fórmulas del servicio (excluyendo la que estamos editando si es edición)
     const otherFormulas = allFormulas.filter((f) => !initialFormula || f.id !== initialFormula.id);
@@ -325,13 +327,22 @@ export function FormulaForm({
 
                         {/* Campo de Expresión */}
                         <div>
-                            <div className="flex items-center justify-between mb-1">
+                            <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                                 <Label htmlFor="formula-expr-input" className="text-xs">
                                     Expresión Matemática de Cálculo
                                 </Label>
-                                <span className="text-[10px] text-muted-foreground">
-                                    Usa nombres de variables globales o fórmulas previas
-                                </span>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={!expression.trim()}
+                                    onClick={() => setIsTreeOpen(true)}
+                                    className="h-6 px-2 text-[10.5px] border-[#2684a8]/40 text-[#2684a8] hover:bg-[#2684a8]/10 cursor-pointer"
+                                    title="Visualizar árbol de decisiones (if / ? :) y verificar paréntesis"
+                                >
+                                    <GitBranch className="size-3 mr-1" />
+                                    Ver árbol (if / ?:)
+                                </Button>
                             </div>
                             <Input
                                 id="formula-expr-input"
@@ -405,6 +416,14 @@ export function FormulaForm({
                     </>
                 )}
             </Form>
+
+            <FormulaFlowModal
+                name={name || 'Fórmula en edición'}
+                code={code}
+                expression={expression}
+                open={isTreeOpen}
+                onOpenChange={setIsTreeOpen}
+            />
         </div>
     );
 }
