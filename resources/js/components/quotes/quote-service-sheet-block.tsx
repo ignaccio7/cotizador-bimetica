@@ -162,45 +162,57 @@ export function QuoteServiceSheetBlock({
         }
     });
 
-    const totalRightCols = Math.max(1, columns.length);
+    const gridTemplateColumns = [
+        'clamp(230px, 38%, 400px)',
+        ...(columns.length === 0
+            ? ['minmax(220px, 1fr)']
+            : columns.map((col) => {
+                if (col.kind === 'parameter') return 'minmax(165px, 1.25fr)';
+                if (col.kind === 'variable') return 'minmax(100px, 0.85fr)';
+                return 'minmax(130px, 1fr)';
+            })),
+    ].join(' ');
 
     return (
         <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden print-break-inside-avoid">
-            {/* CABECERA BICOLOR */}
-            <div className="grid grid-cols-12 overflow-hidden border-b border-border shadow-2xs">
-                {/* Bloque Izquierdo Dorado */}
-                <div className="col-span-12 sm:col-span-6 bg-secondary text-secondary-foreground px-4 py-2.5 flex items-center justify-between">
-                    <span className="font-black text-xs tracking-wider uppercase truncate">
-                        {service.name}
-                    </span>
-                    <button
-                        type="button"
-                        onClick={() => onRemoveService(service.id)}
-                        className="text-[10px] font-bold tracking-wider uppercase text-secondary-foreground/80 hover:text-secondary-foreground hover:underline transition-colors shrink-0 ml-2 cursor-pointer"
-                        title="Quitar servicio de la cotización"
-                    >
-                        Quitar
-                    </button>
-                </div>
-
-                {/* Bloque Derecho Bicolor (Variables en gris + Fórmulas en Navy según secuencia relacional) */}
-                {columns.length === 0 ? (
-                    <div className="col-span-12 sm:col-span-6 bg-muted px-2 py-2.5 text-center flex items-center justify-center font-medium text-[11px] text-muted-foreground italic">
-                        Sin fórmulas configuradas
+            <div className="w-full overflow-x-auto">
+                <div
+                    className="grid w-full"
+                    style={{
+                        gridTemplateColumns,
+                        gridTemplateRows: 'auto minmax(72px, auto)',
+                    }}
+                >
+                    {/* FILA 1: CABECERA BICOLOR */}
+                    {/* Bloque Izquierdo Dorado */}
+                    <div className="sm:sticky sm:left-0 sm:z-10 bg-secondary text-secondary-foreground px-4 py-2.5 flex items-center justify-between border-b border-r border-border shadow-2xs">
+                        <span className="font-black text-xs tracking-wider uppercase truncate">
+                            {service.name}
+                        </span>
+                        <button
+                            type="button"
+                            onClick={() => onRemoveService(service.id)}
+                            className="text-[10px] font-bold tracking-wider uppercase text-secondary-foreground/80 hover:text-secondary-foreground hover:underline transition-colors shrink-0 ml-2 cursor-pointer"
+                            title="Quitar servicio de la cotización"
+                        >
+                            Quitar
+                        </button>
                     </div>
-                ) : (
-                    <div
-                        className="col-span-12 sm:col-span-6 grid divide-x divide-border"
-                        style={{
-                            gridTemplateColumns: `repeat(${totalRightCols}, minmax(0, 1fr))`,
-                        }}
-                    >
-                        {columns.map((col) => {
+
+                    {/* Cabeceras Derechas (Variables en gris + Parámetros + Fórmulas en Navy) */}
+                    {columns.length === 0 ? (
+                        <div className="bg-muted px-3 py-2.5 text-center flex items-center justify-center font-medium text-[11px] text-muted-foreground italic border-b border-border">
+                            Sin fórmulas configuradas
+                        </div>
+                    ) : (
+                        columns.map((col, idx) => {
+                            const rightBorder = idx < columns.length - 1 ? 'border-r border-border' : '';
+
                             if (col.kind === 'variable') {
                                 return (
                                     <div
                                         key={`hdr-var-${col.variable.name}`}
-                                        className="min-w-0 bg-muted text-foreground px-2 py-2.5 text-center flex items-center justify-center font-black text-[11px] uppercase tracking-wide"
+                                        className={`min-w-0 bg-muted text-foreground px-2.5 py-2.5 text-center flex items-center justify-center font-black text-[11px] uppercase tracking-wide border-b border-border ${rightBorder}`}
                                         title={col.variable.name.toUpperCase()}
                                     >
                                         {col.variable.name}
@@ -212,7 +224,7 @@ export function QuoteServiceSheetBlock({
                                 return (
                                     <div
                                         key={`hdr-param-${col.group}`}
-                                        className="min-w-0 bg-[#2684a8]/15 text-[#003e65] dark:text-[#2684a8] px-2 py-2.5 text-center flex items-center justify-center font-black text-[10.5px] uppercase tracking-wide"
+                                        className={`min-w-0 bg-[#2684a8]/15 text-[#003e65] dark:text-[#2684a8] px-2.5 py-2.5 text-center flex items-center justify-center font-black text-[10.5px] leading-tight uppercase tracking-wide border-b border-border ${rightBorder}`}
                                         title={col.label.toUpperCase()}
                                     >
                                         <span className="line-clamp-2">{col.label}</span>
@@ -223,43 +235,36 @@ export function QuoteServiceSheetBlock({
                             return (
                                 <div
                                     key={`hdr-form-${col.formula.name}`}
-                                    className="min-w-0 px-2 py-2.5 text-center flex items-center justify-center font-black text-[10.5px] leading-tight uppercase bg-primary-950 text-white"
+                                    className={`min-w-0 px-2.5 py-2.5 text-center flex items-center justify-center font-black text-[10.5px] leading-tight uppercase bg-primary-950 text-white border-b border-border ${rightBorder}`}
                                     title={col.formula.name}
                                 >
                                     <span className="line-clamp-2">{col.formula.name}</span>
                                 </div>
                             );
-                        })}
-                    </div>
-                )}
-            </div>
-
-            {/* CUERPO DEL SERVICIO: DESCRIPCIÓN + INPUTS Y FÓRMULAS */}
-            <div className="grid grid-cols-12 bg-card divide-y sm:divide-y-0 sm:divide-x divide-border text-xs min-h-[72px]">
-                {/* Columna Izquierda: Descripción Técnica */}
-                <div className="col-span-12 sm:col-span-6 p-4 text-muted-foreground leading-relaxed text-[11px] flex flex-col justify-center">
-                    {service.description ? (
-                        <p className="font-medium text-foreground">
-                            {service.description}
-                        </p>
-                    ) : (
-                        <p className="text-muted-foreground italic">Sin descripción configurada.</p>
+                        })
                     )}
-                </div>
 
-                {/* Columna Derecha: Columnas en secuencia relacional */}
-                {columns.length === 0 ? (
-                    <div className="col-span-12 sm:col-span-6 p-4 flex items-center justify-center text-xs text-muted-foreground italic">
-                        Este servicio no cuenta con fórmulas configuradas en el sistema.
+                    {/* FILA 2: CUERPO DEL SERVICIO: DESCRIPCIÓN + INPUTS Y FÓRMULAS */}
+                    {/* Columna Izquierda: Descripción Técnica */}
+                    <div className="sm:sticky sm:left-0 sm:z-10 bg-card p-4 text-muted-foreground leading-relaxed text-[11px] flex flex-col justify-center border-r border-border">
+                        {service.description ? (
+                            <p className="font-medium text-foreground">
+                                {service.description}
+                            </p>
+                        ) : (
+                            <p className="text-muted-foreground italic">Sin descripción configurada.</p>
+                        )}
                     </div>
-                ) : (
-                    <div
-                        className="col-span-12 sm:col-span-6 grid divide-x divide-border"
-                        style={{
-                            gridTemplateColumns: `repeat(${totalRightCols}, minmax(0, 1fr))`,
-                        }}
-                    >
-                        {columns.map((col) => {
+
+                    {/* Columnas Derechas en secuencia relacional */}
+                    {columns.length === 0 ? (
+                        <div className="p-4 flex items-center justify-center text-xs text-muted-foreground italic bg-card">
+                            Este servicio no cuenta con fórmulas configuradas en el sistema.
+                        </div>
+                    ) : (
+                        columns.map((col, idx) => {
+                            const rightBorder = idx < columns.length - 1 ? 'border-r border-border' : '';
+
                             if (col.kind === 'variable') {
                                 const v = col.variable;
                                 const isString = v.value_type === 'string';
@@ -269,7 +274,7 @@ export function QuoteServiceSheetBlock({
                                 return (
                                     <div
                                         key={`cell-var-${v.name}`}
-                                        className="min-w-0 p-3 flex flex-col items-center justify-center font-mono font-bold text-foreground text-center"
+                                        className={`min-w-0 p-3 flex flex-col items-center justify-center font-mono font-bold text-foreground text-center bg-card ${rightBorder}`}
                                     >
                                         {isString && hasOptions ? (
                                             <select
@@ -277,7 +282,7 @@ export function QuoteServiceSheetBlock({
                                                 onChange={(e) =>
                                                     onChangeVariable(service.id, v.name, e.target.value)
                                                 }
-                                                className="w-full max-w-[6.5rem] text-center font-mono font-bold text-xs bg-transparent border-b-2 border-dashed border-border hover:border-primary/50 focus:border-primary focus:outline-hidden p-0.5 text-foreground transition-colors cursor-pointer"
+                                                className="w-full max-w-[7rem] text-center font-mono font-bold text-xs bg-transparent border-b-2 border-dashed border-border hover:border-primary/50 focus:border-primary focus:outline-hidden p-0.5 text-foreground transition-colors cursor-pointer"
                                             >
                                                 {v.options!.map((opt) => (
                                                     <option key={opt} value={opt} className="bg-popover text-popover-foreground">
@@ -293,7 +298,7 @@ export function QuoteServiceSheetBlock({
                                                     onChangeVariable(service.id, v.name, e.target.value)
                                                 }
                                                 placeholder={v.default_value || ''}
-                                                className="w-full max-w-[5.5rem] text-center font-mono font-bold text-sm bg-transparent border-b-2 border-dashed border-border hover:border-primary/50 focus:border-primary focus:outline-hidden p-0.5 text-foreground transition-colors"
+                                                className="w-full max-w-[6rem] text-center font-mono font-bold text-sm bg-transparent border-b-2 border-dashed border-border hover:border-primary/50 focus:border-primary focus:outline-hidden p-0.5 text-foreground transition-colors"
                                             />
                                         ) : (
                                             <input
@@ -305,7 +310,7 @@ export function QuoteServiceSheetBlock({
                                                     onChangeVariable(service.id, v.name, e.target.value)
                                                 }
                                                 placeholder={v.default_value || '0'}
-                                                className="w-full max-w-[5.5rem] text-center font-mono font-bold text-sm bg-transparent border-b-2 border-dashed border-border hover:border-primary/50 focus:border-primary focus:outline-hidden p-0.5 text-foreground transition-colors"
+                                                className="w-full max-w-[6rem] text-center font-mono font-bold text-sm bg-transparent border-b-2 border-dashed border-border hover:border-primary/50 focus:border-primary focus:outline-hidden p-0.5 text-foreground transition-colors"
                                             />
                                         )}
                                     </div>
@@ -321,14 +326,14 @@ export function QuoteServiceSheetBlock({
                                 return (
                                     <div
                                         key={`cell-param-${col.group}`}
-                                        className="min-w-0 p-2 sm:p-3 flex flex-col items-center justify-center font-mono font-bold text-foreground text-center"
+                                        className={`min-w-0 p-2.5 sm:p-3 flex flex-col items-center justify-center font-mono font-bold text-foreground text-center bg-card ${rightBorder}`}
                                     >
                                         <select
                                             value={selectedVal}
                                             onChange={(e) =>
                                                 onChangeVariable(service.id, col.group, e.target.value)
                                             }
-                                            className="w-full max-w-[9.5rem] text-center font-mono font-bold text-xs bg-transparent border-b-2 border-dashed border-[#2684a8]/50 hover:border-primary focus:border-primary focus:outline-hidden p-0.5 text-foreground transition-colors cursor-pointer"
+                                            className="w-full max-w-[11rem] text-center font-mono font-bold text-xs bg-transparent border-b-2 border-dashed border-[#2684a8]/50 hover:border-primary focus:border-primary focus:outline-hidden p-0.5 text-foreground transition-colors cursor-pointer"
                                             title={`Seleccionar ${col.label}`}
                                         >
                                             {col.items.map((opt) => (
@@ -367,11 +372,11 @@ export function QuoteServiceSheetBlock({
                             return (
                                 <div
                                     key={`cell-form-${f.name}`}
-                                    className="min-w-0 p-3 flex flex-col items-center justify-center font-mono font-bold text-foreground text-center"
+                                    className={`min-w-0 px-2.5 py-3 flex flex-col items-center justify-center font-mono font-bold text-foreground text-center bg-card ${rightBorder}`}
                                     title={evaluation.error}
                                 >
                                     <span
-                                        className={`text-xs sm:text-sm truncate max-w-full ${!evaluation.success ? 'text-muted-foreground' : ''
+                                        className={`text-xs sm:text-sm whitespace-nowrap tabular-nums ${!evaluation.success ? 'text-muted-foreground' : ''
                                             }`}
                                     >
                                         {evaluation.success
@@ -385,9 +390,9 @@ export function QuoteServiceSheetBlock({
                                     </span>
                                 </div>
                             );
-                        })}
-                    </div>
-                )}
+                        })
+                    )}
+                </div>
             </div>
         </div>
     );
