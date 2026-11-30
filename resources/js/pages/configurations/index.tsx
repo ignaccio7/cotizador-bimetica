@@ -1,5 +1,5 @@
 import { Form, Head, usePage } from '@inertiajs/react';
-import { AlertCircle, Check, Calculator, DraftingCompass, Sparkles, Variable } from 'lucide-react';
+import { AlertCircle, Check, Calculator, DraftingCompass, SlidersHorizontal, Sparkles, Variable } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
@@ -46,11 +46,13 @@ export interface AvailableParameterItem {
 
 interface Props {
     totalFormulaSetting?: SettingItem | null;
+    clientParameterSetting?: SettingItem | null;
     availableParameters?: AvailableParameterItem[];
 }
 
 export default function ConfigurationsIndex({
     totalFormulaSetting,
+    clientParameterSetting,
     availableParameters = [],
 }: Props) {
     const { flash } = usePage<{ flash?: { success?: string; error?: string } }>().props;
@@ -59,6 +61,9 @@ export default function ConfigurationsIndex({
     const initialFormula = totalFormulaSetting?.value ?? 'services_subtotal';
 
     const [formulaValue, setFormulaValue] = useState<string>(initialFormula);
+    const [clientParamValue, setClientParamValue] = useState<string>(
+        clientParameterSetting?.value ?? ''
+    );
     const inputRef = useRef<HTMLInputElement>(null);
 
     // Parámetros de prueba para el simulador interactivo
@@ -83,6 +88,12 @@ export default function ConfigurationsIndex({
         });
         return Array.from(map.values());
     }, [availableParameters]);
+
+    // Grupos de ámbito 'global' elegibles para mostrarse en la Ficha del Cliente
+    const globalParameterGroups = useMemo(
+        () => parameterGroups.filter((pg) => pg.scope === 'global'),
+        [parameterGroups]
+    );
 
     // Scope de simulación dinámico
     const simScope = useMemo(() => {
@@ -377,6 +388,79 @@ export default function ConfigurationsIndex({
                                             className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-6 cursor-pointer"
                                         >
                                             {processing ? 'Guardando configuración...' : 'Guardar Configuración'}
+                                        </Button>
+                                    </div>
+                                </>
+                            )}
+                        </Form>
+                    </CardContent>
+                </Card>
+
+                {/* Tarjeta del Parámetro Obligatorio en Ficha del Cliente */}
+                <Card className="border border-border shadow-xs overflow-hidden">
+                    <CardHeader className="bg-muted/30 border-b border-border/60 pb-4">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <SlidersHorizontal className="size-5 text-secondary" />
+                                <CardTitle className="text-base font-bold text-foreground">
+                                    Parámetro Obligatorio en Ficha del Cliente
+                                </CardTitle>
+                            </div>
+                            <Badge variant="outline" className="text-[10px] font-mono tracking-wider border-sky-500/40 text-sky-700 dark:text-sky-300">
+                                Ámbito Global
+                            </Badge>
+                        </div>
+                        <CardDescription className="text-xs text-muted-foreground mt-1">
+                            {clientParameterSetting?.description ??
+                                'Selecciona qué grupo de parámetro global aparecerá dentro de la Ficha del Cliente como campo obligatorio (ej. Lugar del Proyecto). Los demás parámetros globales pasarán automáticamente al Motor de Cálculo.'}
+                        </CardDescription>
+                    </CardHeader>
+
+                    <CardContent className="pt-6">
+                        <Form
+                            {...configurations.update.form({
+                                key: clientParameterSetting?.key ?? 'quote_client_parameter_group',
+                            })}
+                            className="space-y-4"
+                        >
+                            {({ processing, errors }) => (
+                                <>
+                                    <div className="space-y-2">
+                                        <div className="flex items-center justify-between">
+                                            <Label htmlFor="client-param-group" className="text-xs font-bold text-foreground">
+                                                Grupo de Parámetro en Cabecera del Cliente
+                                            </Label>
+                                            <span className="text-[11px] text-muted-foreground font-mono">
+                                                Clave: {clientParameterSetting?.key ?? 'quote_client_parameter_group'}
+                                            </span>
+                                        </div>
+
+                                        <select
+                                            id="client-param-group"
+                                            name="value"
+                                            value={clientParamValue}
+                                            onChange={(e) => setClientParamValue(e.target.value)}
+                                            className="w-full h-11 rounded-md border border-input bg-background px-3 text-xs sm:text-sm font-medium text-foreground shadow-xs focus:ring-1 focus:ring-primary focus:outline-hidden cursor-pointer"
+                                        >
+                                            <option value="">
+                                                Ninguno (No mostrar parámetro adicional en la Ficha del Cliente)
+                                            </option>
+                                            {globalParameterGroups.map((pg) => (
+                                                <option key={pg.group} value={pg.group}>
+                                                    {pg.label} ({pg.group})
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <InputError message={errors.value} />
+                                    </div>
+
+                                    <div className="flex justify-end pt-2">
+                                        <Button
+                                            type="submit"
+                                            disabled={processing}
+                                            className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-6 cursor-pointer"
+                                        >
+                                            {processing ? 'Guardando...' : 'Guardar Parámetro de Cliente'}
                                         </Button>
                                     </div>
                                 </>

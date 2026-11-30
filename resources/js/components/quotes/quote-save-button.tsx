@@ -2,7 +2,11 @@ import { useState } from 'react';
 import { router } from '@inertiajs/react';
 import { Save, Loader2, AlertCircle } from 'lucide-react';
 import quotesRoute from '@/routes/quotes';
-import { validateQuoteWithZod, type QuotePayload } from '@/lib/quote-schema';
+import {
+    validateQuoteWithZod,
+    type QuotePayload,
+    type RequiredClientParameter,
+} from '@/lib/quote-schema';
 
 interface QuoteSaveButtonProps {
     buildPayload: () => QuotePayload;
@@ -10,6 +14,7 @@ interface QuoteSaveButtonProps {
     setErrors: (errors: Record<string, string>) => void;
     hasAttemptedSubmit: boolean;
     setHasAttemptedSubmit: (val: boolean) => void;
+    requiredClientParam?: RequiredClientParameter | null;
     onSuccess?: () => void;
 }
 
@@ -19,6 +24,7 @@ export function QuoteSaveButton({
     setErrors,
     hasAttemptedSubmit,
     setHasAttemptedSubmit,
+    requiredClientParam,
     onSuccess,
 }: QuoteSaveButtonProps) {
     const [processing, setProcessing] = useState(false);
@@ -31,7 +37,7 @@ export function QuoteSaveButton({
         const payload = buildPayload();
 
         // 3. Validación instantánea en cliente con Zod
-        const validation = validateQuoteWithZod(payload);
+        const validation = validateQuoteWithZod(payload, requiredClientParam);
 
         if (!validation.isValid) {
             // Detener el envío: no hace petición de red innecesaria

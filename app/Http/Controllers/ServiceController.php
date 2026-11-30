@@ -20,7 +20,9 @@ class ServiceController extends Controller
     {
         $services = Service::with([
             'formulas' => function ($query) {
-                $query->with('variables:id,name,type,value_type,default_value,options')->orderBy('id', 'asc');
+                $query->with('variables:id,name,type,value_type,default_value,options')
+                    ->orderBy('is_subtotal', 'asc')
+                    ->orderBy('id', 'asc');
             },
         ])
             ->orderBy('created_at', 'desc')

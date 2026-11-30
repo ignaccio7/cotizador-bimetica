@@ -17,6 +17,7 @@ class SettingController extends Controller
     public function index(): Response
     {
         $totalFormulaSetting = Setting::where('key', 'quote_total_formula')->first();
+        $clientParameterSetting = Setting::where('key', 'quote_client_parameter_group')->first();
 
         $availableParameters = Parameter::active()
             ->whereIn('scope', ['total', 'global'])
@@ -26,6 +27,7 @@ class SettingController extends Controller
 
         return Inertia::render('configurations/index', [
             'totalFormulaSetting' => $totalFormulaSetting,
+            'clientParameterSetting' => $clientParameterSetting,
             'availableParameters' => $availableParameters,
         ]);
     }
@@ -35,7 +37,7 @@ class SettingController extends Controller
      */
     public function update(UpdateSettingRequest $request, string $key): RedirectResponse
     {
-        Setting::set($key, $request->input('value'));
+        Setting::set($key, $request->input('value') ?? '', null, null);
 
         return redirect()->back()
             ->with('success', 'Configuración actualizada correctamente.');

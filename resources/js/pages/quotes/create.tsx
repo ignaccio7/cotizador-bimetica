@@ -28,7 +28,11 @@ import { QuoteServiceSheetBlock } from '@/components/quotes/quote-service-sheet-
 import { QuoteServicesSelector } from '@/components/quotes/quote-services-selector';
 import { QuoteShareWhatsappButton } from '@/components/quotes/quote-share-whatsapp-button';
 import { QuoteSheetFooter } from '@/components/quotes/quote-sheet-footer';
-import { validateQuoteWithZod, type QuotePayload } from '@/lib/quote-schema';
+import {
+    validateQuoteWithZod,
+    type QuotePayload,
+    type RequiredClientParameter,
+} from '@/lib/quote-schema';
 import type { ParameterItem, ServiceItem } from '@/lib/quote-services';
 import quotesRoute from '@/routes/quotes';
 import { useQuoteStore } from '@/stores/use-quote-store';
@@ -51,6 +55,7 @@ interface QuoteCreateProps {
     quoteCode?: string;
     nextQuoteCode?: string;
     totalFormula?: string;
+    clientParameterGroup?: string;
 }
 
 export default function QuoteCreate({
@@ -59,6 +64,7 @@ export default function QuoteCreate({
     quoteCode: propQuoteCode,
     nextQuoteCode,
     totalFormula = 'services_subtotal',
+    clientParameterGroup = '',
 }: QuoteCreateProps) {
     const { flash } = usePage<{ flash?: { success?: string; error?: string } }>().props;
     const quoteCode = propQuoteCode || nextQuoteCode || 'COT-2026-00001';
@@ -103,13 +109,19 @@ export default function QuoteCreate({
     const activeServices = availableServices.filter((s) => selectedServiceIds.includes(s.id));
 
     // Parámetros clasificados según su ámbito:
-    // 1. Tipo de Proyecto para la ficha del cliente (ámbito global)
-    const projectCategoryParameters = availableParameters.filter(
-        (p) => p.group === 'project_category'
+    // 1. Parámetro asignado dinámicamente a la Ficha del Cliente (ej. Lugar del Proyecto)
+    const clientHeaderParameters = availableParameters.filter(
+        (p) => p.scope === 'global' && p.group === clientParameterGroup
     );
-    // 2. Parámetros restantes para el aside (ajustes al total o factores generales, excluyendo los de servicio)
+    const hasClientHeaderParam = clientHeaderParameters.length > 0;
+    const clientHeaderLabel =
+        clientHeaderParameters[0]?.group_label || clientParameterGroup;
+    const requiredClientParam: RequiredClientParameter | null = hasClientHeaderParam
+        ? { group: clientParameterGroup, label: clientHeaderLabel }
+        : null;
+    // 2. Parámetros restantes para el aside (excluyendo los de servicio y el asignado a Ficha del Cliente)
     const asideParameters = availableParameters.filter(
-        (p) => p.scope !== 'service' && p.group !== 'project_category'
+        (p) => p.scope !== 'service' && p.group !== clientParameterGroup
     );
 
     // Tabla activa seleccionada
@@ -154,6 +166,7 @@ export default function QuoteCreate({
             },
             filled_settings: {
                 total_formula: totalFormula,
+                client_parameter_group: clientParameterGroup,
             },
             floor_groups: floorGroups.map((group) => {
                 const totalArea = group.floors.reduce(
@@ -187,7 +200,7 @@ export default function QuoteCreate({
             }),
             status: 'draft',
         };
-    }, [clientData, activeServices, serviceVariables, designParameters, floorGroups, availableParameters, totalFormula]);
+    }, [clientData, activeServices, serviceVariables, designParameters, floorGroups, availableParameters, totalFormula, clientParameterGroup]);
 
     // Validación reactiva con Zod:
     // SOLO se activa una vez que el usuario intentó guardar por primera vez (hasAttemptedSubmit = true).
@@ -195,10 +208,13 @@ export default function QuoteCreate({
     useEffect(() => {
         if (hasAttemptedSubmit) {
             const payload = buildPayload();
-            const validation = validateQuoteWithZod(payload);
+            const paramToValidate = hasClientHeaderParam
+                ? { group: clientParameterGroup, label: clientHeaderLabel }
+                : null;
+            const validation = validateQuoteWithZod(payload, paramToValidate);
             setErrors(validation.errors);
         }
-    }, [hasAttemptedSubmit, buildPayload]);
+    }, [hasAttemptedSubmit, buildPayload, hasClientHeaderParam, clientParameterGroup, clientHeaderLabel]);
 
     return (
         <>
@@ -230,16 +246,22 @@ export default function QuoteCreate({
                         {/* Cabecera de la Hoja y Título Central */}
                         <QuoteHeader quoteCode={quoteCode} />
 
-                        {/* Ficha del Cliente (4 Cajas Editables: Propietario, Celular, Dirección y Categoría de Proyecto) */}
+                        {/* Ficha del Cliente (4 Cajas Editables: Propietario, Celular, Dirección y Parámetro de Cabecera) */}
                         <QuoteClientCard
                             clientData={clientData}
                             onChange={updateClientField}
-                            projectCategoryParameters={projectCategoryParameters}
-                            selectedProjectCategoryId={designParameters['project_category_id']}
-                            onProjectCategoryChange={(id, val, label) => {
-                                updateDesignParameter('project_category_id', id);
-                                updateDesignParameter('project_category', val);
-                                updateDesignParameter('project_category_label', label);
+                            clientParameterGroup={clientParameterGroup}
+                            clientParameters={clientHeaderParameters}
+                            selectedClientParameterId={
+                                clientParameterGroup
+                                    ? designParameters[`${clientParameterGroup}_id`]
+                                    : ''
+                            }
+                            onClientParameterChange={(id, val, label) => {
+                                if (!clientParameterGroup) return;
+                                updateDesignParameter(`${clientParameterGroup}_id`, id);
+                                updateDesignParameter(clientParameterGroup, val);
+                                updateDesignParameter(`${clientParameterGroup}_label`, label);
                             }}
                             errors={errors}
                         />
@@ -444,6 +466,7 @@ export default function QuoteCreate({
                                     setErrors={setErrors}
                                     hasAttemptedSubmit={hasAttemptedSubmit}
                                     setHasAttemptedSubmit={setHasAttemptedSubmit}
+                                    requiredClientParam={requiredClientParam}
                                 />
 
                                 <button
@@ -464,6 +487,7 @@ export default function QuoteCreate({
                                     designParameters={designParameters}
                                     availableParameters={availableParameters}
                                     totalFormula={totalFormula}
+                                    clientParameterGroup={clientParameterGroup}
                                 />
 
                                 {/* ENLACE SUTIL PARA DESGLOSAR/OCULTAR PROPUESTA */}
@@ -508,6 +532,7 @@ export default function QuoteCreate({
                     activeServices={activeServices}
                     serviceVariables={serviceVariables}
                     totalFormula={totalFormula}
+                    clientParameterGroup={clientParameterGroup}
                 />
             </div>
         </>

@@ -60,27 +60,54 @@ export interface QuoteValidationResult {
     data?: QuotePayload;
 }
 
+export interface RequiredClientParameter {
+    group: string;
+    label: string;
+}
+
 /**
  * Validador Zod: transforma los fallos en un diccionario clave-valor amigable
  * Ejemplo: { 'client.full_name': 'El nombre del cliente es obligatorio.' }
  */
-export function validateQuoteWithZod(payload: unknown): QuoteValidationResult {
+export function validateQuoteWithZod(
+    payload: unknown,
+    requiredClientParam?: RequiredClientParameter | null
+): QuoteValidationResult {
+    const errors: Record<string, string> = {};
     const result = quoteSchema.safeParse(payload);
 
-    if (result.success) {
+    if (!result.success) {
+        for (const issue of result.error.issues) {
+            const path = issue.path.join('.');
+            if (!errors[path]) {
+                errors[path] = issue.message;
+            }
+        }
+    }
+
+    // Validación dinámica del parámetro obligatorio en Ficha del Cliente (ej. Lugar del Proyecto)
+    if (requiredClientParam?.group) {
+        const filledParams = (
+            payload as { filled_parameters?: Record<string, unknown> }
+        )?.filled_parameters;
+        const paramValue = filledParams?.[requiredClientParam.group];
+
+        if (
+            paramValue === undefined ||
+            paramValue === null ||
+            String(paramValue).trim() === ''
+        ) {
+            errors[`filled_parameters.${requiredClientParam.group}`] =
+                `El campo ${requiredClientParam.label} es obligatorio.`;
+        }
+    }
+
+    if (Object.keys(errors).length === 0 && result.success) {
         return {
             isValid: true,
             errors: {},
             data: result.data,
         };
-    }
-
-    const errors: Record<string, string> = {};
-    for (const issue of result.error.issues) {
-        const path = issue.path.join('.');
-        if (!errors[path]) {
-            errors[path] = issue.message;
-        }
     }
 
     return {

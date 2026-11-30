@@ -79,6 +79,7 @@ interface Props {
     quote: QuoteDetail;
     parameters?: ParameterItem[];
     totalFormula?: string;
+    clientParameterGroup?: string;
 }
 
 const STATUS_CONFIG: Record<
@@ -115,17 +116,26 @@ const STATUS_CONFIG: Record<
     },
 };
 
-export default function QuoteShow({ quote, parameters = [], totalFormula }: Props) {
+export default function QuoteShow({
+    quote,
+    parameters = [],
+    totalFormula,
+    clientParameterGroup = '',
+}: Props) {
     const [showBreakdown, setShowBreakdown] = useState(false);
 
     const statusCfg = STATUS_CONFIG[quote.status] || STATUS_CONFIG.draft;
     const StatusIcon = statusCfg.icon;
 
-    // Snapshot histórico inmutable: fórmula congelada al momento de crear la cotización
+    // Snapshot histórico inmutable: fórmula y parámetro de cabecera congelados al crear la cotización
     const formula =
         (quote.filled_settings?.total_formula as string) ||
         totalFormula ||
         'services_subtotal';
+    const activeClientParamGroup =
+        quote.filled_settings?.client_parameter_group !== undefined
+            ? String(quote.filled_settings.client_parameter_group)
+            : clientParameterGroup;
 
     // 1. Adaptar datos del cliente al formato del documento oficial
     const clientData: ClientData = {
@@ -257,6 +267,7 @@ export default function QuoteShow({ quote, parameters = [], totalFormula }: Prop
                             availableParameters={parameters}
                             advisorName={advisorName}
                             totalFormula={formula}
+                            clientParameterGroup={activeClientParamGroup}
                             className="sm:w-auto px-3.5 h-9"
                         />
 
@@ -286,6 +297,7 @@ export default function QuoteShow({ quote, parameters = [], totalFormula }: Prop
                         quoteDate={formattedQuoteDate}
                         savedTotalAmount={Number(quote.total_amount)}
                         totalFormula={formula}
+                        clientParameterGroup={activeClientParamGroup}
                         beforeFooterSlot={
                             showBreakdown ? (
                                 <div className="my-4 print:hidden">

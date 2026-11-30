@@ -27,6 +27,7 @@ export interface QuoteShareWhatsappButtonProps {
     advisorPhone?: string;
     className?: string;
     totalFormula?: string;
+    clientParameterGroup?: string;
 }
 
 /**
@@ -45,6 +46,7 @@ export function QuoteShareWhatsappButton({
     advisorPhone = '71212168',
     className = '',
     totalFormula = 'services_subtotal',
+    clientParameterGroup = '',
 }: QuoteShareWhatsappButtonProps) {
     const [showMissingPhoneDialog, setShowMissingPhoneDialog] = useState(false);
 
@@ -81,7 +83,28 @@ export function QuoteShareWhatsappButton({
 
         const clientName = clientData.fullName?.trim() || 'Estimado/a Cliente';
         const address = clientData.address?.trim();
-        const projectCategory = designParameters['project_category_label'] || '';
+
+        const globalLines: string[] = [];
+        const seenGlobalGroups = new Set<string>();
+        const globalParams = availableParameters.filter((p) => p.scope === 'global');
+
+        // Colocar primero el parámetro asignado a la cabecera del cliente (ej. Lugar del Proyecto)
+        const orderedGlobalParams = clientParameterGroup
+            ? [
+                  ...globalParams.filter((p) => p.group === clientParameterGroup),
+                  ...globalParams.filter((p) => p.group !== clientParameterGroup),
+              ]
+            : globalParams;
+
+        orderedGlobalParams.forEach((p) => {
+            if (!seenGlobalGroups.has(p.group)) {
+                seenGlobalGroups.add(p.group);
+                const displayVal = designParameters[`${p.group}_label`] || designParameters[p.group];
+                if (displayVal) {
+                    globalLines.push(`*${p.group_label || p.group}:* ${displayVal}`);
+                }
+            }
+        });
 
         // 4. Formatear la lista de servicios activos y sus subtotales
         const servicesList =
@@ -128,7 +151,7 @@ export function QuoteShareWhatsappButton({
             `*Cotización:* ${quoteCode}`,
             `*Cliente:* ${clientName}`,
             address ? `*Ubicación:* ${address}` : null,
-            projectCategory ? `*Tipo de Proyecto:* ${projectCategory}` : null,
+            ...globalLines,
             separator,
             '*SERVICIOS COTIZADOS:*',
             servicesList,

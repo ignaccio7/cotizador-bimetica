@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Parameter;
+use App\Models\Setting;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreQuoteRequest extends FormRequest
@@ -14,7 +16,21 @@ class StoreQuoteRequest extends FormRequest
         return true;
     }
 
+    /**
+     * Resolve the configured required global parameter for the client header, if active.
+     */
+    protected function getRequiredClientParameter(): ?Parameter
+    {
+        $group = Setting::get('quote_client_parameter_group', '');
+        if ($group === '') {
+            return null;
+        }
 
+        return Parameter::active()
+            ->global()
+            ->group($group)
+            ->first(['group', 'group_label']);
+    }
 
     /**
      * Get the validation rules that apply to the request.
@@ -23,7 +39,9 @@ class StoreQuoteRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [
+        $clientParam = $this->getRequiredClientParameter();
+
+        $rules = [
             // Identificación del cliente (existente o nuevo)
             'client_id' => ['nullable', 'integer', 'exists:clients,id'],
             'client' => ['nullable', 'array'],
@@ -35,7 +53,7 @@ class StoreQuoteRequest extends FormRequest
             // Datos generales de la cotización
             'status' => ['nullable', 'string', 'in:draft,formalized,signed,cancelled'],
             'total_amount' => ['required', 'numeric', 'min:0'],
-            'filled_parameters' => ['nullable', 'array'],
+            'filled_parameters' => [$clientParam ? 'required' : 'nullable', 'array'],
             'filled_settings' => ['nullable', 'array'],
 
             // Tablas de grupos de pisos / niveles (obligatorio al menos una tabla)
@@ -55,6 +73,12 @@ class StoreQuoteRequest extends FormRequest
             'services.*.subtotal' => ['required', 'numeric', 'min:0'],
             'services.*.filled_variables' => ['nullable', 'array'],
         ];
+
+        if ($clientParam) {
+            $rules["filled_parameters.{$clientParam->group}"] = ['required'];
+        }
+
+        return $rules;
     }
 
     /**
@@ -98,12 +122,13 @@ class StoreQuoteRequest extends FormRequest
      */
     public function messages(): array
     {
-        return [
+        $messages = [
             'client.full_name.required_without' => 'El nombre del cliente es obligatorio cuando no se selecciona un cliente registrado.',
             'total_amount.required' => 'El monto total acordado de la cotización es obligatorio.',
             'total_amount.numeric' => 'El monto total debe ser un valor numérico.',
             'total_amount.min' => 'El monto total no puede ser negativo.',
             'status.in' => 'El estado de la cotización debe ser: borrador, formalizado, firmado o cancelado.',
+            'filled_parameters.required' => 'Los parámetros de la cotización son obligatorios.',
             'filled_parameters.array' => 'Los parámetros de la cotización deben ser un conjunto de datos válido.',
             'filled_settings.array' => 'Las configuraciones de la cotización deben ser un conjunto de datos válido.',
             'services.required' => 'Debe incluir al menos un servicio en la cotización.',
@@ -122,5 +147,12 @@ class StoreQuoteRequest extends FormRequest
             'floor_groups.*.floors.*.area.numeric' => 'El área de cada piso debe ser un valor numérico.',
             'floor_groups.*.floors.*.area.min' => 'El área de cada piso no puede ser negativa.',
         ];
+
+        if ($clientParam = $this->getRequiredClientParameter()) {
+            $label = $clientParam->group_label ?: $clientParam->group;
+            $messages["filled_parameters.{$clientParam->group}.required"] = "El campo {$label} es obligatorio.";
+        }
+
+        return $messages;
     }
 }

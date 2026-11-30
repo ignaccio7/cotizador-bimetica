@@ -14,12 +14,12 @@ class ParameterSeeder extends Seeder
     {
         $parameters = [
             // ──────────────────────────────────────────────
-            // 1. Viáticos por Ciudad (Bolivia) — Ámbito Servicio
+            // 1. Lugar del Proyecto / Viáticos por Ciudad (Bolivia) — Ámbito Global
             // ──────────────────────────────────────────────
             [
                 'group'       => 'viatico',
-                'group_label' => 'Viáticos por Ciudad',
-                'scope'       => 'service',
+                'group_label' => 'Lugar del Proyecto',
+                'scope'       => 'global',
                 'name'        => 'La Paz (Área Metropolitana)',
                 'type'        => 'number',
                 'value'       => 0.00,
@@ -27,8 +27,8 @@ class ParameterSeeder extends Seeder
             ],
             [
                 'group'       => 'viatico',
-                'group_label' => 'Viáticos por Ciudad',
-                'scope'       => 'service',
+                'group_label' => 'Lugar del Proyecto',
+                'scope'       => 'global',
                 'name'        => 'El Alto (Urbana)',
                 'type'        => 'number',
                 'value'       => 0.00,
@@ -36,8 +36,8 @@ class ParameterSeeder extends Seeder
             ],
             [
                 'group'       => 'viatico',
-                'group_label' => 'Viáticos por Ciudad',
-                'scope'       => 'service',
+                'group_label' => 'Lugar del Proyecto',
+                'scope'       => 'global',
                 'name'        => 'Viacha / Patacamaya',
                 'type'        => 'number',
                 'value'       => 200.00,
@@ -45,8 +45,8 @@ class ParameterSeeder extends Seeder
             ],
             [
                 'group'       => 'viatico',
-                'group_label' => 'Viáticos por Ciudad',
-                'scope'       => 'service',
+                'group_label' => 'Lugar del Proyecto',
+                'scope'       => 'global',
                 'name'        => 'Oruro',
                 'type'        => 'number',
                 'value'       => 300.00,
@@ -54,8 +54,8 @@ class ParameterSeeder extends Seeder
             ],
             [
                 'group'       => 'viatico',
-                'group_label' => 'Viáticos por Ciudad',
-                'scope'       => 'service',
+                'group_label' => 'Lugar del Proyecto',
+                'scope'       => 'global',
                 'name'        => 'Cochabamba (Centro / Valles)',
                 'type'        => 'number',
                 'value'       => 450.00,
@@ -63,8 +63,8 @@ class ParameterSeeder extends Seeder
             ],
             [
                 'group'       => 'viatico',
-                'group_label' => 'Viáticos por Ciudad',
-                'scope'       => 'service',
+                'group_label' => 'Lugar del Proyecto',
+                'scope'       => 'global',
                 'name'        => 'Sucre / Chuquisaca',
                 'type'        => 'number',
                 'value'       => 500.00,
@@ -72,8 +72,8 @@ class ParameterSeeder extends Seeder
             ],
             [
                 'group'       => 'viatico',
-                'group_label' => 'Viáticos por Ciudad',
-                'scope'       => 'service',
+                'group_label' => 'Lugar del Proyecto',
+                'scope'       => 'global',
                 'name'        => 'Santa Cruz de la Sierra',
                 'type'        => 'number',
                 'value'       => 600.00,
@@ -81,8 +81,8 @@ class ParameterSeeder extends Seeder
             ],
             [
                 'group'       => 'viatico',
-                'group_label' => 'Viáticos por Ciudad',
-                'scope'       => 'service',
+                'group_label' => 'Lugar del Proyecto',
+                'scope'       => 'global',
                 'name'        => 'Potosí',
                 'type'        => 'number',
                 'value'       => 400.00,
@@ -90,8 +90,8 @@ class ParameterSeeder extends Seeder
             ],
             [
                 'group'       => 'viatico',
-                'group_label' => 'Viáticos por Ciudad',
-                'scope'       => 'service',
+                'group_label' => 'Lugar del Proyecto',
+                'scope'       => 'global',
                 'name'        => 'Tarija',
                 'type'        => 'number',
                 'value'       => 550.00,
@@ -99,8 +99,8 @@ class ParameterSeeder extends Seeder
             ],
             [
                 'group'       => 'viatico',
-                'group_label' => 'Viáticos por Ciudad',
-                'scope'       => 'service',
+                'group_label' => 'Lugar del Proyecto',
+                'scope'       => 'global',
                 'name'        => 'Beni / Trinidad',
                 'type'        => 'number',
                 'value'       => 700.00,

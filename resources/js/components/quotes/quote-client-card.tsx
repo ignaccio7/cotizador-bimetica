@@ -10,23 +10,28 @@ export interface ClientData {
 interface QuoteClientCardProps {
     clientData: ClientData;
     onChange: (field: keyof ClientData, value: string) => void;
-    projectCategoryParameters?: ParameterItem[];
-    selectedProjectCategoryId?: string;
-    onProjectCategoryChange?: (id: string, value: string, label: string) => void;
+    clientParameterGroup?: string;
+    clientParameters?: ParameterItem[];
+    selectedClientParameterId?: string;
+    onClientParameterChange?: (id: string, value: string, label: string) => void;
     errors?: Record<string, string>;
 }
 
 export function QuoteClientCard({
     clientData,
     onChange,
-    projectCategoryParameters = [],
-    selectedProjectCategoryId = '',
-    onProjectCategoryChange,
+    clientParameterGroup = '',
+    clientParameters = [],
+    selectedClientParameterId = '',
+    onClientParameterChange,
     errors,
 }: QuoteClientCardProps) {
-    const hasProjectCategory = projectCategoryParameters.length > 0;
-    const groupLabel = projectCategoryParameters[0]?.group_label ?? '';
+    const hasClientParameter = clientParameters.length > 0 && Boolean(clientParameterGroup);
+    const groupLabel = clientParameters[0]?.group_label ?? '';
     const fullNameError = errors?.['client.full_name'];
+    const clientParamError = clientParameterGroup
+        ? errors?.[`filled_parameters.${clientParameterGroup}`]
+        : undefined;
 
     return (
         <section aria-label="Ficha del Cliente" className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -78,7 +83,7 @@ export function QuoteClientCard({
             {/* DIRECCIÓN */}
             <div
                 className={`rounded-lg bg-muted/50 border border-border p-2.5 focus-within:border-primary focus-within:bg-card focus-within:ring-1 focus-within:ring-primary/20 transition-all ${
-                    !hasProjectCategory ? 'sm:col-span-2' : ''
+                    !hasClientParameter ? 'sm:col-span-2' : ''
                 }`}
             >
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -93,31 +98,46 @@ export function QuoteClientCard({
                 />
             </div>
 
-            {/* CATEGORÍA DEL PROYECTO (DINÁMICO DESDE LA BD) */}
-            {hasProjectCategory && (
-                <div className="rounded-lg bg-muted/50 border border-border p-2.5 focus-within:border-primary focus-within:bg-card focus-within:ring-1 focus-within:ring-primary/20 transition-all">
-                    <label
-                        htmlFor="project-category-select"
-                        className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground"
-                    >
-                        {groupLabel ? `${groupLabel.toUpperCase()}:` : ''}
-                    </label>
+            {/* PARÁMETRO OBLIGATORIO EN FICHA DEL CLIENTE (DINÁMICO DESDE BD / SETTINGS) */}
+            {hasClientParameter && (
+                <div
+                    className={`rounded-lg p-2.5 transition-all ${
+                        clientParamError
+                            ? 'bg-red-50/50 dark:bg-red-950/20 border border-red-500 ring-1 ring-red-500/30'
+                            : 'bg-muted/50 border border-border focus-within:border-primary focus-within:bg-card focus-within:ring-1 focus-within:ring-primary/20'
+                    }`}
+                >
+                    <div className="flex items-center justify-between gap-2">
+                        <label
+                            htmlFor="client-parameter-select"
+                            className={`block text-[10px] font-bold uppercase tracking-wider ${
+                                clientParamError ? 'text-red-600 dark:text-red-400' : 'text-muted-foreground'
+                            }`}
+                        >
+                            {groupLabel ? `${groupLabel.toUpperCase()}: *` : ''}
+                        </label>
+                        {clientParamError && (
+                            <span className="text-[10px] text-red-600 dark:text-red-400 font-semibold truncate">
+                                {clientParamError}
+                            </span>
+                        )}
+                    </div>
                     <select
-                        id="project-category-select"
-                        value={selectedProjectCategoryId}
+                        id="client-parameter-select"
+                        value={selectedClientParameterId}
                         onChange={(e) => {
                             const selectedId = e.target.value;
-                            const selectedItem = projectCategoryParameters.find(
+                            const selectedItem = clientParameters.find(
                                 (item) => String(item.id) === selectedId
                             );
                             if (selectedItem) {
-                                onProjectCategoryChange?.(
+                                onClientParameterChange?.(
                                     String(selectedItem.id),
                                     String(selectedItem.value),
                                     selectedItem.name
                                 );
                             } else {
-                                onProjectCategoryChange?.('', '', '');
+                                onClientParameterChange?.('', '', '');
                             }
                         }}
                         className="mt-1 w-full bg-transparent font-bold text-foreground text-xs border-none p-0 focus:outline-hidden cursor-pointer"
@@ -125,7 +145,7 @@ export function QuoteClientCard({
                         <option value="" className="bg-card text-muted-foreground">
                             Seleccionar...
                         </option>
-                        {projectCategoryParameters.map((item) => (
+                        {clientParameters.map((item) => (
                             <option
                                 key={item.id}
                                 value={String(item.id)}

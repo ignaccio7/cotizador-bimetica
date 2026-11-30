@@ -66,7 +66,9 @@ class QuoteController extends Controller
     {
         $services = Service::with([
             'formulas' => function ($query) {
-                $query->with('variables:id,name,type,value_type,default_value,options')->orderBy('id', 'asc');
+                $query->with('variables:id,name,type,value_type,default_value,options')
+                    ->orderBy('is_subtotal', 'asc')
+                    ->orderBy('id', 'asc');
             },
         ])
             ->orderBy('id', 'asc')
@@ -110,11 +112,17 @@ class QuoteController extends Controller
             'services_subtotal'
         );
 
+        $clientParameterGroup = Setting::get(
+            'quote_client_parameter_group',
+            ''
+        );
+
         return Inertia::render('quotes/create', [
             'services' => $services,
             'parameters' => $parameters,
             'nextQuoteCode' => $nextQuoteCode,
             'totalFormula' => $totalFormula,
+            'clientParameterGroup' => $clientParameterGroup,
         ]);
     }
 
@@ -229,6 +237,7 @@ class QuoteController extends Controller
                     ->with([
                         'formulas' => function ($fq) {
                             $fq->with('variables:id,name,type,value_type,default_value,options')
+                                ->orderBy('is_subtotal', 'asc')
                                 ->orderBy('id', 'asc');
                         },
                     ]);
@@ -241,13 +250,20 @@ class QuoteController extends Controller
             ->orderBy('name', 'asc')
             ->get(['id', 'group', 'group_label', 'scope', 'name', 'type', 'value']);
 
-        $totalFormula = ($quote->filled_settings ?? [])['total_formula']
+        $filledSettings = $quote->filled_settings ?? [];
+
+        $totalFormula = $filledSettings['total_formula']
             ?? Setting::get('quote_total_formula', 'services_subtotal');
+
+        $clientParameterGroup = array_key_exists('client_parameter_group', $filledSettings)
+            ? ($filledSettings['client_parameter_group'] ?? '')
+            : Setting::get('quote_client_parameter_group', '');
 
         return Inertia::render('quotes/show', [
             'quote' => $quote,
             'parameters' => $parameters,
             'totalFormula' => $totalFormula,
+            'clientParameterGroup' => $clientParameterGroup,
         ]);
     }
 }

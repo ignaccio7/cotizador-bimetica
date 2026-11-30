@@ -21,8 +21,14 @@ class UpdateSettingRequest extends FormRequest
      */
     public function rules(): array
     {
+        if ($this->route('key') === 'quote_total_formula') {
+            return [
+                'value' => ['required', 'string', 'max:500'],
+            ];
+        }
+
         return [
-            'value' => ['required', 'string', 'max:500'],
+            'value' => ['nullable', 'string', 'max:255'],
         ];
     }
 
@@ -33,8 +39,14 @@ class UpdateSettingRequest extends FormRequest
      */
     public function attributes(): array
     {
+        if ($this->route('key') === 'quote_total_formula') {
+            return [
+                'value' => 'fórmula del total',
+            ];
+        }
+
         return [
-            'value' => 'fórmula del total',
+            'value' => 'valor de configuración',
         ];
     }
 
@@ -45,10 +57,17 @@ class UpdateSettingRequest extends FormRequest
      */
     public function messages(): array
     {
+        if ($this->route('key') === 'quote_total_formula') {
+            return [
+                'value.required' => 'La expresión de la fórmula es obligatoria.',
+                'value.string' => 'La fórmula debe ser una cadena de texto válida.',
+                'value.max' => 'La fórmula no puede exceder los 500 caracteres.',
+            ];
+        }
+
         return [
-            'value.required' => 'La expresión de la fórmula es obligatoria.',
-            'value.string' => 'La fórmula debe ser una cadena de texto válida.',
-            'value.max' => 'La fórmula no puede exceder los 500 caracteres.',
+            'value.string' => 'El valor de configuración debe ser una cadena de texto válida.',
+            'value.max' => 'El valor de configuración no puede exceder los 255 caracteres.',
         ];
     }
 }

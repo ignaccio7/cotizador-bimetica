@@ -30,6 +30,7 @@ interface QuotePrintSheetProps {
     savedTotalAmount?: number;
     beforeFooterSlot?: React.ReactNode;
     totalFormula?: string;
+    clientParameterGroup?: string;
 }
 
 type BlockColumn =
@@ -390,6 +391,7 @@ export function QuotePrintSheet({
     savedTotalAmount,
     beforeFooterSlot,
     totalFormula = 'services_subtotal',
+    clientParameterGroup = '',
 }: QuotePrintSheetProps) {
     const displayDate =
         quoteDate ||
@@ -399,15 +401,19 @@ export function QuotePrintSheet({
             year: 'numeric',
         });
 
-    // ── PARÁMETROS DE DISEÑO DINÁMICOS MEDIANTE MAP (EXCLUYENDO CATEGORÍA DEL PROYECTO QUE YA ESTÁ EN LA CABECERA) ──
-    const projectCategoryParam = (availableParameters || []).find((p) => p.group === 'project_category');
-    const hasProjectCategory = Boolean(projectCategoryParam);
-    const projectCategoryHeaderLabel = projectCategoryParam?.group_label?.toUpperCase() ?? '';
+    // ── PARÁMETROS DE DISEÑO DINÁMICOS MEDIANTE MAP (EXCLUYENDO EL PARÁMETRO ASIGNADO A LA CABECERA DEL CLIENTE) ──
+    const clientHeaderParam = clientParameterGroup
+        ? (availableParameters || []).find(
+              (p) => p.scope === 'global' && p.group === clientParameterGroup
+          )
+        : undefined;
+    const hasClientHeaderParam = Boolean(clientHeaderParam);
+    const clientParamHeaderLabel = clientHeaderParam?.group_label?.toUpperCase() ?? '';
 
     const groupsMap = new Map<string, { group: string; group_label: string }>();
     (availableParameters || []).forEach((param) => {
         // En la tabla de Parámetros de Diseño solo se muestran parámetros de ámbito global que no estén ya en la ficha del cliente
-        if (param.scope === 'global' && param.group !== 'project_category' && !groupsMap.has(param.group)) {
+        if (param.scope === 'global' && param.group !== clientParameterGroup && !groupsMap.has(param.group)) {
             groupsMap.set(param.group, {
                 group: param.group,
                 group_label: param.group_label ?? param.group,
@@ -444,6 +450,9 @@ export function QuotePrintSheet({
             services: associatedServices,
         };
     });
+
+    const groupsWithServices = groupBlocks.filter((b) => b.services.length > 0);
+    const groupsWithoutServices = groupBlocks.filter((b) => b.services.length === 0);
 
     // Servicios activos restantes (que no tienen tabla de pisos asignada, ej. Estudio de Suelos)
     const unassignedServices = activeServices.filter((s) => !printedServiceIds.has(s.id));
@@ -502,8 +511,8 @@ export function QuotePrintSheet({
                     </span>
                 </div>
 
-                {/* Fila 2: Dirección (Izq) + Categoría de Proyecto si existe (Der) */}
-                <div className={`${hasProjectCategory ? 'col-span-7' : 'col-span-12'} flex items-end`}>
+                {/* Fila 2: Dirección (Izq) + Parámetro de cabecera si existe (Der) */}
+                <div className={`${hasClientHeaderParam ? 'col-span-7' : 'col-span-12'} flex items-end`}>
                     <span className="font-bold text-gray-800 shrink-0 mr-2 uppercase tracking-tight">
                         DIRECCIÓN:
                     </span>
@@ -511,13 +520,13 @@ export function QuotePrintSheet({
                         {clientData.address || '—'}
                     </span>
                 </div>
-                {hasProjectCategory && (
+                {hasClientHeaderParam && (
                     <div className="col-span-5 flex items-end">
                         <span className="font-bold text-gray-800 shrink-0 mr-2 uppercase tracking-tight">
-                            {projectCategoryHeaderLabel}:
+                            {clientParamHeaderLabel}:
                         </span>
                         <span className="flex-1 font-bold border-b border-gray-600 pb-0.5 px-1 truncate uppercase">
-                            {designParameters.project_category_label || '—'}
+                            {designParameters[`${clientParameterGroup}_label`] || designParameters[clientParameterGroup] || '—'}
                         </span>
                     </div>
                 )}
@@ -562,11 +571,13 @@ export function QuotePrintSheet({
                 {activeServices.map((s) => s.name).join(' - ')}.
             </div>
 
-            {/* ── 5. SECUENCIA RELACIONAL: SERVICIOS + TABLA DE PLANTAS ASOCIADA DEBAJO ── */}
+            {/* ── 5. SECUENCIA RELACIONAL: TABLAS PRIMERO, LUEGO SUS SERVICIOS ASIGNADOS ── */}
             <div className="space-y-4 mb-4">
-                {groupBlocks.map(({ group, services }) => (
-                    <div key={group.id} className="break-inside-avoid space-y-2">
-                        {/* A. Servicios asociados a esta tabla específica */}
+                {/* A. Bloques completos: Tabla de plantas + Servicios asignados debajo */}
+                {groupsWithServices.map(({ group, services }) => (
+                    <div key={group.id} className="space-y-2">
+                        <PrintFloorTable group={group} />
+
                         {services.map((service) => (
                             <PrintServiceBlock
                                 key={service.id}
@@ -576,15 +587,21 @@ export function QuotePrintSheet({
                                 availableParameters={availableParameters}
                             />
                         ))}
-
-                        {/* B. Tabla de plantas asociada justo debajo de sus servicios */}
-                        <PrintFloorTable group={group} />
                     </div>
                 ))}
 
+                {/* B. Tablas sin servicios asignados (si existen) */}
+                {groupsWithoutServices.length > 0 && (
+                    <div className="space-y-2 pt-1">
+                        {groupsWithoutServices.map(({ group }) => (
+                            <PrintFloorTable key={group.id} group={group} />
+                        ))}
+                    </div>
+                )}
+
                 {/* C. Servicios activos independientes (no tienen tabla asignada) */}
                 {unassignedServices.length > 0 && (
-                    <div className="break-inside-avoid space-y-2 pt-1">
+                    <div className="space-y-2 pt-1">
                         {unassignedServices.map((service) => (
                             <PrintServiceBlock
                                 key={service.id}
