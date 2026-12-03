@@ -243,7 +243,7 @@ export function FormulaAssistant({
             <div className="space-y-1.5 pt-2 border-t border-border/60">
                 <span className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
                     <Sparkles className="size-3 text-secondary-600" />
-                    Condición de Rango y Redondeos (Math.js):
+                    Condición de Rango y Redondeos:
                 </span>
                 <div className="flex flex-wrap items-center gap-1.5">
                     {/* Condicional de rango if/else */}

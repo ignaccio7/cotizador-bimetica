@@ -41,7 +41,7 @@ class UpdateParameterRequest extends FormRequest
         $parameter = $this->route('parameter');
         $parameterId = $parameter instanceof Parameter ? $parameter->id : $parameter;
         $group = $this->input('group') ?? ($parameter instanceof Parameter ? $parameter->group : null);
-        $isText = $this->input('type') === 'text';
+        $isStringValue = in_array($this->input('type'), ['text', 'formula'], true);
 
         return [
             'group' => [
@@ -60,8 +60,8 @@ class UpdateParameterRequest extends FormRequest
                     ->where(fn ($query) => $query->where('group', $group))
                     ->ignore($parameterId),
             ],
-            'type' => ['required', 'string', Rule::in(['number', 'percentage', 'text'])],
-            'value' => $isText ? ['required', 'string', 'max:100'] : ['required', 'numeric', 'min:0'],
+            'type' => ['required', 'string', Rule::in(['number', 'percentage', 'text', 'formula'])],
+            'value' => $isStringValue ? ['required', 'string', 'max:100'] : ['required', 'numeric', 'min:0'],
             'description' => ['nullable', 'string', 'max:500'],
             'is_active' => ['boolean'],
         ];
@@ -84,7 +84,7 @@ class UpdateParameterRequest extends FormRequest
             'name.max' => 'El nombre no debe superar los 100 caracteres.',
             'name.unique' => 'Ya existe un parámetro con este nombre en este grupo.',
             'type.required' => 'El tipo de parámetro es obligatorio.',
-            'type.in' => 'El tipo de parámetro debe ser número, porcentaje o texto.',
+            'type.in' => 'El tipo de parámetro debe ser número, porcentaje, texto o fórmula.',
             'value.required' => 'El valor es obligatorio.',
             'value.string' => 'El valor debe ser una cadena de texto válida.',
             'value.max' => 'El valor no debe superar los 100 caracteres.',

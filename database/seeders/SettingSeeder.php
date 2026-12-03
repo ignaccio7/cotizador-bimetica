@@ -18,7 +18,7 @@ class SettingSeeder extends Seeder
                 'value' => 'services_subtotal - (services_subtotal * (discount / 100))',
                 'type' => 'formula',
                 'label' => 'Fórmula del Total de Cotización',
-                'description' => 'Expresión matemática evaluada con Math.js para calcular el monto final acordado de la cotización.',
+                'description' => 'Expresión matemática para calcular el monto final acordado de la cotización.',
             ]
         );
 
@@ -29,6 +29,16 @@ class SettingSeeder extends Seeder
                 'type' => 'string',
                 'label' => 'Parámetro Obligatorio en Ficha del Cliente',
                 'description' => 'Grupo de parámetro global que se muestra como campo obligatorio dentro de la Ficha del Cliente (ej. Lugar del Proyecto).',
+            ]
+        );
+
+        Setting::updateOrCreate(
+            ['key' => 'quote_service_info_parameter_group'],
+            [
+                'value' => 'modalidad_pago',
+                'type' => 'string',
+                'label' => 'Columna Informativa al Final de Servicios',
+                'description' => 'Grupo de parámetro de servicio mostrado como columna comercial al final de cada servicio sin alterar su subtotal (ej. Modalidad de Pago).',
             ]
         );
     }

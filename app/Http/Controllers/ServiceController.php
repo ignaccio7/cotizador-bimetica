@@ -6,6 +6,7 @@ use App\Http\Requests\StoreServiceRequest;
 use App\Http\Requests\UpdateServiceRequest;
 use App\Models\Parameter;
 use App\Models\Service;
+use App\Models\Setting;
 use App\Models\Variable;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -56,8 +57,12 @@ class ServiceController extends Controller
 
         $availableVariables = Variable::orderBy('name', 'asc')->pluck('name')->values()->all();
 
+        $infoGroup = Setting::get('quote_service_info_parameter_group', '');
+
         $parameters = Parameter::active()
             ->forServices()
+            ->where('type', '!=', 'formula')
+            ->when($infoGroup !== '', fn ($q) => $q->where('group', '!=', $infoGroup))
             ->orderBy('group', 'asc')
             ->orderBy('name', 'asc')
             ->get(['id', 'group', 'group_label', 'scope', 'name', 'type', 'value', 'description']);

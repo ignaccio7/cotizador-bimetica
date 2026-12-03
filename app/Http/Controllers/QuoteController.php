@@ -117,12 +117,18 @@ class QuoteController extends Controller
             ''
         );
 
+        $serviceInfoParameterGroup = Setting::get(
+            'quote_service_info_parameter_group',
+            ''
+        );
+
         return Inertia::render('quotes/create', [
             'services' => $services,
             'parameters' => $parameters,
             'nextQuoteCode' => $nextQuoteCode,
             'totalFormula' => $totalFormula,
             'clientParameterGroup' => $clientParameterGroup,
+            'serviceInfoParameterGroup' => $serviceInfoParameterGroup,
         ]);
     }
 
@@ -259,11 +265,16 @@ class QuoteController extends Controller
             ? ($filledSettings['client_parameter_group'] ?? '')
             : Setting::get('quote_client_parameter_group', '');
 
+        $serviceInfoParameterGroup = array_key_exists('service_info_parameter_group', $filledSettings)
+            ? ($filledSettings['service_info_parameter_group'] ?? '')
+            : '';
+
         return Inertia::render('quotes/show', [
             'quote' => $quote,
             'parameters' => $parameters,
             'totalFormula' => $totalFormula,
             'clientParameterGroup' => $clientParameterGroup,
+            'serviceInfoParameterGroup' => $serviceInfoParameterGroup,
         ]);
     }
 }

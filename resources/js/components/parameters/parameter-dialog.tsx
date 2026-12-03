@@ -21,7 +21,7 @@ export interface ParameterItem {
     group_label?: string | null;
     scope: 'total' | 'global' | 'service';
     name: string;
-    type: 'number' | 'percentage' | 'text';
+    type: 'number' | 'percentage' | 'text' | 'formula';
     value: string | number;
     description?: string | null;
     is_active: boolean;
@@ -59,7 +59,7 @@ export function ParameterDialog({
 
     // Ámbito, tipo y estado activo
     const [scope, setScope] = useState<'total' | 'global' | 'service'>('total');
-    const [paramType, setParamType] = useState<'number' | 'percentage' | 'text'>('number');
+    const [paramType, setParamType] = useState<'number' | 'percentage' | 'text' | 'formula'>('number');
     const [isActive, setIsActive] = useState<boolean>(true);
 
     useEffect(() => {
@@ -101,7 +101,7 @@ export function ParameterDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-lg">
+            <DialogContent className="sm:max-w-xl">
                 <DialogHeader>
                     <DialogTitle className="text-base font-bold text-foreground">
                         {isEditing ? `Editar Parámetro: ${parameterToEdit.name}` : 'Nuevo Parámetro Global'}
@@ -204,7 +204,7 @@ export function ParameterDialog({
                                 </select>
                                 <p className="mt-1 text-[11px] text-muted-foreground">
                                     {scope === 'total' && '💡 Se aplica como ajuste (descuento o recargo) sobre el total de la cotización.'}
-                                    {scope === 'global' && '💡 Coeficiente disponible en Math.js para fórmulas de cualquier servicio (ej. categoría de proyecto).'}
+                                    {scope === 'global' && '💡 Coeficiente disponible en las fórmulas de cualquier servicio (ej. categoría de proyecto).'}
                                     {scope === 'service' && '💡 Renderiza una columna unificada con selector dentro de la tabla del servicio correspondiente (ej. viáticos).'}
                                 </p>
                                 <InputError message={errors.scope} className="mt-1" />
@@ -239,7 +239,7 @@ export function ParameterDialog({
                                         value={paramType}
                                         onChange={(e) =>
                                             setParamType(
-                                                e.target.value as 'number' | 'percentage' | 'text'
+                                                e.target.value as 'number' | 'percentage' | 'text' | 'formula'
                                             )
                                         }
                                         className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-xs text-foreground shadow-xs focus:border-primary focus:ring-1 focus:ring-primary"
@@ -247,6 +247,7 @@ export function ParameterDialog({
                                         <option value="number">Numérico (Monto fijo o factor)</option>
                                         <option value="percentage">Porcentaje (%)</option>
                                         <option value="text">Texto (ej. contado, 2_pagos)</option>
+                                        <option value="formula">Fórmula (ej. sobre subtotal)</option>
                                     </select>
                                     <InputError message={errors.type} className="mt-1" />
                                 </div>
@@ -259,25 +260,38 @@ export function ParameterDialog({
                                         <span className="text-[10px] text-muted-foreground font-mono">
                                             {paramType === 'percentage'
                                                 ? '%'
-                                                : paramType === 'text'
-                                                  ? 'texto'
-                                                  : 'número'}
+                                                : paramType === 'formula'
+                                                    ? 'subtotal, m2'
+                                                    : paramType === 'text'
+                                                        ? 'texto'
+                                                        : 'número'}
                                         </span>
                                     </div>
                                     <Input
                                         id="param-value"
                                         name="value"
-                                        type={paramType === 'text' ? 'text' : 'number'}
-                                        step={paramType === 'text' ? undefined : 'any'}
+                                        type={paramType === 'text' || paramType === 'formula' ? 'text' : 'number'}
+                                        step={paramType === 'text' || paramType === 'formula' ? undefined : 'any'}
                                         defaultValue={
                                             parameterToEdit?.value !== undefined
                                                 ? String(parameterToEdit.value)
                                                 : ''
                                         }
-                                        placeholder={paramType === 'text' ? 'ej. contado, 2_pagos' : '0.00'}
+                                        placeholder={
+                                            paramType === 'formula'
+                                                ? 'ej. round(subtotal * 0.95, 0)'
+                                                : paramType === 'text'
+                                                    ? 'ej. contado, 2_pagos'
+                                                    : '0.00'
+                                        }
                                         className="text-xs font-mono font-bold text-primary mt-1"
                                         required
                                     />
+                                    {paramType === 'formula' && (
+                                        <p className="mt-1 text-[10px] text-muted-foreground">
+                                            Variables disponibles: <code className="font-mono">subtotal</code> y variables del servicio (ej. <code className="font-mono">m2</code>).
+                                        </p>
+                                    )}
                                     <InputError message={errors.value} className="mt-1" />
                                 </div>
                             </div>

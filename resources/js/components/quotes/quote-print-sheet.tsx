@@ -2,16 +2,18 @@ import { BimeticaPaymentQr } from '@/components/quotes/bimetica-payment-qr';
 import type { ClientData } from '@/components/quotes/quote-client-card';
 import { calculateQuoteBreakdown } from '@/components/quotes/quote-financial-panel';
 import type { FloorGroupItem } from '@/components/quotes/quote-floor-table';
-import { evaluateFormulaChain } from '@/lib/formula-engine';
+import { evaluateFormulaChain, type EvaluationResult } from '@/lib/formula-engine';
 import {
     resolveFormulaDependencies,
     type FormulaDependencyItem,
 } from '@/lib/formula-validator';
-import type {
-    FormulaItem,
-    ParameterItem,
-    ServiceItem,
-    VariableItem,
+import {
+    evaluateServiceInfoOptions,
+    type FormulaItem,
+    type ParameterItem,
+    type ServiceInfoColumnData,
+    type ServiceItem,
+    type VariableItem,
 } from '@/lib/quote-services';
 
 export type DesignParameters = Record<string, string>;
@@ -31,6 +33,7 @@ interface QuotePrintSheetProps {
     beforeFooterSlot?: React.ReactNode;
     totalFormula?: string;
     clientParameterGroup?: string;
+    serviceInfoParameterGroup?: string;
 }
 
 type BlockColumn =
@@ -47,6 +50,10 @@ type BlockColumn =
     | {
         kind: 'formula';
         formula: FormulaItem;
+    }
+    | {
+        kind: 'info';
+        data: ServiceInfoColumnData;
     };
 
 // ── COMPONENTE AUXILIAR: BLOQUE DE SERVICIO IMPRESO ──
@@ -55,18 +62,22 @@ function PrintServiceBlock({
     serviceVariables,
     designParameters = {},
     availableParameters = [],
+    serviceInfoParameterGroup = '',
 }: {
     service: ServiceItem;
     serviceVariables: Record<number, Record<string, string>>;
     designParameters?: DesignParameters;
     availableParameters?: ParameterItem[];
+    serviceInfoParameterGroup?: string;
 }) {
     const varValues = serviceVariables[service.id] || {};
     const values: Record<string, number | string> = {};
 
     // 1. Identificar parámetros de servicio (scope === 'service') referenciados en las fórmulas
     const allExpressions = (service.formulas || []).map((f) => f.expression).join(' ');
-    const serviceParams = availableParameters.filter((p) => p.scope === 'service');
+    const serviceParams = availableParameters.filter(
+        (p) => p.scope === 'service' && p.group !== serviceInfoParameterGroup
+    );
 
     const serviceParamGroupsMap = new Map<string, { group: string; label: string; items: ParameterItem[] }>();
     serviceParams.forEach((p) => {
@@ -166,7 +177,50 @@ function PrintServiceBlock({
         }
     });
 
-    const totalCols = Math.max(1, columns.length);
+    const formulaEvaluations: Record<number | string, EvaluationResult> = {};
+    service.formulas?.forEach((f) => {
+        const formulaKey = f.id ?? f.name;
+        const currentDep =
+            allDependencyFormulas.find((df) => df.id === formulaKey) ?? {
+                id: formulaKey,
+                code: f.code ?? '',
+                expression: f.expression,
+            };
+        const { orderedFormulas } = resolveFormulaDependencies(currentDep, allDependencyFormulas);
+        formulaEvaluations[formulaKey] = evaluateFormulaChain(f.expression, orderedFormulas, values);
+    });
+
+    if (columns.length > 0 && serviceInfoParameterGroup) {
+        const formulasList = service.formulas || [];
+        const subtotalFormula =
+            formulasList.find((f) => f.is_subtotal) ??
+            [...formulasList].reverse().find((f) => f.is_visible !== false) ??
+            (formulasList.length > 0 ? formulasList[formulasList.length - 1] : null);
+        const subtotalEval = subtotalFormula
+            ? formulaEvaluations[subtotalFormula.id ?? subtotalFormula.name]
+            : undefined;
+        const serviceSubtotal =
+            subtotalEval?.success && subtotalEval.isNumeric
+                ? Number(subtotalEval.result) || 0
+                : 0;
+        const subtotalReady = Boolean(subtotalEval?.success && subtotalEval.isNumeric);
+
+        const infoColumn = evaluateServiceInfoOptions(
+            serviceInfoParameterGroup,
+            availableParameters,
+            values,
+            serviceSubtotal,
+            subtotalReady
+        );
+        if (infoColumn) {
+            columns.push({ kind: 'info', data: infoColumn });
+        }
+    }
+
+    const printGridTemplate =
+        columns.length === 0
+            ? 'minmax(0, 1fr)'
+            : columns.map((c) => (c.kind === 'info' ? 'minmax(0, 1.55fr)' : 'minmax(0, 1fr)')).join(' ');
 
     return (
         <div className="border border-gray-400 overflow-hidden break-inside-avoid mb-2.5">
@@ -181,7 +235,7 @@ function PrintServiceBlock({
                 <div
                     className="col-span-6 grid divide-x divide-gray-400"
                     style={{
-                        gridTemplateColumns: `repeat(${totalCols}, minmax(0, 1fr))`,
+                        gridTemplateColumns: printGridTemplate,
                     }}
                 >
                     {columns.map((col) => {
@@ -204,6 +258,18 @@ function PrintServiceBlock({
                                     title={col.label.toUpperCase()}
                                 >
                                     <span className="line-clamp-2">{col.label}</span>
+                                </div>
+                            );
+                        }
+
+                        if (col.kind === 'info') {
+                            return (
+                                <div
+                                    key={`prt-hdr-info-${col.data.group}`}
+                                    className="bg-[#2684a8]/20 text-[#003e65] px-1 py-1.5 text-center font-black text-[10px] uppercase tracking-wide flex items-center justify-center"
+                                    title={col.data.label.toUpperCase()}
+                                >
+                                    <span className="line-clamp-2">{col.data.label}</span>
                                 </div>
                             );
                         }
@@ -233,7 +299,7 @@ function PrintServiceBlock({
                 <div
                     className="col-span-6 grid divide-x divide-gray-400"
                     style={{
-                        gridTemplateColumns: `repeat(${totalCols}, minmax(0, 1fr))`,
+                        gridTemplateColumns: printGridTemplate,
                     }}
                 >
                     {columns.map((col) => {
@@ -274,22 +340,44 @@ function PrintServiceBlock({
                             );
                         }
 
+                        if (col.kind === 'info') {
+                            return (
+                                <div
+                                    key={`prt-cell-info-${col.data.group}`}
+                                    className="p-1.5 flex flex-col items-center justify-center gap-1 text-black text-center leading-tight"
+                                >
+                                    {col.data.options.map((opt) => (
+                                        <div key={opt.id} className="w-full">
+                                            <div className="text-[9px] font-bold">
+                                                <span className="text-[#003e65]">{opt.name}:</span>{' '}
+                                                <span className="font-mono whitespace-nowrap">
+                                                    {opt.amount !== null
+                                                        ? `Bs. ${opt.amount.toLocaleString('en-US', {
+                                                            minimumFractionDigits: 2,
+                                                            maximumFractionDigits: 2,
+                                                        })}`
+                                                        : '—'}
+                                                </span>
+                                            </div>
+                                            {opt.description && (
+                                                <span className="block text-[8px] font-normal text-gray-600 whitespace-pre-line leading-tight">
+                                                    {opt.description}
+                                                </span>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            );
+                        }
+
                         const f = col.formula;
-                        const currentDep =
-                            allDependencyFormulas.find((df) => df.id === (f.id ?? f.name)) ?? {
-                                id: f.id ?? f.name,
-                                code: f.code ?? '',
-                                expression: f.expression,
-                            };
-                        const { orderedFormulas } = resolveFormulaDependencies(
-                            currentDep,
-                            allDependencyFormulas
-                        );
-                        const evaluation = evaluateFormulaChain(
-                            f.expression,
-                            orderedFormulas,
-                            values
-                        );
+                        const evaluation = formulaEvaluations[f.id ?? f.name] ?? {
+                            success: false,
+                            isNumeric: false,
+                            result: 0,
+                            formattedResult: '0',
+                            intermediateResults: {},
+                        };
 
                         return (
                             <div
@@ -299,7 +387,7 @@ function PrintServiceBlock({
                                 {evaluation.success
                                     ? evaluation.isNumeric !== false && typeof evaluation.result === 'number'
                                         ? `Bs. ${evaluation.result.toLocaleString('en-US', {
-                                            minimumFractionDigits: 2,
+                                            minimumFractionDigits: f.is_subtotal ? 2 : 0,
                                             maximumFractionDigits: 2,
                                         })}`
                                         : String(evaluation.result)
@@ -398,6 +486,7 @@ export function QuotePrintSheet({
     beforeFooterSlot,
     totalFormula = 'services_subtotal',
     clientParameterGroup = '',
+    serviceInfoParameterGroup = '',
 }: QuotePrintSheetProps) {
     const displayDate =
         quoteDate ||
@@ -591,6 +680,7 @@ export function QuotePrintSheet({
                                 serviceVariables={serviceVariables}
                                 designParameters={designParameters}
                                 availableParameters={availableParameters}
+                                serviceInfoParameterGroup={serviceInfoParameterGroup}
                             />
                         ))}
                     </div>
@@ -615,6 +705,7 @@ export function QuotePrintSheet({
                                 serviceVariables={serviceVariables}
                                 designParameters={designParameters}
                                 availableParameters={availableParameters}
+                                serviceInfoParameterGroup={serviceInfoParameterGroup}
                             />
                         ))}
                     </div>

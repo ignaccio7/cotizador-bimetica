@@ -72,7 +72,7 @@ export function FormulaCard({ formula, index, onEdit, onDelete, onTest, onInspec
                         size="icon"
                         onClick={() => onTest(formula)}
                         className="size-7 text-muted-foreground hover:text-secondary-600 dark:hover:text-secondary-400 cursor-pointer"
-                        title="Simular / Probar cálculo (Sandbox)"
+                        title="Simular / Probar cálculo"
                     >
                         <Calculator className="size-3.5" />
                     </Button>

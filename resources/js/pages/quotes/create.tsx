@@ -56,6 +56,7 @@ interface QuoteCreateProps {
     nextQuoteCode?: string;
     totalFormula?: string;
     clientParameterGroup?: string;
+    serviceInfoParameterGroup?: string;
 }
 
 export default function QuoteCreate({
@@ -65,6 +66,7 @@ export default function QuoteCreate({
     nextQuoteCode,
     totalFormula = 'services_subtotal',
     clientParameterGroup = '',
+    serviceInfoParameterGroup = '',
 }: QuoteCreateProps) {
     const { flash } = usePage<{ flash?: { success?: string; error?: string } }>().props;
     const quoteCode = propQuoteCode || nextQuoteCode || 'COT-2026-00001';
@@ -167,6 +169,7 @@ export default function QuoteCreate({
             filled_settings: {
                 total_formula: totalFormula,
                 client_parameter_group: clientParameterGroup,
+                service_info_parameter_group: serviceInfoParameterGroup,
             },
             floor_groups: floorGroups.map((group) => {
                 const totalArea = group.floors.reduce(
@@ -200,7 +203,7 @@ export default function QuoteCreate({
             }),
             status: 'draft',
         };
-    }, [clientData, activeServices, serviceVariables, designParameters, floorGroups, availableParameters, totalFormula, clientParameterGroup]);
+    }, [clientData, activeServices, serviceVariables, designParameters, floorGroups, availableParameters, totalFormula, clientParameterGroup, serviceInfoParameterGroup]);
 
     // Validación reactiva con Zod:
     // SOLO se activa una vez que el usuario intentó guardar por primera vez (hasAttemptedSubmit = true).
@@ -299,6 +302,7 @@ export default function QuoteCreate({
                                     service={service}
                                     designParameters={designParameters}
                                     availableParameters={availableParameters}
+                                    serviceInfoParameterGroup={serviceInfoParameterGroup}
                                     variablesValues={serviceVariables[service.id] || {}}
                                     onChangeVariable={setServiceVariable}
                                     onRemoveService={toggleService}
@@ -533,6 +537,7 @@ export default function QuoteCreate({
                     serviceVariables={serviceVariables}
                     totalFormula={totalFormula}
                     clientParameterGroup={clientParameterGroup}
+                    serviceInfoParameterGroup={serviceInfoParameterGroup}
                 />
             </div>
         </>

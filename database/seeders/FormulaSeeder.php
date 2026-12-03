@@ -74,7 +74,7 @@ class FormulaSeeder extends Seeder
                 [
                     'code' => 'inversion',
                     'name' => 'INVERSION',
-                    'expression' => 'round((arancel == \'AF\' ? inversion_bs : (m2 * arancel)) * (modalidad_pago == "2_pagos" ? 1 : (m2 <= 1000 ? 0.95 : 0.97)), 2)',
+                    'expression' => "arancel == 'AF' ? inversion_bs : round(m2 * arancel, 0)",
                     'is_visible' => true,
                     'is_subtotal' => true,
                     'variables' => ['m2'],

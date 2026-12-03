@@ -10,6 +10,7 @@ const TYPE_LABELS: Record<ParameterItem['type'], string> = {
     number: 'Numérico',
     percentage: 'Porcentaje',
     text: 'Texto',
+    formula: 'Fórmula',
 };
 
 interface ParameterTableProps {

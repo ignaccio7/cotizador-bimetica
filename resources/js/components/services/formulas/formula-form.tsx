@@ -266,7 +266,7 @@ export function FormulaForm({
                                 <InputError message={errors.code} className="mt-1 text-[11px]" />
                                 {isReservedCode && (
                                     <p className="mt-1 text-[11px] text-destructive font-medium">
-                                        "{code}" es una palabra reservada de Math.js y no puede usarse.
+                                        "{code}" es una palabra reservada del sistema de cálculo y no puede usarse.
                                     </p>
                                 )}
                             </div>

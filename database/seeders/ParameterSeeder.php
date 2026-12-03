@@ -206,15 +206,15 @@ class ParameterSeeder extends Seeder
             ],
 
             // ──────────────────────────────────────────────
-            // 4. Modalidad de Pago — Ámbito Servicio (Tipo Texto)
+            // 4. Modalidad de Pago — Ámbito Servicio (Tipo Fórmula)
             // ──────────────────────────────────────────────
             [
                 'group'       => 'modalidad_pago',
                 'group_label' => 'Modalidad de Pago',
                 'scope'       => 'service',
                 'name'        => 'Al contado',
-                'type'        => 'text',
-                'value'       => 'contado',
+                'type'        => 'formula',
+                'value'       => 'round(subtotal * (m2 <= 1000 ? 0.95 : 0.97), 0)',
                 'description' => "5% desc. (1 a 1000 m²)\n3% desc. (1001+ m²)",
             ],
             [
@@ -222,8 +222,8 @@ class ParameterSeeder extends Seeder
                 'group_label' => 'Modalidad de Pago',
                 'scope'       => 'service',
                 'name'        => '2 pagos (sin descuento)',
-                'type'        => 'text',
-                'value'       => '2_pagos',
+                'type'        => 'formula',
+                'value'       => 'round(subtotal / 2, 0)',
                 'description' => "(50% firma de contrato)\n(50% Presentación)",
             ],
         ];

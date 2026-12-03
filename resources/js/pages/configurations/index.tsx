@@ -38,7 +38,7 @@ export interface AvailableParameterItem {
     id: number;
     group: string;
     group_label?: string | null;
-    scope: 'total' | 'global';
+    scope: 'total' | 'global' | 'service';
     name: string;
     type: string;
     value: string | number;
@@ -47,12 +47,14 @@ export interface AvailableParameterItem {
 interface Props {
     totalFormulaSetting?: SettingItem | null;
     clientParameterSetting?: SettingItem | null;
+    serviceInfoParameterSetting?: SettingItem | null;
     availableParameters?: AvailableParameterItem[];
 }
 
 export default function ConfigurationsIndex({
     totalFormulaSetting,
     clientParameterSetting,
+    serviceInfoParameterSetting,
     availableParameters = [],
 }: Props) {
     const { flash } = usePage<{ flash?: { success?: string; error?: string } }>().props;
@@ -64,19 +66,23 @@ export default function ConfigurationsIndex({
     const [clientParamValue, setClientParamValue] = useState<string>(
         clientParameterSetting?.value ?? ''
     );
+    const [serviceInfoParamValue, setServiceInfoParamValue] = useState<string>(
+        serviceInfoParameterSetting?.value ?? ''
+    );
     const inputRef = useRef<HTMLInputElement>(null);
 
     // Parámetros de prueba para el simulador interactivo
     const [simSubtotal, setSimSubtotal] = useState<number>(10000);
     const [simValues, setSimValues] = useState<Record<string, number>>({});
 
-    // Agrupar los parámetros disponibles únicos (con scope 'total' o 'global')
+    // Agrupar los parámetros disponibles únicos (con scope 'total' o 'global' para la fórmula del total)
     const parameterGroups = useMemo(() => {
         const map = new Map<
             string,
-            { group: string; label: string; scope: 'total' | 'global'; defaultValue: number }
+            { group: string; label: string; scope: 'total' | 'global' | 'service'; defaultValue: number }
         >();
         availableParameters.forEach((p) => {
+            if (p.scope === 'service') return;
             if (!map.has(p.group)) {
                 map.set(p.group, {
                     group: p.group,
@@ -94,6 +100,20 @@ export default function ConfigurationsIndex({
         () => parameterGroups.filter((pg) => pg.scope === 'global'),
         [parameterGroups]
     );
+
+    // Grupos de ámbito 'service' elegibles para mostrarse como columna informativa final en cada servicio
+    const serviceParameterGroups = useMemo(() => {
+        const map = new Map<string, { group: string; label: string }>();
+        availableParameters.forEach((p) => {
+            if (p.scope === 'service' && !map.has(p.group)) {
+                map.set(p.group, {
+                    group: p.group,
+                    label: p.group_label || p.group,
+                });
+            }
+        });
+        return Array.from(map.values());
+    }, [availableParameters]);
 
     // Scope de simulación dinámico
     const simScope = useMemo(() => {
@@ -189,7 +209,7 @@ export default function ConfigurationsIndex({
                                 </CardTitle>
                             </div>
                             <Badge className="bg-primary text-white text-[10px] font-mono tracking-wider">
-                                Math.js Engine
+                                Motor de Fórmulas
                             </Badge>
                         </div>
                         <CardDescription className="text-xs text-muted-foreground mt-1">
@@ -461,6 +481,79 @@ export default function ConfigurationsIndex({
                                             className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-6 cursor-pointer"
                                         >
                                             {processing ? 'Guardando...' : 'Guardar Parámetro de Cliente'}
+                                        </Button>
+                                    </div>
+                                </>
+                            )}
+                        </Form>
+                    </CardContent>
+                </Card>
+
+                {/* Tarjeta de la Columna Informativa Comercial en Servicios */}
+                <Card className="border border-border shadow-xs overflow-hidden">
+                    <CardHeader className="bg-muted/30 border-b border-border/60 pb-4">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <SlidersHorizontal className="size-5 text-secondary" />
+                                <CardTitle className="text-base font-bold text-foreground">
+                                    Columna Informativa al Final de Servicios
+                                </CardTitle>
+                            </div>
+                            <Badge variant="outline" className="text-[10px] font-mono tracking-wider border-amber-500/40 text-amber-700 dark:text-amber-300">
+                                Ámbito Servicio
+                            </Badge>
+                        </div>
+                        <CardDescription className="text-xs text-muted-foreground mt-1">
+                            {serviceInfoParameterSetting?.description ??
+                                'Selecciona qué grupo de parámetros de servicio aparecerá al final de cada fila como referencia comercial (ej. Modalidad de Pago), sin alterar el subtotal ni el total.'}
+                        </CardDescription>
+                    </CardHeader>
+
+                    <CardContent className="pt-6">
+                        <Form
+                            {...configurations.update.form({
+                                key: serviceInfoParameterSetting?.key ?? 'quote_service_info_parameter_group',
+                            })}
+                            className="space-y-4"
+                        >
+                            {({ processing, errors }) => (
+                                <>
+                                    <div className="space-y-2">
+                                        <div className="flex items-center justify-between">
+                                            <Label htmlFor="service-info-param-group" className="text-xs font-bold text-foreground">
+                                                Grupo de Parámetro Informativo en Servicios
+                                            </Label>
+                                            <span className="text-[11px] text-muted-foreground font-mono">
+                                                Clave: {serviceInfoParameterSetting?.key ?? 'quote_service_info_parameter_group'}
+                                            </span>
+                                        </div>
+
+                                        <select
+                                            id="service-info-param-group"
+                                            name="value"
+                                            value={serviceInfoParamValue}
+                                            onChange={(e) => setServiceInfoParamValue(e.target.value)}
+                                            className="w-full h-11 rounded-md border border-input bg-background px-3 text-xs sm:text-sm font-medium text-foreground shadow-xs focus:ring-1 focus:ring-primary focus:outline-hidden cursor-pointer"
+                                        >
+                                            <option value="">
+                                                Ninguno (No mostrar columna comercial adicional en servicios)
+                                            </option>
+                                            {serviceParameterGroups.map((pg) => (
+                                                <option key={pg.group} value={pg.group}>
+                                                    {pg.label} ({pg.group})
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <InputError message={errors.value} />
+                                    </div>
+
+                                    <div className="flex justify-end pt-2">
+                                        <Button
+                                            type="submit"
+                                            disabled={processing}
+                                            className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-6 cursor-pointer"
+                                        >
+                                            {processing ? 'Guardando...' : 'Guardar Columna Comercial'}
                                         </Button>
                                     </div>
                                 </>

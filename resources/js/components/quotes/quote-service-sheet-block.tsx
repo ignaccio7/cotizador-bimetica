@@ -3,13 +3,21 @@ import {
     resolveFormulaDependencies,
     type FormulaDependencyItem,
 } from '@/lib/formula-validator';
-import type { FormulaItem, ParameterItem, ServiceItem, VariableItem } from '@/lib/quote-services';
+import {
+    evaluateServiceInfoOptions,
+    type FormulaItem,
+    type ParameterItem,
+    type ServiceInfoColumnData,
+    type ServiceItem,
+    type VariableItem,
+} from '@/lib/quote-services';
 
 interface QuoteServiceSheetBlockProps {
     service: ServiceItem;
     designParameters?: Record<string, string>;
     availableParameters?: ParameterItem[];
     variablesValues?: Record<string, string>;
+    serviceInfoParameterGroup?: string;
     onChangeVariable: (serviceId: number, varName: string, value: string) => void;
     onRemoveService: (serviceId: number) => void;
 }
@@ -28,6 +36,10 @@ type BlockColumn =
     | {
         kind: 'formula';
         formula: FormulaItem;
+    }
+    | {
+        kind: 'info';
+        data: ServiceInfoColumnData;
     };
 
 export function QuoteServiceSheetBlock({
@@ -35,12 +47,15 @@ export function QuoteServiceSheetBlock({
     designParameters = {},
     availableParameters = [],
     variablesValues = {},
+    serviceInfoParameterGroup = '',
     onChangeVariable,
     onRemoveService,
 }: QuoteServiceSheetBlockProps) {
     // 1. Identificar parámetros de servicio (scope === 'service') referenciados en las fórmulas
     const allExpressions = (service.formulas || []).map((f) => f.expression).join(' ');
-    const serviceParams = availableParameters.filter((p) => p.scope === 'service');
+    const serviceParams = availableParameters.filter(
+        (p) => p.scope === 'service' && p.group !== serviceInfoParameterGroup
+    );
 
     const serviceParamGroupsMap = new Map<string, { group: string; label: string; items: ParameterItem[] }>();
     serviceParams.forEach((p) => {
@@ -162,11 +177,40 @@ export function QuoteServiceSheetBlock({
         }
     });
 
+    // 5. Columna informativa comercial al final (después del Subtotal) configurada desde settings
+    if (columns.length > 0 && serviceInfoParameterGroup) {
+        const formulasList = service.formulas || [];
+        const subtotalFormula =
+            formulasList.find((f) => f.is_subtotal) ??
+            [...formulasList].reverse().find((f) => f.is_visible !== false) ??
+            (formulasList.length > 0 ? formulasList[formulasList.length - 1] : null);
+        const subtotalEval = subtotalFormula
+            ? formulaEvaluations[subtotalFormula.id ?? subtotalFormula.name]
+            : undefined;
+        const serviceSubtotal =
+            subtotalEval?.success && subtotalEval.isNumeric
+                ? Number(subtotalEval.result) || 0
+                : 0;
+        const subtotalReady = Boolean(subtotalEval?.success && subtotalEval.isNumeric);
+
+        const infoColumn = evaluateServiceInfoOptions(
+            serviceInfoParameterGroup,
+            availableParameters,
+            values,
+            serviceSubtotal,
+            subtotalReady
+        );
+        if (infoColumn) {
+            columns.push({ kind: 'info', data: infoColumn });
+        }
+    }
+
     const gridTemplateColumns = [
         'clamp(230px, 38%, 400px)',
         ...(columns.length === 0
             ? ['minmax(220px, 1fr)']
             : columns.map((col) => {
+                if (col.kind === 'info') return 'minmax(185px, 1.45fr)';
                 if (col.kind === 'parameter') return 'minmax(165px, 1.25fr)';
                 if (col.kind === 'variable') return 'minmax(100px, 0.85fr)';
                 return 'minmax(130px, 1fr)';
@@ -228,6 +272,18 @@ export function QuoteServiceSheetBlock({
                                         title={col.label.toUpperCase()}
                                     >
                                         <span className="line-clamp-2">{col.label}</span>
+                                    </div>
+                                );
+                            }
+
+                            if (col.kind === 'info') {
+                                return (
+                                    <div
+                                        key={`hdr-info-${col.data.group}`}
+                                        className={`min-w-0 bg-[#2684a8]/15 text-[#003e65] dark:text-[#2684a8] px-2.5 py-2.5 text-center flex items-center justify-center font-black text-[10.5px] leading-tight uppercase tracking-wide border-b border-border ${rightBorder}`}
+                                        title={col.data.label.toUpperCase()}
+                                    >
+                                        <span className="line-clamp-2">{col.data.label}</span>
                                     </div>
                                 );
                             }
@@ -359,6 +415,38 @@ export function QuoteServiceSheetBlock({
                                 );
                             }
 
+                            if (col.kind === 'info') {
+                                return (
+                                    <div
+                                        key={`cell-info-${col.data.group}`}
+                                        className={`min-w-0 px-2.5 py-2.5 flex flex-col items-center justify-center gap-1.5 text-center bg-card ${rightBorder}`}
+                                    >
+                                        {col.data.options.map((opt) => (
+                                            <div key={opt.id} className="w-full space-y-0.5">
+                                                <div className="flex flex-wrap items-baseline justify-center gap-1 text-[11px] leading-tight">
+                                                    <span className="font-sans font-bold text-[#003e65] dark:text-sky-300">
+                                                        {opt.name}:
+                                                    </span>
+                                                    <span className="font-mono font-bold text-foreground tabular-nums whitespace-nowrap">
+                                                        {opt.amount !== null
+                                                            ? `Bs. ${opt.amount.toLocaleString('en-US', {
+                                                                minimumFractionDigits: 2,
+                                                                maximumFractionDigits: 2,
+                                                            })}`
+                                                            : '—'}
+                                                    </span>
+                                                </div>
+                                                {opt.description && (
+                                                    <span className="block text-[9.5px] font-sans font-normal text-muted-foreground whitespace-pre-line leading-tight">
+                                                        {opt.description}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        ))}
+                                    </div>
+                                );
+                            }
+
                             const f = col.formula;
                             const evaluation = formulaEvaluations[f.id ?? f.name] ?? {
                                 success: false,
@@ -382,7 +470,7 @@ export function QuoteServiceSheetBlock({
                                         {evaluation.success
                                             ? evaluation.isNumeric !== false && typeof evaluation.result === 'number'
                                                 ? `Bs. ${evaluation.result.toLocaleString('en-US', {
-                                                    minimumFractionDigits: 2,
+                                                    minimumFractionDigits: f.is_subtotal ? 2 : 0,
                                                     maximumFractionDigits: 2,
                                                 })}`
                                                 : String(evaluation.result)

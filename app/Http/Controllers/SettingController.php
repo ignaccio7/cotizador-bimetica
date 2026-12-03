@@ -18,9 +18,10 @@ class SettingController extends Controller
     {
         $totalFormulaSetting = Setting::where('key', 'quote_total_formula')->first();
         $clientParameterSetting = Setting::where('key', 'quote_client_parameter_group')->first();
+        $serviceInfoParameterSetting = Setting::where('key', 'quote_service_info_parameter_group')->first();
 
         $availableParameters = Parameter::active()
-            ->whereIn('scope', ['total', 'global'])
+            ->whereIn('scope', ['total', 'global', 'service'])
             ->orderBy('scope', 'asc')
             ->orderBy('group', 'asc')
             ->get(['id', 'group', 'group_label', 'scope', 'name', 'type', 'value']);
@@ -28,6 +29,7 @@ class SettingController extends Controller
         return Inertia::render('configurations/index', [
             'totalFormulaSetting' => $totalFormulaSetting,
             'clientParameterSetting' => $clientParameterSetting,
+            'serviceInfoParameterSetting' => $serviceInfoParameterSetting,
             'availableParameters' => $availableParameters,
         ]);
     }
