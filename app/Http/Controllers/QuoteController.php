@@ -27,6 +27,7 @@ class QuoteController extends Controller
             'client:id,code,full_name,ci,phone',
             'seller:id,name',
             'quoteServices.service:id,name',
+            'initialForm:id,quote_id',
         ])
             ->latest('id');
 
@@ -249,6 +250,7 @@ class QuoteController extends Controller
                     ]);
             },
             'quoteServices.floorGroup:id,table_name',
+            'initialForm:id,quote_id',
         ]);
 
         $parameters = Parameter::active()

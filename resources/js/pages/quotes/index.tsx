@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { AlertCircle, CheckCircle2, Eye, FileSpreadsheet, Plus, Search, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ClipboardCheck, ClipboardList, Eye, FileSpreadsheet, Plus, Search, X } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -46,6 +46,10 @@ interface QuoteListItem {
     client?: ClientSummary;
     seller?: SellerSummary;
     quote_services?: QuotedServiceItem[];
+    initial_form?: {
+        id: number;
+        quote_id: number;
+    } | null;
 }
 
 interface PaginationLink {
@@ -325,13 +329,37 @@ export default function QuotesIndex({ quotes, filters }: Props) {
 
                                                 {/* Acciones */}
                                                 <td className="py-3.5 px-4 text-center">
-                                                    <Link
-                                                        href={quotesRoute.show({ quote: quote.id })}
-                                                        className="inline-flex items-center justify-center size-7 rounded-md text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
-                                                        title="Ver detalle de la propuesta"
-                                                    >
-                                                        <Eye className="size-4" />
-                                                    </Link>
+                                                    <div className="inline-flex items-center justify-center gap-1">
+                                                        <Link
+                                                            href={quotesRoute.show({ quote: quote.id })}
+                                                            className="inline-flex items-center justify-center size-7 rounded-md text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+                                                            title="Ver detalle de la propuesta"
+                                                        >
+                                                            <Eye className="size-4" />
+                                                        </Link>
+
+                                                        {quote.status !== 'cancelled' && (
+                                                            <Link
+                                                                href={quotesRoute.initialForm.show({ quote: quote.id })}
+                                                                className={`inline-flex items-center justify-center size-7 rounded-md transition-colors ${
+                                                                    quote.initial_form
+                                                                        ? 'text-sky-700 hover:bg-sky-500/15 dark:text-sky-400'
+                                                                        : 'text-amber-700 hover:bg-amber-500/15 dark:text-amber-400'
+                                                                }`}
+                                                                title={
+                                                                    quote.initial_form
+                                                                        ? 'Ver / Editar Formulario Inicial'
+                                                                        : 'Formalizar (Formulario Inicial)'
+                                                                }
+                                                            >
+                                                                {quote.initial_form ? (
+                                                                    <ClipboardCheck className="size-4" />
+                                                                ) : (
+                                                                    <ClipboardList className="size-4" />
+                                                                )}
+                                                            </Link>
+                                                        )}
+                                                    </div>
                                                 </td>
                                             </tr>
                                         );

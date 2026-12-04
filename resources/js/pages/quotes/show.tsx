@@ -3,6 +3,8 @@ import {
     ArrowLeft,
     Building2,
     CheckCircle2,
+    ClipboardCheck,
+    ClipboardList,
     Clock,
     Eye,
     EyeOff,
@@ -73,6 +75,10 @@ interface QuoteDetail {
     seller?: SellerPayload;
     floor_groups: FloorGroupPayload[];
     quote_services: QuotedServicePayload[];
+    initial_form?: {
+        id: number;
+        quote_id: number;
+    } | null;
 }
 
 interface Props {
@@ -272,6 +278,34 @@ export default function QuoteShow({
                             <Printer className="size-4 text-secondary" />
                             <span>Imprimir / PDF</span>
                         </button>
+
+                        {quote.status !== 'cancelled' && (
+                            <Link
+                                href={quotesRoute.initialForm.show({ quote: quote.id })}
+                                className={`font-bold h-9 px-3.5 text-xs rounded-lg shadow-sm inline-flex items-center justify-center gap-1.5 transition-colors ${
+                                    quote.initial_form
+                                        ? 'bg-[#2684a8] hover:bg-[#1f6d8b] text-white'
+                                        : 'bg-secondary hover:bg-secondary/90 text-secondary-foreground'
+                                }`}
+                                title={
+                                    quote.initial_form
+                                        ? 'Ver, editar o imprimir el Formulario Inicial'
+                                        : 'Formalizar cotización mediante Formulario Inicial'
+                                }
+                            >
+                                {quote.initial_form ? (
+                                    <>
+                                        <ClipboardCheck className="size-4" />
+                                        <span>Ver / Editar Formulario Inicial</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <ClipboardList className="size-4" />
+                                        <span>Formulario Inicial</span>
+                                    </>
+                                )}
+                            </Link>
+                        )}
                     </div>
                 </div>
 

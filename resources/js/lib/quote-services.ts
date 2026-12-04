@@ -1,4 +1,8 @@
-import { evaluateFormula } from '@/lib/formula-engine';
+import { evaluateFormula, evaluateFormulaChain } from '@/lib/formula-engine';
+import {
+    resolveFormulaDependencies,
+    type FormulaDependencyItem,
+} from '@/lib/formula-validator';
 
 export interface VariableItem {
     id: number;
@@ -118,4 +122,122 @@ export function evaluateServiceInfoOptions(
     });
 
     return { group, label, options };
+}
+
+export interface ServiceTechnicalMetric {
+    label: string;
+    formattedValue: string;
+}
+
+/**
+ * Extrae las métricas técnicas de un servicio cotizado (variables dinámicas como m2/pozos
+ * y fórmulas visibles distintas del subtotal como Arancel con 2 decimales).
+ */
+export function evaluateServiceTechnicalMetrics(
+    service: ServiceItem,
+    designParameters: Record<string, string>,
+    availableParameters: ParameterItem[],
+    variablesValues: Record<string, string>
+): ServiceTechnicalMetric[] {
+    const metrics: ServiceTechnicalMetric[] = [];
+    const seenVars = new Set<string>();
+    const values: Record<string, number | string> = {};
+
+    const allExpressions = (service.formulas || []).map((f) => f.expression).join(' ');
+    const serviceParamGroupsMap = new Map<string, ParameterItem[]>();
+    availableParameters.forEach((p) => {
+        if (p.scope !== 'service') return;
+        if (!serviceParamGroupsMap.has(p.group)) {
+            serviceParamGroupsMap.set(p.group, []);
+        }
+        serviceParamGroupsMap.get(p.group)!.push(p);
+    });
+
+    service.formulas?.forEach((f) => {
+        f.variables?.forEach((v) => {
+            if (v.type === 'dynamic') {
+                const userVal = variablesValues[v.name];
+                const resolved =
+                    v.value_type === 'string'
+                        ? userVal !== undefined && userVal !== ''
+                            ? userVal
+                            : (v.default_value ?? '')
+                        : userVal !== undefined && userVal !== ''
+                            ? Number(userVal) || 0
+                            : Number(v.default_value) || 0;
+                values[v.name] = resolved;
+
+                if (!seenVars.has(v.name)) {
+                    seenVars.add(v.name);
+                    const label =
+                        v.name.toLowerCase() === 'm2'
+                            ? 'M2 INICIALES'
+                            : v.name.replace(/_/g, ' ').toUpperCase();
+                    metrics.push({
+                        label,
+                        formattedValue: String(resolved),
+                    });
+                }
+            } else {
+                values[v.name] =
+                    v.value_type === 'string'
+                        ? (v.default_value ?? '')
+                        : Number(v.default_value) || 0;
+            }
+        });
+    });
+
+    serviceParamGroupsMap.forEach((items, group) => {
+        const regex = new RegExp(`\\b${group}\\b`, 'i');
+        if (!regex.test(allExpressions)) return;
+        const userVal = variablesValues[group];
+        const rawVal = userVal !== undefined && userVal !== '' ? userVal : (items[0]?.value ?? 0);
+        values[group] = items[0]?.type === 'text' ? String(rawVal) : Number(rawVal) || 0;
+    });
+
+    Object.entries(designParameters).forEach(([k, val]) => {
+        if (val !== undefined && val !== '' && !k.endsWith('_label') && !k.endsWith('_id')) {
+            const paramDef = availableParameters.find((p) => p.group === k);
+            values[k] = paramDef?.type === 'text' ? String(val) : Number(val) || 0;
+        }
+    });
+
+    const allDependencyFormulas: FormulaDependencyItem[] = (service.formulas || []).map((f) => ({
+        id: f.id ?? f.name,
+        code: f.code ?? '',
+        expression: f.expression,
+        name: f.name,
+        variables: f.variables,
+    }));
+
+    service.formulas?.forEach((f) => {
+        if (f.is_visible === false || f.is_subtotal) return;
+
+        const formulaKey = f.id ?? f.name;
+        const dep = allDependencyFormulas.find((df) => df.id === formulaKey) ?? {
+            id: formulaKey,
+            code: f.code ?? '',
+            expression: f.expression,
+        };
+        const { orderedFormulas } = resolveFormulaDependencies(dep, allDependencyFormulas);
+        const evalRes = evaluateFormulaChain(f.expression, orderedFormulas, values);
+
+        let formattedValue = '—';
+        if (evalRes.success) {
+            formattedValue =
+                evalRes.isNumeric !== false && typeof evalRes.result === 'number'
+                    ? evalRes.result.toLocaleString('en-US', {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                      })
+                    : String(evalRes.result);
+        }
+
+        metrics.push({
+            label: f.name.toUpperCase(),
+            formattedValue,
+        });
+    });
+
+    return metrics;
 }

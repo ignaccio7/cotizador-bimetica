@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\FormulaController;
+use App\Http\Controllers\InitialFormController;
 use App\Http\Controllers\ParameterController;
 use App\Http\Controllers\QuoteController;
 use App\Http\Controllers\ServiceController;
@@ -19,6 +20,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('quotes/create', [QuoteController::class, 'create'])->name('quotes.create');
     Route::post('quotes', [QuoteController::class, 'store'])->name('quotes.store');
     Route::get('quotes/{quote}', [QuoteController::class, 'show'])->name('quotes.show');
+    Route::get('quotes/{quote}/initial-form', [InitialFormController::class, 'show'])->name('quotes.initial-form.show');
+    Route::post('quotes/{quote}/initial-form', [InitialFormController::class, 'store'])->name('quotes.initial-form.store');
+    Route::put('quotes/{quote}/initial-form', [InitialFormController::class, 'update'])->name('quotes.initial-form.update');
 
     // Rutas exclusivas para Administradores
     Route::middleware(['role:admin'])->group(function () {
