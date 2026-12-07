@@ -12,14 +12,10 @@ import { InitialFormSheet } from '@/components/initial-forms/initial-form-sheet'
 import { InitialFormSidebar } from '@/components/initial-forms/initial-form-sidebar';
 import {
     buildServiceBlocks,
-    computeSuggestedAgreed,
-    getTodayIsoDate,
-    mapDesignParameters,
-    resolveClientLocationLabel,
     type InitialFormPageProps,
     type QuotePayload,
 } from '@/lib/initial-forms';
-import { evaluateServiceInfoOptions, type ServiceItem } from '@/lib/quote-services';
+import type { ServiceItem } from '@/lib/quote-services';
 import quotesRoute from '@/routes/quotes';
 
 const STATUS_BADGE: Record<QuotePayload['status'], { label: string; className: string }> = {
@@ -45,7 +41,6 @@ export default function InitialFormShow({
     quote,
     initialForm = null,
     parameters = [],
-    totalFormula = 'services_subtotal',
     clientParameterGroup = '',
     serviceInfoParameterGroup = '',
     fieldOptions,
@@ -65,12 +60,15 @@ export default function InitialFormShow({
         .map((qs) => qs.service)
         .filter((s): s is ServiceItem => Boolean(s));
     const quotedServiceIdsAll = quotedServicesCatalog.map((s) => s.id);
-    const designParameters = mapDesignParameters(quote.filled_parameters);
-    const clientLocationLabel = resolveClientLocationLabel(
-        clientParameterGroup,
-        designParameters,
-        parameters
-    );
+
+    const designParameters: Record<string, string> = {};
+    Object.entries(quote.filled_parameters || {}).forEach(([k, val]) => {
+        designParameters[k] = val !== null && val !== undefined ? String(val) : '';
+    });
+
+    const clientLocationLabel = clientParameterGroup
+        ? designParameters[`${clientParameterGroup}_label`] || designParameters[clientParameterGroup] || ''
+        : '';
 
     const [selectedServiceIds, setSelectedServiceIds] = useState<number[]>(() => {
         const saved = initialForm?.extra_data?.selected_service_ids;
@@ -80,6 +78,15 @@ export default function InitialFormShow({
         return quotedServiceIdsAll;
     });
 
+    const quoteServicesSum = (quote.quote_services || []).reduce(
+        (sum, qs) => sum + (Number(qs.subtotal) || 0),
+        0
+    );
+    const quoteRatio =
+        quoteServicesSum > 0 && Number(quote.total_amount) < quoteServicesSum
+            ? Number(quote.total_amount) / quoteServicesSum
+            : 1;
+
     const [serviceAgreedAmounts, setServiceAgreedAmounts] = useState<Record<number, string>>(() => {
         const map: Record<number, string> = {};
         const savedMap = initialForm?.extra_data?.service_agreed_amounts;
@@ -88,14 +95,7 @@ export default function InitialFormShow({
             map[qs.service_id] =
                 savedVal !== undefined && savedVal !== null && savedVal !== ''
                     ? String(Number(savedVal) || 0)
-                    : String(
-                          computeSuggestedAgreed(
-                              Number(qs.subtotal) || 0,
-                              totalFormula,
-                              designParameters,
-                              parameters
-                          )
-                      );
+                    : String(Math.round((Number(qs.subtotal) || 0) * quoteRatio * 100) / 100);
         });
         return map;
     });
@@ -107,7 +107,8 @@ export default function InitialFormShow({
             initialForm?.extra_data?.advertising_channel ?? fieldOptions.advertisingChannels[0] ?? '',
         attentionType:
             initialForm?.extra_data?.attention_type ?? fieldOptions.attentionTypes[0] ?? '',
-        contractDate: initialForm?.extra_data?.contract_date ?? getTodayIsoDate(),
+        contractDate:
+            initialForm?.extra_data?.contract_date ?? new Date().toLocaleDateString('en-CA'),
         projectCondition:
             initialForm?.extra_data?.project_condition ?? fieldOptions.projectConditions[0] ?? '',
         paymentMethod: initialForm?.payment_method ?? '',
@@ -132,46 +133,9 @@ export default function InitialFormShow({
             ? Math.round((1 - totalAgreedAmount / realAmount) * 10000) / 100
             : 0;
 
-    // Resumen informativo de la columna configurada en la cotización (si existe, ej. Al contado / 2 pagos)
-    const serviceInfoParams = serviceInfoParameterGroup
-        ? parameters.filter((p) => p.group === serviceInfoParameterGroup)
+    const serviceInfoNames = serviceInfoParameterGroup
+        ? parameters.filter((p) => p.group === serviceInfoParameterGroup).map((p) => p.name)
         : [];
-    const serviceInfoSummary = (() => {
-        if (!serviceInfoParameterGroup || serviceInfoParams.length === 0 || selectedServiceBlocks.length === 0) {
-            return null;
-        }
-        const totalsByOptionId = new Map<number, number>();
-        selectedServiceBlocks.forEach(({ qs, serviceReal }) => {
-            const vars: Record<string, number | string> = { m2: 0 };
-            Object.entries(qs.filled_variables || {}).forEach(([k, v]) => {
-                vars[k] = isNaN(Number(v)) ? String(v) : Number(v);
-            });
-            const evalInfo = evaluateServiceInfoOptions(
-                serviceInfoParameterGroup,
-                parameters,
-                vars,
-                serviceReal,
-                true
-            );
-            evalInfo?.options.forEach((opt) => {
-                if (opt.amount !== null) {
-                    totalsByOptionId.set(opt.id, (totalsByOptionId.get(opt.id) ?? 0) + opt.amount);
-                }
-            });
-        });
-
-        return {
-            label: serviceInfoParams[0].group_label || serviceInfoParameterGroup,
-            options: serviceInfoParams.map((opt) => ({
-                id: opt.id,
-                name: opt.name,
-                description: opt.description,
-                totalAmount: totalsByOptionId.has(opt.id)
-                    ? Math.round((totalsByOptionId.get(opt.id) ?? 0) * 100) / 100
-                    : null,
-            })),
-        };
-    })();
 
     const handleFieldChange = (field: keyof typeof values, value: string) => {
         setValues((prev) => ({ ...prev, [field]: value }));
@@ -188,12 +152,7 @@ export default function InitialFormShow({
         const nextMap: Record<number, string> = {};
         (quote.quote_services || []).forEach((qs) => {
             nextMap[qs.service_id] = String(
-                computeSuggestedAgreed(
-                    Number(qs.subtotal) || 0,
-                    totalFormula,
-                    designParameters,
-                    parameters
-                )
+                Math.round((Number(qs.subtotal) || 0) * quoteRatio * 100) / 100
             );
         });
         setServiceAgreedAmounts(nextMap);
@@ -340,7 +299,7 @@ export default function InitialFormShow({
                         discountApplied={discountApplied}
                         isLocked={isLocked}
                         fieldOptions={fieldOptions}
-                        serviceInfoNames={serviceInfoParams.map((p) => p.name)}
+                        serviceInfoNames={serviceInfoNames}
                         values={values}
                         onChangeField={handleFieldChange}
                         onChangeServiceAgreed={(serviceId, val) =>
@@ -351,12 +310,14 @@ export default function InitialFormShow({
                     <InitialFormSidebar
                         quotedServicesCatalog={quotedServicesCatalog}
                         selectedServiceIds={selectedServiceIds}
+                        selectedServiceBlocks={selectedServiceBlocks}
+                        parameters={parameters}
+                        serviceInfoParameterGroup={serviceInfoParameterGroup}
                         realAmount={realAmount}
                         discountApplied={discountApplied}
                         totalAgreedAmount={totalAgreedAmount}
                         isLocked={isLocked}
                         errorMessage={errors.selected_service_ids}
-                        serviceInfoSummary={serviceInfoSummary}
                         onToggleService={handleToggleService}
                         onSelectAllServices={() => setSelectedServiceIds(quotedServiceIdsAll)}
                         onResetAgreed={handleResetAgreed}

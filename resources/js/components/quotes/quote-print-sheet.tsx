@@ -2,13 +2,9 @@ import { BimeticaPaymentQr } from '@/components/quotes/bimetica-payment-qr';
 import type { ClientData } from '@/components/quotes/quote-client-card';
 import { calculateQuoteBreakdown } from '@/components/quotes/quote-financial-panel';
 import type { FloorGroupItem } from '@/components/quotes/quote-floor-table';
-import { evaluateFormulaChain, type EvaluationResult } from '@/lib/formula-engine';
-import {
-    resolveFormulaDependencies,
-    type FormulaDependencyItem,
-} from '@/lib/formula-validator';
 import {
     evaluateServiceInfoOptions,
+    evaluateServiceScopeAndFormulas,
     type FormulaItem,
     type ParameterItem,
     type ServiceInfoColumnData,
@@ -71,76 +67,14 @@ function PrintServiceBlock({
     serviceInfoParameterGroup?: string;
 }) {
     const varValues = serviceVariables[service.id] || {};
-    const values: Record<string, number | string> = {};
-
-    // 1. Identificar parámetros de servicio (scope === 'service') referenciados en las fórmulas
-    const allExpressions = (service.formulas || []).map((f) => f.expression).join(' ');
-    const serviceParams = availableParameters.filter(
-        (p) => p.scope === 'service' && p.group !== serviceInfoParameterGroup
-    );
-
-    const serviceParamGroupsMap = new Map<string, { group: string; label: string; items: ParameterItem[] }>();
-    serviceParams.forEach((p) => {
-        if (!serviceParamGroupsMap.has(p.group)) {
-            serviceParamGroupsMap.set(p.group, {
-                group: p.group,
-                label: p.group_label || p.group,
-                items: [],
-            });
-        }
-        serviceParamGroupsMap.get(p.group)!.items.push(p);
-    });
-
-    const referencedServiceParamGroups = Array.from(serviceParamGroupsMap.values()).filter((pg) => {
-        const regex = new RegExp(`\\b${pg.group}\\b`, 'i');
-        return regex.test(allExpressions);
-    });
-
-    service.formulas?.forEach((f) => {
-        f.variables?.forEach((v) => {
-            if (v.type === 'dynamic') {
-                const userVal = varValues[v.name];
-                if (v.value_type === 'string') {
-                    values[v.name] = userVal !== undefined && userVal !== ''
-                        ? userVal
-                        : (v.default_value ?? '');
-                } else {
-                    values[v.name] =
-                        userVal !== undefined && userVal !== ''
-                            ? Number(userVal) || 0
-                            : Number(v.default_value) || 0;
-                }
-            } else {
-                values[v.name] = v.value_type === 'string'
-                    ? (v.default_value ?? '')
-                    : Number(v.default_value) || 0;
-            }
-        });
-    });
-
-    // Inyectar el valor del parámetro de servicio al scope de Math.js (preservando texto si type === 'text')
-    referencedServiceParamGroups.forEach((pg) => {
-        const userVal = varValues[pg.group];
-        const rawVal = userVal !== undefined && userVal !== '' ? userVal : (pg.items[0]?.value ?? 0);
-        values[pg.group] = pg.items[0]?.type === 'text' ? String(rawVal) : (Number(rawVal) || 0);
-    });
-
-    if (designParameters) {
-        Object.entries(designParameters).forEach(([k, val]) => {
-            if (val !== undefined && val !== '' && !k.endsWith('_label') && !k.endsWith('_id')) {
-                const paramDef = availableParameters.find((p) => p.group === k);
-                values[k] = paramDef?.type === 'text' ? String(val) : (Number(val) || 0);
-            }
-        });
-    }
-
-    const allDependencyFormulas: FormulaDependencyItem[] = (service.formulas || []).map((f) => ({
-        id: f.id ?? f.name,
-        code: f.code ?? '',
-        expression: f.expression,
-        name: f.name,
-        variables: f.variables,
-    }));
+    const { values, referencedServiceParamGroups, formulaEvaluations } =
+        evaluateServiceScopeAndFormulas(
+            service,
+            designParameters,
+            availableParameters,
+            varValues,
+            serviceInfoParameterGroup
+        );
 
     const columns: BlockColumn[] = [];
     const seenVarNames = new Set<string>();
@@ -175,19 +109,6 @@ function PrintServiceBlock({
         if (formula.is_visible !== false) {
             columns.push({ kind: 'formula', formula });
         }
-    });
-
-    const formulaEvaluations: Record<number | string, EvaluationResult> = {};
-    service.formulas?.forEach((f) => {
-        const formulaKey = f.id ?? f.name;
-        const currentDep =
-            allDependencyFormulas.find((df) => df.id === formulaKey) ?? {
-                id: formulaKey,
-                code: f.code ?? '',
-                expression: f.expression,
-            };
-        const { orderedFormulas } = resolveFormulaDependencies(currentDep, allDependencyFormulas);
-        formulaEvaluations[formulaKey] = evaluateFormulaChain(f.expression, orderedFormulas, values);
     });
 
     if (columns.length > 0 && serviceInfoParameterGroup) {

@@ -1,10 +1,6 @@
-import { evaluateFormulaChain, type EvaluationResult } from '@/lib/formula-engine';
-import {
-    resolveFormulaDependencies,
-    type FormulaDependencyItem,
-} from '@/lib/formula-validator';
 import {
     evaluateServiceInfoOptions,
+    evaluateServiceScopeAndFormulas,
     type FormulaItem,
     type ParameterItem,
     type ServiceInfoColumnData,
@@ -51,81 +47,17 @@ export function QuoteServiceSheetBlock({
     onChangeVariable,
     onRemoveService,
 }: QuoteServiceSheetBlockProps) {
-    // 1. Identificar parámetros de servicio (scope === 'service') referenciados en las fórmulas
-    const allExpressions = (service.formulas || []).map((f) => f.expression).join(' ');
-    const serviceParams = availableParameters.filter(
-        (p) => p.scope === 'service' && p.group !== serviceInfoParameterGroup
-    );
+    // 1. Construir el scope único y evaluar en cadena todas las fórmulas del servicio
+    const { values, referencedServiceParamGroups, formulaEvaluations } =
+        evaluateServiceScopeAndFormulas(
+            service,
+            designParameters,
+            availableParameters,
+            variablesValues,
+            serviceInfoParameterGroup
+        );
 
-    const serviceParamGroupsMap = new Map<string, { group: string; label: string; items: ParameterItem[] }>();
-    serviceParams.forEach((p) => {
-        if (!serviceParamGroupsMap.has(p.group)) {
-            serviceParamGroupsMap.set(p.group, {
-                group: p.group,
-                label: p.group_label || p.group,
-                items: [],
-            });
-        }
-        serviceParamGroupsMap.get(p.group)!.items.push(p);
-    });
-
-    const referencedServiceParamGroups = Array.from(serviceParamGroupsMap.values()).filter((pg) => {
-        const regex = new RegExp(`\\b${pg.group}\\b`, 'i');
-        return regex.test(allExpressions);
-    });
-
-    // 2. Construir el scope con los valores de las variables y parámetros para Math.js
-    const values: Record<string, number | string> = {};
-
-    service.formulas?.forEach((f) => {
-        f.variables?.forEach((v) => {
-            if (v.type === 'dynamic') {
-                const userVal = variablesValues[v.name];
-                if (v.value_type === 'string') {
-                    values[v.name] = userVal !== undefined && userVal !== ''
-                        ? userVal
-                        : (v.default_value ?? '');
-                } else {
-                    values[v.name] =
-                        userVal !== undefined && userVal !== ''
-                            ? Number(userVal) || 0
-                            : Number(v.default_value) || 0;
-                }
-            } else {
-                values[v.name] = v.value_type === 'string'
-                    ? (v.default_value ?? '')
-                    : Number(v.default_value) || 0;
-            }
-        });
-    });
-
-    // Inyectar el valor del parámetro de servicio al scope de Math.js (preservando texto si type === 'text')
-    referencedServiceParamGroups.forEach((pg) => {
-        const userVal = variablesValues[pg.group];
-        const rawVal = userVal !== undefined && userVal !== '' ? userVal : (pg.items[0]?.value ?? 0);
-        values[pg.group] = pg.items[0]?.type === 'text' ? String(rawVal) : (Number(rawVal) || 0);
-    });
-
-    if (designParameters) {
-        Object.entries(designParameters).forEach(([k, val]) => {
-            // Parámetros globales de diseño se inyectan a Math.js
-            if (val !== undefined && val !== '' && !k.endsWith('_label') && !k.endsWith('_id')) {
-                const paramDef = availableParameters.find((p) => p.group === k);
-                values[k] = paramDef?.type === 'text' ? String(val) : (Number(val) || 0);
-            }
-        });
-    }
-
-    // 2. Mapear fórmulas del servicio para el resolutor de dependencias en cadena
-    const allDependencyFormulas: FormulaDependencyItem[] = (service.formulas || []).map((f) => ({
-        id: f.id ?? f.name,
-        code: f.code ?? '',
-        expression: f.expression,
-        name: f.name,
-        variables: f.variables,
-    }));
-
-    // 3. Generar columnas ordenadas directamente desde las fórmulas y sus variables dinámicas y parámetros:
+    // 2. Generar columnas ordenadas directamente desde las fórmulas y sus variables dinámicas y parámetros:
     // [variables dinámicas] -> [parámetros de servicio] -> [fórmula visible] -> [siguiente fórmula...]
     const columns: BlockColumn[] = [];
     const seenVarNames = new Set<string>();
@@ -159,21 +91,6 @@ export function QuoteServiceSheetBlock({
         // 3. Si la fórmula está configurada como visible, agregar su columna de resultado
         if (formula.is_visible !== false) {
             columns.push({ kind: 'formula', formula });
-        }
-    });
-
-    // 4. Pre-calcular los resultados numéricos de las fórmulas resolviendo dependencias previas
-    const formulaEvaluations: Record<number | string, EvaluationResult> = {};
-    service.formulas?.forEach((f) => {
-        const formulaKey = f.id ?? f.name;
-        const dep = allDependencyFormulas.find((df) => df.id === formulaKey);
-        if (dep) {
-            const { orderedFormulas } = resolveFormulaDependencies(dep, allDependencyFormulas);
-            formulaEvaluations[formulaKey] = evaluateFormulaChain(
-                f.expression,
-                orderedFormulas,
-                values
-            );
         }
     });
 

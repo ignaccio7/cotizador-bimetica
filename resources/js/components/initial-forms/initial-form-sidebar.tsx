@@ -1,27 +1,23 @@
 import { RotateCcw } from 'lucide-react';
 import { QuoteServicesSelector } from '@/components/quotes/quote-services-selector';
-import { formatCurrency } from '@/lib/initial-forms';
-import type { ServiceItem } from '@/lib/quote-services';
-
-interface ServiceInfoSummary {
-    label: string;
-    options: Array<{
-        id: number;
-        name: string;
-        description?: string | null;
-        totalAmount: number | null;
-    }>;
-}
+import { formatCurrency, type ServiceBlockData } from '@/lib/initial-forms';
+import {
+    evaluateServiceInfoOptions,
+    type ParameterItem,
+    type ServiceItem,
+} from '@/lib/quote-services';
 
 interface InitialFormSidebarProps {
     quotedServicesCatalog: ServiceItem[];
     selectedServiceIds: number[];
+    selectedServiceBlocks: ServiceBlockData[];
+    parameters: ParameterItem[];
+    serviceInfoParameterGroup: string;
     realAmount: number;
     discountApplied: number;
     totalAgreedAmount: number;
     isLocked: boolean;
     errorMessage?: string;
-    serviceInfoSummary: ServiceInfoSummary | null;
     onToggleService: (serviceId: number) => void;
     onSelectAllServices: () => void;
     onResetAgreed: () => void;
@@ -33,16 +29,45 @@ interface InitialFormSidebarProps {
 export function InitialFormSidebar({
     quotedServicesCatalog,
     selectedServiceIds,
+    selectedServiceBlocks,
+    parameters,
+    serviceInfoParameterGroup,
     realAmount,
     discountApplied,
     totalAgreedAmount,
     isLocked,
     errorMessage,
-    serviceInfoSummary,
     onToggleService,
     onSelectAllServices,
     onResetAgreed,
 }: InitialFormSidebarProps) {
+    // Evaluar opciones informativas dinámicas de la cotización (solo si el grupo existe)
+    const serviceInfoParams = serviceInfoParameterGroup
+        ? parameters.filter((p) => p.group === serviceInfoParameterGroup)
+        : [];
+
+    const totalsByOptionId = new Map<number, number>();
+    if (serviceInfoParameterGroup && serviceInfoParams.length > 0) {
+        selectedServiceBlocks.forEach(({ qs, serviceReal }) => {
+            const vars: Record<string, number | string> = { m2: 0 };
+            Object.entries(qs.filled_variables || {}).forEach(([k, v]) => {
+                vars[k] = isNaN(Number(v)) ? String(v) : Number(v);
+            });
+            const evalInfo = evaluateServiceInfoOptions(
+                serviceInfoParameterGroup,
+                parameters,
+                vars,
+                serviceReal,
+                true
+            );
+            evalInfo?.options.forEach((opt) => {
+                if (opt.amount !== null) {
+                    totalsByOptionId.set(opt.id, (totalsByOptionId.get(opt.id) ?? 0) + opt.amount);
+                }
+            });
+        });
+    }
+
     return (
         <aside className="order-1 lg:order-2 lg:col-span-4 sticky top-6 print:hidden space-y-4">
             <div className="rounded-xl border border-border bg-card p-5 shadow-xs space-y-4">
@@ -114,19 +139,24 @@ export function InitialFormSidebar({
                         </button>
                     )}
 
-                    {serviceInfoSummary && serviceInfoSummary.options.length > 0 && (
+                    {serviceInfoParams.length > 0 && selectedServiceBlocks.length > 0 && (
                         <div className="rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50/60 dark:bg-sky-950/30 p-2.5 space-y-1.5">
                             <div className="text-[10.5px] font-black uppercase tracking-wide text-[#003e65] dark:text-sky-300">
-                                Referencia: {serviceInfoSummary.label}
+                                Referencia: {serviceInfoParams[0].group_label || serviceInfoParameterGroup}
                             </div>
-                            {serviceInfoSummary.options.map((opt) => (
-                                <div key={opt.id} className="flex items-center justify-between text-[11px]">
-                                    <span className="text-muted-foreground">{opt.name}:</span>
-                                    <span className="font-mono font-bold text-foreground">
-                                        {opt.totalAmount !== null ? `Bs. ${formatCurrency(opt.totalAmount)}` : '—'}
-                                    </span>
-                                </div>
-                            ))}
+                            {serviceInfoParams.map((opt) => {
+                                const total = totalsByOptionId.has(opt.id)
+                                    ? Math.round((totalsByOptionId.get(opt.id) ?? 0) * 100) / 100
+                                    : null;
+                                return (
+                                    <div key={opt.id} className="flex items-center justify-between text-[11px]">
+                                        <span className="text-muted-foreground">{opt.name}:</span>
+                                        <span className="font-mono font-bold text-foreground">
+                                            {total !== null ? `Bs. ${formatCurrency(total)}` : '—'}
+                                        </span>
+                                    </div>
+                                );
+                            })}
                         </div>
                     )}
                 </div>

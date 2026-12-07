@@ -1,7 +1,6 @@
 import { InitialFormServiceBlock } from '@/components/initial-forms/initial-form-service-block';
 import {
     formatCurrency,
-    formatDisplayDate,
     type InitialFormFieldOptions,
     type QuotePayload,
     type ServiceBlockData,
@@ -264,7 +263,9 @@ export function InitialFormSheet({
                                 className="font-mono font-semibold text-center text-[11px] text-black bg-amber-50/70 border border-dashed border-gray-400 rounded px-3 py-1 focus:outline-none focus:border-[#003e65] print:hidden"
                             />
                             <span className="hidden print:block font-mono font-semibold text-center text-[11px]">
-                                {formatDisplayDate(values.contractDate)}
+                                {values.contractDate
+                                    ? values.contractDate.split('-').reverse().join('/')
+                                    : '—'}
                             </span>
                         </td>
                     </tr>

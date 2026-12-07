@@ -24,7 +24,6 @@ export function InitialFormServiceBlock({
         qs,
         metrics,
         linkedFloorGroup,
-        filledFloors,
         sharedServiceNames,
         serviceReal,
         rawAgreedStr,
@@ -88,7 +87,7 @@ export function InitialFormServiceBlock({
                         </td>
                     </tr>
 
-                    {filledFloors.map((floor) => (
+                    {(linkedFloorGroup.floors || []).map((floor) => (
                         <tr key={`${qs.id}-fl-${floor.id}`}>
                             <td className="px-2.5 py-1 font-black italic uppercase border border-black bg-gray-50 align-middle">
                                 {floor.name}

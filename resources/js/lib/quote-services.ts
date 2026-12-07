@@ -1,4 +1,8 @@
-import { evaluateFormula, evaluateFormulaChain } from '@/lib/formula-engine';
+import {
+    evaluateFormula,
+    evaluateFormulaChain,
+    type EvaluationResult,
+} from '@/lib/formula-engine';
 import {
     resolveFormulaDependencies,
     type FormulaDependencyItem,
@@ -129,54 +133,67 @@ export interface ServiceTechnicalMetric {
     formattedValue: string;
 }
 
-/**
- * Extrae las métricas técnicas de un servicio cotizado (variables dinámicas como m2/pozos
- * y fórmulas visibles distintas del subtotal como Arancel con 2 decimales).
- */
-export function evaluateServiceTechnicalMetrics(
-    service: ServiceItem,
-    designParameters: Record<string, string>,
-    availableParameters: ParameterItem[],
-    variablesValues: Record<string, string>
-): ServiceTechnicalMetric[] {
-    const metrics: ServiceTechnicalMetric[] = [];
-    const seenVars = new Set<string>();
-    const values: Record<string, number | string> = {};
+export interface ServiceParamGroup {
+    group: string;
+    label: string;
+    items: ParameterItem[];
+}
 
+export interface ServiceEvaluationBundle {
+    values: Record<string, number | string>;
+    referencedServiceParamGroups: ServiceParamGroup[];
+    formulaEvaluations: Record<number | string, EvaluationResult>;
+}
+
+/**
+ * Construye el scope único (variables dinámicas/estáticas + parámetros de servicio y globales)
+ * y evalúa en cadena todas las fórmulas de un servicio. Reutilizado en cotización y Formulario Inicial.
+ */
+export function evaluateServiceScopeAndFormulas(
+    service: ServiceItem,
+    designParameters: Record<string, string> = {},
+    availableParameters: ParameterItem[] = [],
+    variablesValues: Record<string, string> = {},
+    serviceInfoParameterGroup = ''
+): ServiceEvaluationBundle {
     const allExpressions = (service.formulas || []).map((f) => f.expression).join(' ');
-    const serviceParamGroupsMap = new Map<string, ParameterItem[]>();
-    availableParameters.forEach((p) => {
-        if (p.scope !== 'service') return;
+    const serviceParams = availableParameters.filter(
+        (p) => p.scope === 'service' && p.group !== serviceInfoParameterGroup
+    );
+
+    const serviceParamGroupsMap = new Map<string, ServiceParamGroup>();
+    serviceParams.forEach((p) => {
         if (!serviceParamGroupsMap.has(p.group)) {
-            serviceParamGroupsMap.set(p.group, []);
+            serviceParamGroupsMap.set(p.group, {
+                group: p.group,
+                label: p.group_label || p.group,
+                items: [],
+            });
         }
-        serviceParamGroupsMap.get(p.group)!.push(p);
+        serviceParamGroupsMap.get(p.group)!.items.push(p);
     });
+
+    const referencedServiceParamGroups = Array.from(serviceParamGroupsMap.values()).filter((pg) => {
+        const regex = new RegExp(`\\b${pg.group}\\b`, 'i');
+        return regex.test(allExpressions);
+    });
+
+    const values: Record<string, number | string> = {};
 
     service.formulas?.forEach((f) => {
         f.variables?.forEach((v) => {
             if (v.type === 'dynamic') {
                 const userVal = variablesValues[v.name];
-                const resolved =
-                    v.value_type === 'string'
-                        ? userVal !== undefined && userVal !== ''
+                if (v.value_type === 'string') {
+                    values[v.name] =
+                        userVal !== undefined && userVal !== ''
                             ? userVal
-                            : (v.default_value ?? '')
-                        : userVal !== undefined && userVal !== ''
+                            : (v.default_value ?? '');
+                } else {
+                    values[v.name] =
+                        userVal !== undefined && userVal !== ''
                             ? Number(userVal) || 0
                             : Number(v.default_value) || 0;
-                values[v.name] = resolved;
-
-                if (!seenVars.has(v.name)) {
-                    seenVars.add(v.name);
-                    const label =
-                        v.name.toLowerCase() === 'm2'
-                            ? 'M2 INICIALES'
-                            : v.name.replace(/_/g, ' ').toUpperCase();
-                    metrics.push({
-                        label,
-                        formattedValue: String(resolved),
-                    });
                 }
             } else {
                 values[v.name] =
@@ -187,12 +204,10 @@ export function evaluateServiceTechnicalMetrics(
         });
     });
 
-    serviceParamGroupsMap.forEach((items, group) => {
-        const regex = new RegExp(`\\b${group}\\b`, 'i');
-        if (!regex.test(allExpressions)) return;
-        const userVal = variablesValues[group];
-        const rawVal = userVal !== undefined && userVal !== '' ? userVal : (items[0]?.value ?? 0);
-        values[group] = items[0]?.type === 'text' ? String(rawVal) : Number(rawVal) || 0;
+    referencedServiceParamGroups.forEach((pg) => {
+        const userVal = variablesValues[pg.group];
+        const rawVal = userVal !== undefined && userVal !== '' ? userVal : (pg.items[0]?.value ?? 0);
+        values[pg.group] = pg.items[0]?.type === 'text' ? String(rawVal) : Number(rawVal) || 0;
     });
 
     Object.entries(designParameters).forEach(([k, val]) => {
@@ -210,9 +225,8 @@ export function evaluateServiceTechnicalMetrics(
         variables: f.variables,
     }));
 
+    const formulaEvaluations: Record<number | string, EvaluationResult> = {};
     service.formulas?.forEach((f) => {
-        if (f.is_visible === false || f.is_subtotal) return;
-
         const formulaKey = f.id ?? f.name;
         const dep = allDependencyFormulas.find((df) => df.id === formulaKey) ?? {
             id: formulaKey,
@@ -220,10 +234,57 @@ export function evaluateServiceTechnicalMetrics(
             expression: f.expression,
         };
         const { orderedFormulas } = resolveFormulaDependencies(dep, allDependencyFormulas);
-        const evalRes = evaluateFormulaChain(f.expression, orderedFormulas, values);
+        formulaEvaluations[formulaKey] = evaluateFormulaChain(f.expression, orderedFormulas, values);
+    });
 
+    return {
+        values,
+        referencedServiceParamGroups,
+        formulaEvaluations,
+    };
+}
+
+/**
+ * Extrae las métricas técnicas de un servicio cotizado (variables dinámicas como m2/pozos
+ * y fórmulas visibles distintas del subtotal como Arancel con 2 decimales).
+ */
+export function evaluateServiceTechnicalMetrics(
+    service: ServiceItem,
+    designParameters: Record<string, string>,
+    availableParameters: ParameterItem[],
+    variablesValues: Record<string, string>
+): ServiceTechnicalMetric[] {
+    const { values, formulaEvaluations } = evaluateServiceScopeAndFormulas(
+        service,
+        designParameters,
+        availableParameters,
+        variablesValues
+    );
+
+    const metrics: ServiceTechnicalMetric[] = [];
+    const seenVars = new Set<string>();
+
+    service.formulas?.forEach((f) => {
+        f.variables?.forEach((v) => {
+            if (v.type !== 'dynamic' || seenVars.has(v.name)) return;
+            seenVars.add(v.name);
+            const label =
+                v.name.toLowerCase() === 'm2'
+                    ? 'M2 INICIALES'
+                    : v.name.replace(/_/g, ' ').toUpperCase();
+            metrics.push({
+                label,
+                formattedValue: String(values[v.name] ?? ''),
+            });
+        });
+    });
+
+    service.formulas?.forEach((f) => {
+        if (f.is_visible === false || f.is_subtotal) return;
+
+        const evalRes = formulaEvaluations[f.id ?? f.name];
         let formattedValue = '—';
-        if (evalRes.success) {
+        if (evalRes?.success) {
             formattedValue =
                 evalRes.isNumeric !== false && typeof evalRes.result === 'number'
                     ? evalRes.result.toLocaleString('en-US', {

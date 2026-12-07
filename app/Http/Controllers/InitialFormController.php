@@ -53,9 +53,6 @@ class InitialFormController extends Controller
 
         $filledSettings = $quote->filled_settings ?? [];
 
-        $totalFormula = $filledSettings['total_formula']
-            ?? Setting::get('quote_total_formula', 'services_subtotal');
-
         $clientParameterGroup = array_key_exists('client_parameter_group', $filledSettings)
             ? ($filledSettings['client_parameter_group'] ?? '')
             : Setting::get('quote_client_parameter_group', '');
@@ -68,7 +65,6 @@ class InitialFormController extends Controller
             'quote' => $quote,
             'initialForm' => $quote->initialForm,
             'parameters' => $parameters,
-            'totalFormula' => $totalFormula,
             'clientParameterGroup' => $clientParameterGroup,
             'serviceInfoParameterGroup' => $serviceInfoParameterGroup,
             'fieldOptions' => [
