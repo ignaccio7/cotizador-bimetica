@@ -241,11 +241,22 @@ export const useQuoteStore = create<QuoteState>((set) => ({
 
     // Servicios
     toggleService: (serviceId) => {
-        set((state) => ({
-            selectedServiceIds: state.selectedServiceIds.includes(serviceId)
-                ? state.selectedServiceIds.filter((id) => id !== serviceId)
-                : [...state.selectedServiceIds, serviceId],
-        }));
+        set((state) => {
+            const isRemoving = state.selectedServiceIds.includes(serviceId);
+            return {
+                selectedServiceIds: isRemoving
+                    ? state.selectedServiceIds.filter((id) => id !== serviceId)
+                    : [...state.selectedServiceIds, serviceId],
+                floorGroups: isRemoving
+                    ? state.floorGroups.map((g) => ({
+                          ...g,
+                          assigned_service_ids: g.assigned_service_ids.filter(
+                              (id) => id !== serviceId
+                          ),
+                      }))
+                    : state.floorGroups,
+            };
+        });
     },
     setSelectedServiceIds: (ids) => {
         set({ selectedServiceIds: ids });

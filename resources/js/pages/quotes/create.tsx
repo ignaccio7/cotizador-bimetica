@@ -106,6 +106,7 @@ export default function QuoteCreate({
     }, [resetQuoteStore]);
 
     const [showBreakdown, setShowBreakdown] = useState<boolean>(false);
+    const [showPrintTotal, setShowPrintTotal] = useState<boolean>(false);
 
     // Servicios activos seleccionados para la cotización
     const activeServices = availableServices.filter((s) => selectedServiceIds.includes(s.id));
@@ -494,12 +495,12 @@ export default function QuoteCreate({
                                     clientParameterGroup={clientParameterGroup}
                                 />
 
-                                {/* ENLACE SUTIL PARA DESGLOSAR/OCULTAR PROPUESTA */}
-                                <div className="text-center pt-0.5">
+                                {/* ENLACES SUTILES: DESGLOSAR PROPUESTA Y MOSTRAR MONTO TOTAL */}
+                                <div className="flex items-center justify-between gap-2 pt-0.5">
                                     <button
                                         type="button"
                                         onClick={() => setShowBreakdown((prev) => !prev)}
-                                        className="text-[11px] text-muted-foreground/70 hover:text-foreground/60 inline-flex items-center gap-1.5 transition-colors cursor-pointer font-medium py-0.5"
+                                        className="text-[11px] text-muted-foreground/60 hover:text-foreground/60 inline-flex items-center gap-1.5 transition-colors cursor-pointer font-medium py-0.5"
                                         title={
                                             showBreakdown
                                                 ? 'Ocultar desglose de la propuesta'
@@ -518,6 +519,19 @@ export default function QuoteCreate({
                                             </>
                                         )}
                                     </button>
+
+                                    <label
+                                        className="text-[11px] text-muted-foreground/60 hover:text-foreground/60 inline-flex items-center gap-1.5 transition-colors cursor-pointer font-medium py-0.5 border-b border-dotted border-muted-foreground/40 select-none"
+                                        title="Mostrar u ocultar el recuadro de Monto Total al imprimir o exportar PDF"
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            checked={showPrintTotal}
+                                            onChange={(e) => setShowPrintTotal(e.target.checked)}
+                                            className="size-3 rounded-md accent-primary/50 cursor-pointer"
+                                        />
+                                        <span>Monto Total</span>
+                                    </label>
                                 </div>
                             </div>
                         </div>
@@ -538,6 +552,7 @@ export default function QuoteCreate({
                     totalFormula={totalFormula}
                     clientParameterGroup={clientParameterGroup}
                     serviceInfoParameterGroup={serviceInfoParameterGroup}
+                    showTotalAmount={showPrintTotal}
                 />
             </div>
         </>

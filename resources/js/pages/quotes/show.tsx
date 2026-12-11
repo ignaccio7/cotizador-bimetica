@@ -131,6 +131,7 @@ export default function QuoteShow({
     serviceInfoParameterGroup = '',
 }: Props) {
     const [showBreakdown, setShowBreakdown] = useState(false);
+    const [showPrintTotal, setShowPrintTotal] = useState(true);
 
     const statusCfg = STATUS_CONFIG[quote.status] || STATUS_CONFIG.draft;
     const StatusIcon = statusCfg.icon;
@@ -309,6 +310,21 @@ export default function QuoteShow({
                     </div>
                 </div>
 
+                <div className="flex justify-end -mt-3 print:hidden">
+                    <label
+                        className="text-[11px] text-muted-foreground/70 hover:text-foreground/60 inline-flex items-center gap-1.5 transition-colors cursor-pointer font-medium py-0.5 border-b border-dotted border-muted-foreground/40 select-none"
+                        title="Mostrar u ocultar el recuadro de Monto Total en pantalla e impresión"
+                    >
+                        <input
+                            type="checkbox"
+                            checked={showPrintTotal}
+                            onChange={(e) => setShowPrintTotal(e.target.checked)}
+                            className="size-3 rounded accent-primary cursor-pointer"
+                        />
+                        <span>Monto Total</span>
+                    </label>
+                </div>
+
                 {/* HOJA OFICIAL BIMETICA (ANCHO COMPLETO EN PANTALLA Y FORMATO CARTA EN IMPRESIÓN) */}
                 <div className="w-full bg-white rounded-xl border border-border shadow-sm p-6 sm:p-8 text-black print:border-none print:shadow-none print:p-0 print:rounded-none">
                     <QuotePrintSheet
@@ -325,6 +341,7 @@ export default function QuoteShow({
                         totalFormula={totalFormula}
                         clientParameterGroup={clientParameterGroup}
                         serviceInfoParameterGroup={serviceInfoParameterGroup}
+                        showTotalAmount={showPrintTotal}
                         beforeFooterSlot={
                             showBreakdown ? (
                                 <div className="my-4 print:hidden">

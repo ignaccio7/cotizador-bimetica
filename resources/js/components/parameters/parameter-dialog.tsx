@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { toSnakeCase } from '@/lib/string';
 import parametersRoute from '@/routes/parameters';
 
 export interface ParameterItem {
@@ -57,9 +58,12 @@ export function ParameterDialog({
     const [customGroup, setCustomGroup] = useState<string>('');
     const [customGroupLabel, setCustomGroupLabel] = useState<string>('');
 
-    // Ámbito, tipo y estado activo
+    // Ámbito, tipo, nombre/valor y estado activo
     const [scope, setScope] = useState<'total' | 'global' | 'service'>('total');
     const [paramType, setParamType] = useState<'number' | 'percentage' | 'text' | 'formula'>('number');
+    const [paramName, setParamName] = useState<string>('');
+    const [paramValue, setParamValue] = useState<string>('');
+    const [isValueCustomized, setIsValueCustomized] = useState<boolean>(false);
     const [isActive, setIsActive] = useState<boolean>(true);
 
     useEffect(() => {
@@ -69,6 +73,11 @@ export function ParameterDialog({
             setCustomGroupLabel(parameterToEdit.group_label ?? '');
             setScope(parameterToEdit.scope ?? 'total');
             setParamType(parameterToEdit.type ?? 'number');
+            setParamName(parameterToEdit.name ?? '');
+            setParamValue(
+                parameterToEdit.value !== undefined ? String(parameterToEdit.value) : ''
+            );
+            setIsValueCustomized(true);
             setIsActive(parameterToEdit.is_active);
         } else {
             const initialGroup = defaultGroup || (existingGroups[0]?.group ?? '');
@@ -78,9 +87,34 @@ export function ParameterDialog({
             setCustomGroupLabel(found ? found.label : '');
             setScope(found?.scope ?? 'total');
             setParamType('number');
+            setParamName('');
+            setParamValue('');
+            setIsValueCustomized(false);
             setIsActive(true);
         }
     }, [parameterToEdit, open, defaultGroup, existingGroups]);
+
+    const handleNameChange = (val: string) => {
+        setParamName(val);
+        if (!isEditing && paramType === 'text' && !isValueCustomized) {
+            setParamValue(toSnakeCase(val));
+        }
+    };
+
+    const handleTypeChange = (nextType: 'number' | 'percentage' | 'text' | 'formula') => {
+        const wasText = paramType === 'text';
+        setParamType(nextType);
+        if (!isEditing && nextType === 'text' && !isValueCustomized) {
+            setParamValue(toSnakeCase(paramName));
+        } else if (wasText && nextType !== 'text' && !isEditing && !isValueCustomized) {
+            setParamValue('');
+        }
+    };
+
+    const handleValueChange = (val: string) => {
+        setIsValueCustomized(true);
+        setParamValue(val);
+    };
 
     const isCreatingNewGroup = selectedGroup === '__new__';
 
@@ -218,7 +252,8 @@ export function ParameterDialog({
                                 <Input
                                     id="param-name"
                                     name="name"
-                                    defaultValue={parameterToEdit?.name ?? ''}
+                                    value={paramName}
+                                    onChange={(e) => handleNameChange(e.target.value)}
                                     placeholder="ej. Santa Cruz de la Sierra, Residencial, Descuento 10%"
                                     className="text-xs font-medium text-foreground mt-1"
                                     required
@@ -238,7 +273,7 @@ export function ParameterDialog({
                                         name="type"
                                         value={paramType}
                                         onChange={(e) =>
-                                            setParamType(
+                                            handleTypeChange(
                                                 e.target.value as 'number' | 'percentage' | 'text' | 'formula'
                                             )
                                         }
@@ -272,11 +307,8 @@ export function ParameterDialog({
                                         name="value"
                                         type={paramType === 'text' || paramType === 'formula' ? 'text' : 'number'}
                                         step={paramType === 'text' || paramType === 'formula' ? undefined : 'any'}
-                                        defaultValue={
-                                            parameterToEdit?.value !== undefined
-                                                ? String(parameterToEdit.value)
-                                                : ''
-                                        }
+                                        value={paramValue}
+                                        onChange={(e) => handleValueChange(e.target.value)}
                                         placeholder={
                                             paramType === 'formula'
                                                 ? 'ej. round(subtotal * 0.95, 0)'

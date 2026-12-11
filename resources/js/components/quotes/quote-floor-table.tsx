@@ -137,6 +137,14 @@ export function QuoteFloorTable({
         errors?.[`floor_groups.${groupIndex}.table_name`] ||
         errors?.[`floor_groups.${group.id}.table_name`];
 
+    // Servicios ya asignados a otra tabla (un servicio solo puede pertenecer a 1 tabla)
+    const assignedInOtherTables = new Set<number>(
+        groups.filter((g) => g.id !== group.id).flatMap((g) => g.assigned_service_ids)
+    );
+    const availableServicesForTable = (activeServices || []).filter(
+        (service) => !assignedInOtherTables.has(service.id)
+    );
+
     // Suma de superficies computables de la tabla activa
     const totalGroupM2 = group.floors.reduce((sum, f) => {
         if (!f.isActive) return sum;
@@ -304,43 +312,37 @@ export function QuoteFloorTable({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5">
-                        {activeServices && activeServices.length > 0 ? (
-                            activeServices.map((service) => {
-                                const isAssigned = group.assigned_service_ids.includes(service.id);
-                                return (
-                                    <button
-                                        key={service.id}
-                                        type="button"
-                                        onClick={() => onToggleServiceAssignment(service.id)}
-                                        className={`inline-flex items-center gap-1.5 h-6 rounded-md px-2 text-[10px] font-bold uppercase transition-all cursor-pointer select-none border ${
+                        {availableServicesForTable.map((service) => {
+                            const isAssigned = group.assigned_service_ids.includes(service.id);
+                            return (
+                                <button
+                                    key={service.id}
+                                    type="button"
+                                    onClick={() => onToggleServiceAssignment(service.id)}
+                                    className={`inline-flex items-center gap-1.5 h-6 rounded-md px-2 text-[10px] font-bold uppercase transition-all cursor-pointer select-none border ${
+                                        isAssigned
+                                            ? 'border-primary-950 bg-primary-950 text-white shadow-2xs'
+                                            : 'border-border bg-card text-muted-foreground hover:border-border/80'
+                                    }`}
+                                    title={
+                                        isAssigned
+                                            ? 'Quitar este servicio de esta tabla'
+                                            : 'Vincular este servicio a esta tabla'
+                                    }
+                                >
+                                    <div
+                                        className={`size-2.5 shrink-0 rounded-full flex items-center justify-center transition-colors ${
                                             isAssigned
-                                                ? 'border-primary-950 bg-primary-950 text-white shadow-2xs'
-                                                : 'border-border bg-card text-muted-foreground hover:border-border/80'
+                                                ? 'bg-secondary text-primary-950'
+                                                : 'bg-muted-foreground/30'
                                         }`}
-                                        title={
-                                            isAssigned
-                                                ? 'Quitar este servicio de esta tabla'
-                                                : 'Vincular este servicio a esta tabla'
-                                        }
                                     >
-                                        <div
-                                            className={`size-2.5 shrink-0 rounded-full flex items-center justify-center transition-colors ${
-                                                isAssigned
-                                                    ? 'bg-secondary text-primary-950'
-                                                    : 'bg-muted-foreground/30'
-                                            }`}
-                                        >
-                                            {isAssigned && <Check className="size-2 stroke-[3]" />}
-                                        </div>
-                                        <span className="leading-none">{service.name}</span>
-                                    </button>
-                                );
-                            })
-                        ) : (
-                            <span className="text-[10px] text-muted-foreground italic">
-                                Ningún servicio activo
-                            </span>
-                        )}
+                                        {isAssigned && <Check className="size-2 stroke-[3]" />}
+                                    </div>
+                                    <span className="leading-none">{service.name}</span>
+                                </button>
+                            );
+                        })}
                     </div>
                 </div>
             </div>

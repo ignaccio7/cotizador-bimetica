@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Variable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class UpdateVariableRequest extends FormRequest
 {
@@ -56,7 +58,7 @@ class UpdateVariableRequest extends FormRequest
                 'required',
                 'string',
                 'max:50',
-                'regex:/^[a-z0-9_]+$/',
+                'regex:/^[a-z][a-z0-9_]*$/',
                 Rule::unique('variables', 'name')->ignore($this->route('variable')),
             ],
             'type' => ['required', Rule::in(['static', 'dynamic'])],
@@ -66,6 +68,27 @@ class UpdateVariableRequest extends FormRequest
             'options.*' => ['string', 'max:50'],
             'description' => ['nullable', 'string', 'max:255'],
         ];
+    }
+
+    /**
+     * Configure the validator instance.
+     */
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator) {
+            $variable = $this->route('variable');
+
+            if (
+                $variable instanceof Variable
+                && $this->input('name') !== $variable->name
+                && $variable->formulas()->exists()
+            ) {
+                $validator->errors()->add(
+                    'name',
+                    'No puedes cambiar el identificador porque esta variable ya se usa en fórmulas de servicios.'
+                );
+            }
+        });
     }
 
     /**
@@ -93,7 +116,7 @@ class UpdateVariableRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'name.regex' => 'El identificador solo puede contener letras minúsculas, números y guiones bajos (sin espacios).',
+            'name.regex' => 'El identificador debe iniciar con una letra minúscula y solo contener minúsculas, números y guiones bajos (sin espacios).',
             'name.unique' => 'Ya existe una variable con este identificador.',
         ];
     }

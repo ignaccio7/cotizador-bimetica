@@ -30,6 +30,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('services', ServiceController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::resource('services.formulas', FormulaController::class)->only(['store', 'update', 'destroy']);
         Route::resource('variables', VariableController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::patch('parameters/groups/{group}/toggle', [ParameterController::class, 'toggleGroup'])->name('parameters.groups.toggle');
         Route::resource('parameters', ParameterController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::get('configurations', [SettingController::class, 'index'])->name('configurations.index');
         Route::put('configurations/{key}', [SettingController::class, 'update'])->name('configurations.update');

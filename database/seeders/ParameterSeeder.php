@@ -206,8 +206,17 @@ class ParameterSeeder extends Seeder
             ],
 
             // ──────────────────────────────────────────────
-            // 4. Modalidad de Pago — Ámbito Servicio (Tipo Fórmula)
+            // 4. Modalidad de Pago — Ámbito Servicio
             // ──────────────────────────────────────────────
+            [
+                'group'       => 'modalidad_pago',
+                'group_label' => 'Modalidad de Pago',
+                'scope'       => 'service',
+                'name'        => '2 pagos',
+                'type'        => 'text',
+                'value'       => 'informativo',
+                'description' => "(50% firma de contrato)\n(50% Presentación)",
+            ],
             [
                 'group'       => 'modalidad_pago',
                 'group_label' => 'Modalidad de Pago',
@@ -215,18 +224,13 @@ class ParameterSeeder extends Seeder
                 'name'        => 'Al contado',
                 'type'        => 'formula',
                 'value'       => 'round(subtotal * (m2 <= 1000 ? 0.95 : 0.97), 0)',
-                'description' => "5% desc. (1 a 1000 m²)\n3% desc. (1001+ m²)",
-            ],
-            [
-                'group'       => 'modalidad_pago',
-                'group_label' => 'Modalidad de Pago',
-                'scope'       => 'service',
-                'name'        => '2 pagos (sin descuento)',
-                'type'        => 'formula',
-                'value'       => 'round(subtotal / 2, 0)',
-                'description' => "(50% firma de contrato)\n(50% Presentación)",
+                'description' => null,
             ],
         ];
+
+        Parameter::where('group', 'modalidad_pago')
+            ->where('name', '2 pagos (sin descuento)')
+            ->delete();
 
         foreach ($parameters as $param) {
             Parameter::updateOrCreate(

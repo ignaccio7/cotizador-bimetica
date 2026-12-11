@@ -43,20 +43,28 @@ export function ParameterGroupCards({
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                 {groups.map((g) => {
                     const groupItems = parameters.filter((p) => p.group === g.group);
+                    const isFullyInactive = groupItems.every((p) => !p.is_active);
                     const preview = groupItems.slice(0, 3).map((item) => item.name).join(', ');
 
                     return (
                         <Card
                             key={g.group}
                             onClick={() => onSelectGroup(g.group)}
-                            className="group relative flex flex-col justify-between p-5 border border-border/80 shadow-xs hover:border-primary/50 hover:shadow-md transition-all cursor-pointer bg-card hover:bg-muted/10"
+                            className={`group relative flex flex-col justify-between p-5 border border-border/80 shadow-xs hover:border-primary/50 hover:shadow-md transition-all cursor-pointer hover:bg-muted/10 ${
+                                isFullyInactive ? 'bg-muted/20 opacity-70' : 'bg-card'
+                            }`}
                         >
                             <div className="space-y-3">
-                                <div className="flex items-center justify-between">
+                                <div className="flex items-center justify-between gap-2">
                                     <div className="p-2.5 rounded-lg bg-muted border border-border/60 group-hover:bg-primary/10 transition-colors">
                                         <Folder className="size-5 text-primary" />
                                     </div>
-                                    <div className="flex items-center gap-1.5">
+                                    <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                                        {isFullyInactive && (
+                                            <Badge variant="secondary" className="text-[10px] font-medium">
+                                                Inactivo
+                                            </Badge>
+                                        )}
                                         {g.scope === 'service' && (
                                             <Badge variant="outline" className="bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/30 text-[10px] font-medium">
                                                 Por Servicio

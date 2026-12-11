@@ -16,7 +16,9 @@ class VariableController extends Controller
      */
     public function index(): Response
     {
-        $variables = Variable::orderBy('name', 'asc')->get();
+        $variables = Variable::withExists('formulas')
+            ->orderBy('name', 'asc')
+            ->get();
 
         return Inertia::render('variables/index', [
             'variables' => $variables,

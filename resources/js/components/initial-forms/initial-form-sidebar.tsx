@@ -145,15 +145,27 @@ export function InitialFormSidebar({
                                 Referencia: {serviceInfoParams[0].group_label || serviceInfoParameterGroup}
                             </div>
                             {serviceInfoParams.map((opt) => {
+                                const isText = opt.type === 'text';
                                 const total = totalsByOptionId.has(opt.id)
                                     ? Math.round((totalsByOptionId.get(opt.id) ?? 0) * 100) / 100
                                     : null;
                                 return (
-                                    <div key={opt.id} className="flex items-center justify-between text-[11px]">
-                                        <span className="text-muted-foreground">{opt.name}:</span>
-                                        <span className="font-mono font-bold text-foreground">
-                                            {total !== null ? `Bs. ${formatCurrency(total)}` : '—'}
-                                        </span>
+                                    <div key={opt.id} className="space-y-0.5 text-[11px]">
+                                        <div className="flex items-center justify-between">
+                                            <span className={isText ? 'font-medium text-foreground' : 'text-muted-foreground'}>
+                                                {isText ? opt.name : `${opt.name}:`}
+                                            </span>
+                                            {!isText && (
+                                                <span className="font-mono font-bold text-foreground">
+                                                    {total !== null ? `Bs. ${formatCurrency(total)}` : '—'}
+                                                </span>
+                                            )}
+                                        </div>
+                                        {isText && opt.description && (
+                                            <p className="text-[10px] text-muted-foreground whitespace-pre-line leading-tight">
+                                                {opt.description}
+                                            </p>
+                                        )}
                                     </div>
                                 );
                             })}

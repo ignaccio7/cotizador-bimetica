@@ -342,16 +342,18 @@ export function QuoteServiceSheetBlock({
                                             <div key={opt.id} className="w-full space-y-0.5">
                                                 <div className="flex flex-wrap items-baseline justify-center gap-1 text-[11px] leading-tight">
                                                     <span className="font-sans font-bold text-[#003e65] dark:text-sky-300">
-                                                        {opt.name}:
+                                                        {opt.isText ? opt.name : `${opt.name}:`}
                                                     </span>
-                                                    <span className="font-mono font-bold text-foreground tabular-nums whitespace-nowrap">
-                                                        {opt.amount !== null
-                                                            ? `Bs. ${opt.amount.toLocaleString('en-US', {
-                                                                minimumFractionDigits: 2,
-                                                                maximumFractionDigits: 2,
-                                                            })}`
-                                                            : '—'}
-                                                    </span>
+                                                    {!opt.isText && (
+                                                        <span className="font-mono font-bold text-foreground tabular-nums whitespace-nowrap">
+                                                            {opt.amount !== null
+                                                                ? `Bs. ${opt.amount.toLocaleString('en-US', {
+                                                                    minimumFractionDigits: 2,
+                                                                    maximumFractionDigits: 2,
+                                                                })}`
+                                                                : '—'}
+                                                        </span>
+                                                    )}
                                                 </div>
                                                 {opt.description && (
                                                     <span className="block text-[9.5px] font-sans font-normal text-muted-foreground whitespace-pre-line leading-tight">

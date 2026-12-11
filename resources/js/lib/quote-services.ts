@@ -57,6 +57,7 @@ export interface ServiceInfoOption {
     name: string;
     description?: string | null;
     amount: number | null;
+    isText?: boolean;
 }
 
 export interface ServiceInfoColumnData {
@@ -89,6 +90,16 @@ export function evaluateServiceInfoOptions(
     };
 
     const options: ServiceInfoOption[] = items.map((opt) => {
+        if (opt.type === 'text') {
+            return {
+                id: opt.id,
+                name: opt.name,
+                description: opt.description,
+                amount: null,
+                isText: true,
+            };
+        }
+
         if (!subtotalReady) {
             return { id: opt.id, name: opt.name, description: opt.description, amount: null };
         }

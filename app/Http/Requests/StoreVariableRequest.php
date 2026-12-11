@@ -52,7 +52,7 @@ class StoreVariableRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:50', 'regex:/^[a-z0-9_]+$/', 'unique:variables,name'],
+            'name' => ['required', 'string', 'max:50', 'regex:/^[a-z][a-z0-9_]*$/', 'unique:variables,name'],
             'type' => ['required', Rule::in(['static', 'dynamic'])],
             'value_type' => ['required', Rule::in(['integer', 'decimal', 'string'])],
             'default_value' => ['nullable', 'string', 'max:255'],
@@ -87,7 +87,7 @@ class StoreVariableRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'name.regex' => 'El identificador solo puede contener letras minúsculas, números y guiones bajos (sin espacios).',
+            'name.regex' => 'El identificador debe iniciar con una letra minúscula y solo contener minúsculas, números y guiones bajos (sin espacios).',
             'name.unique' => 'Ya existe una variable con este identificador.',
         ];
     }

@@ -1,5 +1,5 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { AlertCircle, Check } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Check } from 'lucide-react';
 import { useState } from 'react';
 import { DeleteParameterDialog } from '@/components/parameters/delete-parameter-dialog';
 import { ParameterDialog, type ParameterItem } from '@/components/parameters/parameter-dialog';
@@ -17,10 +17,11 @@ const breadcrumbs: BreadcrumbItem[] = [
 
 interface Props {
     parameters?: ParameterItem[];
+    groupUsage?: Record<string, string[]>;
 }
 
-export default function ParametersIndex({ parameters = [] }: Props) {
-    const { flash } = usePage<{ flash?: { success?: string; error?: string } }>().props;
+export default function ParametersIndex({ parameters = [], groupUsage = {} }: Props) {
+    const { flash } = usePage<{ flash?: { success?: string; warning?: string; error?: string } }>().props;
 
     const [selectedGroup, setSelectedGroup] = useState<string | null>(null);
     const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -34,6 +35,10 @@ export default function ParametersIndex({ parameters = [] }: Props) {
 
     const activeGroup = groups.find((g) => g.group === selectedGroup);
     const groupParameters = selectedGroup ? parameters.filter((p) => p.group === selectedGroup) : [];
+    const deleteGroupItemsCount = parameterToDelete
+        ? parameters.filter((p) => p.group === parameterToDelete.group).length
+        : 0;
+    const deleteGroupUsages = parameterToDelete ? (groupUsage[parameterToDelete.group] ?? []) : [];
 
     const handleOpenCreate = () => {
         setParameterToEdit(null);
@@ -63,6 +68,12 @@ export default function ParametersIndex({ parameters = [] }: Props) {
                     <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300">
                         <Check className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                         <span>{flash.success}</span>
+                    </div>
+                )}
+                {flash?.warning && (
+                    <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs font-medium text-amber-900 dark:border-amber-700/70 dark:bg-amber-950/30 dark:text-amber-300">
+                        <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                        <span>{flash.warning}</span>
                     </div>
                 )}
                 {flash?.error && (
@@ -103,6 +114,8 @@ export default function ParametersIndex({ parameters = [] }: Props) {
 
             <DeleteParameterDialog
                 parameter={parameterToDelete}
+                isLastInGroup={deleteGroupItemsCount <= 1}
+                usages={deleteGroupUsages}
                 open={!!parameterToDelete}
                 onOpenChange={(open) => !open && setParameterToDelete(null)}
                 onConfirm={handleConfirmDelete}

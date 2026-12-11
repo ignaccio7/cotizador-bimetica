@@ -1,4 +1,5 @@
 import { BimeticaPaymentQr } from '@/components/quotes/bimetica-payment-qr';
+import { BimeticaSocialLinks } from '@/components/quotes/bimetica-social-links';
 
 interface QuoteSheetFooterProps {
     validityDays?: number;
@@ -25,22 +26,12 @@ export function QuoteSheetFooter({
         <footer className="mt-8 pt-4 border-t border-border space-y-6 text-xs text-foreground print-break-inside-avoid">
             {/* Fila Superior: Modalidad de Pagos (Izq) + Cuentas Habilitadas (Centro) + QR y Asesor (Der) */}
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-                {/* 1. Bloque Izquierdo: Condiciones Comerciales (5 cols) */}
-                <div className="md:col-span-5 space-y-1">
+                {/* 1. Bloque Izquierdo: Validez y Redes Sociales (5 cols) */}
+                <div className="md:col-span-5 space-y-1.5">
                     <p className="text-[11px] italic text-muted-foreground font-serif">
                         Esta cotización tiene una validez de {validityDays} días calendario.
                     </p>
-                    <p className="font-bold text-primary text-xs tracking-tight">
-                        Modalidad de Pagos:
-                    </p>
-                    <ol className="text-[11px] text-muted-foreground space-y-0.5 leading-relaxed pl-1">
-                        <li>
-                            <span className="font-semibold text-foreground">1.</span> Al contado (Pago anticipado 100%)
-                        </li>
-                        <li>
-                            <span className="font-semibold text-foreground">2.</span> De acuerdo a Planilla de pagos (Inicio 50% de adelanto; 50% en Primera presentación).
-                        </li>
-                    </ol>
+                    <BimeticaSocialLinks />
                 </div>
 
                 {/* 2. Bloque Central: Cuentas Habilitadas (4 cols - Texto limpio sin diseño de tarjeta) */}

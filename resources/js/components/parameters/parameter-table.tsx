@@ -1,9 +1,11 @@
-import { ArrowLeft, Edit2, Folder, Plus, Search, Trash2 } from 'lucide-react';
+import { router } from '@inertiajs/react';
+import { ArrowLeft, Edit2, Folder, Plus, Power, Search, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import parametersRoute from '@/routes/parameters';
 import type { ParameterGroupOption, ParameterItem } from './parameter-dialog';
 
 const TYPE_LABELS: Record<ParameterItem['type'], string> = {
@@ -31,6 +33,22 @@ export function ParameterTable({
     onOpenDelete,
 }: ParameterTableProps) {
     const [searchTerm, setSearchTerm] = useState('');
+    const [isTogglingGroup, setIsTogglingGroup] = useState(false);
+
+    const activeCount = parameters.filter((p) => p.is_active).length;
+    const isGroupActive = activeCount > 0;
+
+    const handleToggleGroup = () => {
+        router.patch(
+            parametersRoute.groups.toggle({ group: group.group }).url,
+            {},
+            {
+                preserveScroll: true,
+                onStart: () => setIsTogglingGroup(true),
+                onFinish: () => setIsTogglingGroup(false),
+            }
+        );
+    };
 
     const filtered = parameters.filter(
         (p) =>
@@ -86,13 +104,34 @@ export function ParameterTable({
                     </div>
                 </div>
 
-                <Button
-                    onClick={onOpenCreate}
-                    className="bg-primary font-semibold text-primary-foreground shadow-xs hover:bg-primary/90 cursor-pointer self-start sm:self-auto"
-                >
-                    <Plus className="mr-1.5 size-4" />
-                    Agregar Parámetro
-                </Button>
+                <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onClick={handleToggleGroup}
+                        disabled={isTogglingGroup || parameters.length === 0}
+                        className={`cursor-pointer font-semibold ${
+                            isGroupActive
+                                ? 'border-amber-300 text-amber-700 hover:bg-amber-50 hover:text-amber-800 dark:border-amber-700 dark:text-amber-300 dark:hover:bg-amber-950/40'
+                                : 'border-emerald-300 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800 dark:border-emerald-700 dark:text-emerald-300 dark:hover:bg-emerald-950/40'
+                        }`}
+                    >
+                        <Power className="mr-1.5 size-4" />
+                        {isTogglingGroup
+                            ? 'Actualizando...'
+                            : isGroupActive
+                              ? 'Inactivar grupo'
+                              : 'Activar grupo'}
+                    </Button>
+
+                    <Button
+                        onClick={onOpenCreate}
+                        className="bg-primary font-semibold text-primary-foreground shadow-xs hover:bg-primary/90 cursor-pointer"
+                    >
+                        <Plus className="mr-1.5 size-4" />
+                        Agregar Parámetro
+                    </Button>
+                </div>
             </div>
 
             {/* Buscador */}

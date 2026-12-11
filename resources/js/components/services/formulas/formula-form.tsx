@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import formulasRoute from '@/routes/services/formulas';
 import { isReservedMathKeyword, resolveFormulaDependencies } from '@/lib/formula-validator';
+import { toSnakeCase } from '@/lib/string';
 import { FormulaAssistant } from './formula-assistant';
 import { FormulaFlowModal } from './formula-flow-modal';
 import { FormulaItem, ParameterItem } from './formula-types';
@@ -19,15 +20,6 @@ interface FormulaFormProps {
     parameters?: ParameterItem[];
     onSuccess: () => void;
     onCancel: () => void;
-}
-
-function toSnakeCase(text: string): string {
-    return text
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '') // Quitar tildes
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '_')
-        .replace(/^_+|_+$/g, '');
 }
 
 export function FormulaForm({

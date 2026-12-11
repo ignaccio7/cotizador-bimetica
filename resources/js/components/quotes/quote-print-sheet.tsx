@@ -1,4 +1,5 @@
 import { BimeticaPaymentQr } from '@/components/quotes/bimetica-payment-qr';
+import { BimeticaSocialLinks } from '@/components/quotes/bimetica-social-links';
 import type { ClientData } from '@/components/quotes/quote-client-card';
 import { calculateQuoteBreakdown } from '@/components/quotes/quote-financial-panel';
 import type { FloorGroupItem } from '@/components/quotes/quote-floor-table';
@@ -30,6 +31,7 @@ interface QuotePrintSheetProps {
     totalFormula?: string;
     clientParameterGroup?: string;
     serviceInfoParameterGroup?: string;
+    showTotalAmount?: boolean;
 }
 
 type BlockColumn =
@@ -270,15 +272,22 @@ function PrintServiceBlock({
                                     {col.data.options.map((opt) => (
                                         <div key={opt.id} className="w-full">
                                             <div className="text-[9px] font-bold">
-                                                <span className="text-[#003e65]">{opt.name}:</span>{' '}
-                                                <span className="font-mono whitespace-nowrap">
-                                                    {opt.amount !== null
-                                                        ? `Bs. ${opt.amount.toLocaleString('en-US', {
-                                                            minimumFractionDigits: 2,
-                                                            maximumFractionDigits: 2,
-                                                        })}`
-                                                        : '—'}
+                                                <span className="text-[#003e65]">
+                                                    {opt.isText ? opt.name : `${opt.name}:`}
                                                 </span>
+                                                {!opt.isText && (
+                                                    <>
+                                                        {' '}
+                                                        <span className="font-mono whitespace-nowrap">
+                                                            {opt.amount !== null
+                                                                ? `Bs. ${opt.amount.toLocaleString('en-US', {
+                                                                    minimumFractionDigits: 2,
+                                                                    maximumFractionDigits: 2,
+                                                                })}`
+                                                                : '—'}
+                                                        </span>
+                                                    </>
+                                                )}
                                             </div>
                                             {opt.description && (
                                                 <span className="block text-[8px] font-normal text-gray-600 whitespace-pre-line leading-tight">
@@ -408,6 +417,7 @@ export function QuotePrintSheet({
     totalFormula = 'services_subtotal',
     clientParameterGroup = '',
     serviceInfoParameterGroup = '',
+    showTotalAmount = true,
 }: QuotePrintSheetProps) {
     const displayDate =
         quoteDate ||
@@ -634,7 +644,7 @@ export function QuotePrintSheet({
             </div>
 
             {/* ── 5.1 MONTO TOTAL EN IMPRESIÓN (CON DESGLOSE DE AJUSTES CUANDO APLICA) ── */}
-            {totalAmount > 0 && (
+            {showTotalAmount && totalAmount > 0 && (
                 <div className="flex justify-end mb-3 break-inside-avoid">
                     <div className="border border-black bg-gray-50/70 px-4 py-2 text-right rounded min-w-[220px]">
                         {(servicesSubtotal !== totalAmount || appliedTotalParameters.length > 0) && (
@@ -679,25 +689,12 @@ export function QuotePrintSheet({
             {/* ── 6. PIE DE PÁGINA INSTITUCIONAL ── */}
             <div className="mt-4 pt-3 border-t border-gray-400 text-[10px] break-inside-avoid">
                 <div className="grid grid-cols-12 gap-3 items-start mb-3">
-                    {/* Términos y Modalidad de Pagos (5 cols) */}
-                    <div className="col-span-5 space-y-0.5">
+                    {/* Validez y Redes Sociales (5 cols) */}
+                    <div className="col-span-5 space-y-1">
                         <p className="italic text-gray-600 font-serif">
                             Esta cotización tiene una validez de 7 días calendario.
                         </p>
-                        <p className="font-bold text-[#003e65] text-[10.5px]">
-                            Modalidad de Pagos:
-                        </p>
-                        <ol className="text-gray-700 space-y-0.5 pl-1 leading-snug">
-                            <li>
-                                <span className="font-bold text-black">1.</span> Al contado (Pago
-                                anticipado 100%)
-                            </li>
-                            <li>
-                                <span className="font-bold text-black">2.</span> De acuerdo a
-                                Planilla de pagos (Inicio 50% de adelanto; 50% en Primera
-                                presentación).
-                            </li>
-                        </ol>
+                        <BimeticaSocialLinks compact />
                     </div>
 
                     {/* Cuentas Habilitadas (4 cols - Texto limpio sin tarjeta) */}
