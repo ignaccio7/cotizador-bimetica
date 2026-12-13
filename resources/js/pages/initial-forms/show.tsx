@@ -11,6 +11,7 @@ import {
 import { useState } from 'react';
 import { InitialFormSheet } from '@/components/initial-forms/initial-form-sheet';
 import { InitialFormSidebar } from '@/components/initial-forms/initial-form-sidebar';
+import { QuoteDesignationsMenu } from '@/components/quotes/quote-designations-menu';
 import {
     buildServiceBlocks,
     type InitialFormPageProps,
@@ -30,6 +31,11 @@ const STATUS_BADGE: Record<QuotePayload['status'], { label: string; className: s
         label: 'Formalizado',
         className:
             'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800',
+    },
+    designated: {
+        label: 'Designado',
+        className:
+            'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800',
     },
     signed: {
         label: 'Firmado',
@@ -84,6 +90,9 @@ function InitialFormEditor({
         .filter((s): s is ServiceItem => Boolean(s));
     const quotedServiceIdsAll = quotedServicesCatalog.map((s) => s.id);
     const eligibleServiceIds = quotedServiceIdsAll.filter((id) => !closedServiceIds.includes(id));
+    const lockedServiceIds = (activeInitialForm?.services ?? [])
+        .filter((row) => Boolean(row.designation_service))
+        .map((row) => Number(row.service_id));
 
     const designParameters: Record<string, string> = {};
     Object.entries(quote.filled_parameters || {}).forEach(([k, val]) => {
@@ -183,7 +192,13 @@ function InitialFormEditor({
     };
 
     const handleToggleService = (serviceId: number) => {
-        if (isLocked || closedServiceIds.includes(serviceId)) return;
+        if (
+            isLocked ||
+            closedServiceIds.includes(serviceId) ||
+            lockedServiceIds.includes(serviceId)
+        ) {
+            return;
+        }
         setSelectedServiceIds((prev) =>
             prev.includes(serviceId) ? prev.filter((id) => id !== serviceId) : [...prev, serviceId]
         );
@@ -289,6 +304,18 @@ function InitialFormEditor({
                         <Printer className="size-4 text-secondary" />
                         <span>Imprimir / PDF</span>
                     </button>
+
+                    {isEditing && activeInitialForm && (
+                        <QuoteDesignationsMenu
+                            quoteId={quote.id}
+                            quoteStatus={quote.status}
+                            initialForms={initialForms}
+                            designations={quote.designations}
+                            quoteServices={quote.quote_services}
+                            currentInitialFormId={activeInitialForm.id}
+                            variant="button"
+                        />
+                    )}
 
                     {!isLocked && (
                         <button
@@ -401,6 +428,7 @@ function InitialFormEditor({
                     quotedServicesCatalog={quotedServicesCatalog}
                     selectedServiceIds={selectedServiceIds}
                     closedServiceIds={closedServiceIds}
+                    lockedServiceIds={lockedServiceIds}
                     selectedServiceBlocks={selectedServiceBlocks}
                     parameters={parameters}
                     serviceInfoParameterGroup={serviceInfoParameterGroup}

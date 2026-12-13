@@ -51,7 +51,7 @@ class StoreQuoteRequest extends FormRequest
             'client.ci' => ['nullable', 'string', 'max:30'],
 
             // Datos generales de la cotización
-            'status' => ['nullable', 'string', 'in:draft,formalized,signed,cancelled'],
+            'status' => ['nullable', 'string', 'in:draft,formalized,designated,signed,cancelled'],
             'total_amount' => ['required', 'numeric', 'min:0'],
             'filled_parameters' => [$clientParam ? 'required' : 'nullable', 'array'],
             'filled_settings' => ['nullable', 'array'],

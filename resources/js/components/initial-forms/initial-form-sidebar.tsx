@@ -10,6 +10,7 @@ interface InitialFormSidebarProps {
     quotedServicesCatalog: ServiceItem[];
     selectedServiceIds: number[];
     closedServiceIds: number[];
+    lockedServiceIds?: number[];
     selectedServiceBlocks: ServiceBlockData[];
     parameters: ParameterItem[];
     serviceInfoParameterGroup: string;
@@ -30,6 +31,7 @@ export function InitialFormSidebar({
     quotedServicesCatalog,
     selectedServiceIds,
     closedServiceIds,
+    lockedServiceIds = [],
     selectedServiceBlocks,
     parameters,
     serviceInfoParameterGroup,
@@ -106,6 +108,7 @@ export function InitialFormSidebar({
                         <QuoteServicesSelector
                             servicesCatalog={eligibleServicesCatalog}
                             selectedServiceIds={selectedServiceIds}
+                            lockedServiceIds={lockedServiceIds}
                             onToggleService={onToggleService}
                             errorMessage={errorMessage}
                         />

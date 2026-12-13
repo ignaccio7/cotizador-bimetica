@@ -7,6 +7,7 @@ use App\Models\InitialFormService;
 use App\Models\Quote;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class StoreInitialFormRequest extends FormRequest
 {
@@ -92,6 +93,44 @@ class StoreInitialFormRequest extends FormRequest
             'contract_date' => ['required', 'date'],
             'project_condition' => ['required', 'string', Rule::in(self::PROJECT_CONDITIONS)],
         ];
+    }
+
+    /**
+     * Prevent removing services that are already linked to a Designation sheet when updating.
+     */
+    public function withValidator(Validator $validator): void
+    {
+        /** @var InitialForm|null $currentForm */
+        $currentForm = $this->route('initialForm');
+        if (!$currentForm instanceof InitialForm) {
+            return;
+        }
+
+        $validator->after(function (Validator $validator) use ($currentForm) {
+            $designatedServices = $currentForm->services()
+                ->whereHas('designationService')
+                ->with('service:id,name')
+                ->get();
+
+            if ($designatedServices->isEmpty()) {
+                return;
+            }
+
+            $submittedIds = collect($this->input('services', []))
+                ->pluck('service_id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            foreach ($designatedServices as $row) {
+                if (!in_array((int) $row->service_id, $submittedIds, true)) {
+                    $name = $row->service?->name ?? "Servicio #{$row->service_id}";
+                    $validator->errors()->add(
+                        'services',
+                        "No puedes quitar «{$name}» porque ya está incluido en una Hoja de Designación."
+                    );
+                }
+            }
+        });
     }
 
     /**

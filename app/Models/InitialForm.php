@@ -56,11 +56,11 @@ class InitialForm extends Model
     }
 
     /**
-     * Get the designation sheet derived from this initial form.
+     * Get the designation sheets opened from this initial form.
      */
-    public function designation(): HasOne
+    public function designations(): HasMany
     {
-        return $this->hasOne(Designation::class);
+        return $this->hasMany(Designation::class)->orderBy('id');
     }
 
     /**

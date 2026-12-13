@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class InitialFormService extends Model
 {
@@ -63,6 +64,14 @@ class InitialFormService extends Model
     public function service(): BelongsTo
     {
         return $this->belongsTo(Service::class);
+    }
+
+    /**
+     * Get the designation service row referencing this formalized service, if any.
+     */
+    public function designationService(): HasOne
+    {
+        return $this->hasOne(DesignationService::class);
     }
 
     /**

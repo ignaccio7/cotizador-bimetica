@@ -81,6 +81,14 @@ class Quote extends Model
     }
 
     /**
+     * Get all designation sheets associated with this quote.
+     */
+    public function designations(): HasMany
+    {
+        return $this->hasMany(Designation::class)->orderBy('id');
+    }
+
+    /**
      * Generate the next annual correlative quote code (e.g. COT-2026-00001).
      */
     public static function generateNextCode(): string

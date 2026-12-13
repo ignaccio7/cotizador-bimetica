@@ -112,8 +112,7 @@ class InitialFormController extends Controller
 
         DB::transaction(function () use ($quote, $initialForm, $data, $validated) {
             $initialForm->update($data['header']);
-            $initialForm->services()->delete();
-            $initialForm->services()->createMany($data['services']);
+            $this->syncServices($initialForm, $data['services']);
             $this->syncClientCi($quote, $validated);
         });
 
@@ -157,9 +156,14 @@ class InitialFormController extends Controller
             'quoteServices.floorGroup:id,table_name',
             'initialForms' => function ($query) {
                 $query->with([
-                    'services',
+                    'services.designationService:id,initial_form_service_id,designation_id',
                     'contract:id,initial_form_id',
                 ])->orderBy('id', 'asc');
+            },
+            'designations' => function ($query) {
+                $query->select(['id', 'quote_id', 'initial_form_id', 'contract_date'])
+                    ->orderBy('id', 'asc')
+                    ->with('services:id,designation_id,service_id,project_type');
             },
         ]);
     }
@@ -246,6 +250,35 @@ class InitialFormController extends Controller
                 'invoiceTypes' => StoreInitialFormRequest::INVOICE_TYPES,
             ],
         ];
+    }
+
+    /**
+     * Update existing InitialFormService rows in place to preserve Designation links,
+     * insert newly added services, and delete unchecked services without a Designation.
+     *
+     * @param  list<array<string, mixed>>  $serviceRows
+     */
+    protected function syncServices(InitialForm $initialForm, array $serviceRows): void
+    {
+        $existingByServiceId = $initialForm->services()->get()->keyBy('service_id');
+        $incomingServiceIds = [];
+
+        foreach ($serviceRows as $row) {
+            $serviceId = (int) $row['service_id'];
+            $incomingServiceIds[] = $serviceId;
+            $existing = $existingByServiceId->get($serviceId);
+
+            if ($existing) {
+                $existing->update($row);
+            } else {
+                $initialForm->services()->create($row);
+            }
+        }
+
+        $initialForm->services()
+            ->whereNotIn('service_id', $incomingServiceIds)
+            ->doesntHave('designationService')
+            ->delete();
     }
 
     /**

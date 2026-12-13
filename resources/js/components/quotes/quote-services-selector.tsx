@@ -1,4 +1,4 @@
-import { AlertCircle, Check, Compass, HardHat, Plus, Search, XIcon } from 'lucide-react';
+import { AlertCircle, Check, Compass, HardHat, Lock, Plus, Search, XIcon } from 'lucide-react';
 import { useState } from 'react';
 import { ServiceCategoryBadge } from '@/components/services/service-category-badge';
 import { QuoteActiveServices } from './quote-active-services';
@@ -11,6 +11,7 @@ export { QuoteActiveServices } from './quote-active-services';
 interface QuoteServicesSelectorProps {
     servicesCatalog?: ServiceItem[];
     selectedServiceIds: number[];
+    lockedServiceIds?: number[];
     onToggleService?: (serviceId: number) => void;
     errorMessage?: string;
 }
@@ -24,6 +25,7 @@ type CategoryTab = 'all' | 'design' | 'construction';
 export function QuoteServicesSelector({
     servicesCatalog = [],
     selectedServiceIds,
+    lockedServiceIds = [],
     onToggleService,
     errorMessage,
 }: QuoteServicesSelectorProps) {
@@ -52,13 +54,18 @@ export function QuoteServicesSelector({
     // Renderizador de cada ítem de servicio
     const renderServiceButton = (service: ServiceItem) => {
         const isSelected = selectedServiceIds.includes(service.id);
+        const isLockedItem = lockedServiceIds.includes(service.id);
 
         return (
             <button
                 key={service.id}
                 type="button"
+                disabled={isLockedItem}
                 onClick={() => onToggleService?.(service.id)}
-                className={`w-full flex items-center justify-between rounded p-1.5 text-left text-xs transition-colors cursor-pointer ${
+                title={isLockedItem ? 'Ya incluido en una Hoja de Designación' : undefined}
+                className={`w-full flex items-center justify-between rounded p-1.5 text-left text-xs transition-colors ${
+                    isLockedItem ? 'cursor-not-allowed opacity-85' : 'cursor-pointer'
+                } ${
                     isSelected
                         ? 'bg-primary-950 text-white shadow-2xs'
                         : 'bg-card hover:bg-muted text-foreground'
@@ -72,7 +79,11 @@ export function QuoteServicesSelector({
                                 : 'border border-border bg-card'
                         }`}
                     >
-                        {isSelected && <Check className="size-2.5 stroke-[3]" />}
+                        {isLockedItem ? (
+                            <Lock className="size-2.5 stroke-[2.5]" />
+                        ) : (
+                            isSelected && <Check className="size-2.5 stroke-[3]" />
+                        )}
                     </div>
                     <span className="truncate font-semibold text-[11px]">
                         {service.name}
@@ -232,6 +243,7 @@ export function QuoteServicesSelector({
             {/* Tarjetas Resumen de Servicios Activos */}
             <QuoteActiveServices
                 services={activeServices}
+                lockedServiceIds={lockedServiceIds}
                 onRemoveService={onToggleService}
             />
         </div>

@@ -22,7 +22,7 @@ class UpdateQuoteRequest extends StoreQuoteRequest
         $rules = parent::rules();
 
         // En actualización, el estado puede modificarse pero debe ser uno de los estados permitidos
-        $rules['status'] = ['sometimes', 'string', 'in:draft,formalized,signed,cancelled'];
+        $rules['status'] = ['sometimes', 'string', 'in:draft,formalized,designated,signed,cancelled'];
 
         return $rules;
     }

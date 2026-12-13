@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import type { ClientData } from '@/components/quotes/quote-client-card';
+import { QuoteDesignationsMenu } from '@/components/quotes/quote-designations-menu';
+import type { QuoteDesignationSummary } from '@/components/quotes/quote-designations-menu';
 import { QuoteFinancialPanel } from '@/components/quotes/quote-financial-panel';
 import type { FloorGroupItem } from '@/components/quotes/quote-floor-table';
 import { QuoteInitialFormsMenu } from '@/components/quotes/quote-initial-forms-menu';
@@ -66,7 +68,7 @@ interface QuoteDetail {
     code: string;
     client_id: number;
     seller_id: number;
-    status: 'draft' | 'formalized' | 'signed' | 'cancelled';
+    status: 'draft' | 'formalized' | 'designated' | 'signed' | 'cancelled';
     total_amount: number | string;
     filled_parameters?: Record<string, unknown>;
     filled_settings?: Record<string, string>;
@@ -76,6 +78,7 @@ interface QuoteDetail {
     floor_groups: FloorGroupPayload[];
     quote_services: QuotedServicePayload[];
     initial_forms?: QuoteInitialFormSummary[];
+    designations?: QuoteDesignationSummary[];
 }
 
 interface Props {
@@ -102,6 +105,13 @@ const STATUS_CONFIG: Record<
         bg: 'bg-sky-50 dark:bg-sky-950/40',
         text: 'text-sky-700 dark:text-sky-300',
         border: 'border-sky-200 dark:border-sky-800',
+        icon: Building2,
+    },
+    designated: {
+        label: 'Designado',
+        bg: 'bg-indigo-50 dark:bg-indigo-950/40',
+        text: 'text-indigo-700 dark:text-indigo-300',
+        border: 'border-indigo-200 dark:border-indigo-800',
         icon: Building2,
     },
     signed: {
@@ -281,6 +291,15 @@ export default function QuoteShow({
                             quoteId={quote.id}
                             quoteStatus={quote.status}
                             initialForms={quote.initial_forms}
+                            quoteServices={quote.quote_services}
+                            variant="button"
+                        />
+
+                        <QuoteDesignationsMenu
+                            quoteId={quote.id}
+                            quoteStatus={quote.status}
+                            initialForms={quote.initial_forms}
+                            designations={quote.designations}
                             quoteServices={quote.quote_services}
                             variant="button"
                         />

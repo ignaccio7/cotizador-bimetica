@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\DesignationController;
 use App\Http\Controllers\FormulaController;
 use App\Http\Controllers\InitialFormController;
 use App\Http\Controllers\ParameterController;
@@ -24,6 +25,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('quotes/{quote}/initial-forms', [InitialFormController::class, 'store'])->name('quotes.initial-forms.store');
     Route::get('quotes/{quote}/initial-forms/{initialForm}', [InitialFormController::class, 'show'])->name('quotes.initial-forms.show');
     Route::put('quotes/{quote}/initial-forms/{initialForm}', [InitialFormController::class, 'update'])->name('quotes.initial-forms.update');
+    Route::get('quotes/{quote}/initial-forms/{initialForm}/designations/create', [DesignationController::class, 'create'])->name('quotes.initial-forms.designations.create');
+    Route::post('quotes/{quote}/designations', [DesignationController::class, 'store'])->name('quotes.designations.store');
+    Route::get('quotes/{quote}/designations/{designation}', [DesignationController::class, 'show'])->name('quotes.designations.show');
+    Route::put('quotes/{quote}/designations/{designation}', [DesignationController::class, 'update'])->name('quotes.designations.update');
 
     // Rutas exclusivas para Administradores
     Route::middleware(['role:admin'])->group(function () {

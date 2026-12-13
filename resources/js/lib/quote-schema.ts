@@ -49,7 +49,7 @@ export const quoteSchema = z.object({
     services: z
         .array(quoteServiceSchema)
         .min(1, 'Debe seleccionar al menos un servicio para la cotización.'),
-    status: z.enum(['draft', 'formalized', 'signed', 'cancelled']).optional(),
+    status: z.enum(['draft', 'formalized', 'designated', 'signed', 'cancelled']).optional(),
 });
 
 export type QuotePayload = z.infer<typeof quoteSchema>;

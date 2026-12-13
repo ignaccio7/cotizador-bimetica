@@ -35,7 +35,7 @@ export interface QuoteServiceNameSummary {
 
 interface QuoteInitialFormsMenuProps {
     quoteId: number;
-    quoteStatus: 'draft' | 'formalized' | 'signed' | 'cancelled';
+    quoteStatus: 'draft' | 'formalized' | 'designated' | 'signed' | 'cancelled';
     initialForms?: QuoteInitialFormSummary[];
     quoteServices?: QuoteServiceNameSummary[];
     variant?: 'icon' | 'button';

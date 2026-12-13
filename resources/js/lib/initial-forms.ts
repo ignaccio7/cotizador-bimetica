@@ -62,6 +62,11 @@ export interface InitialFormServiceRecord {
         id: number;
         name: string;
     };
+    designation_service?: {
+        id: number;
+        initial_form_service_id: number;
+        designation_id: number;
+    } | null;
 }
 
 export interface InitialFormExtraData {
@@ -89,7 +94,7 @@ export interface InitialFormRecord {
 export interface QuotePayload {
     id: number;
     code: string;
-    status: 'draft' | 'formalized' | 'signed' | 'cancelled';
+    status: 'draft' | 'formalized' | 'designated' | 'signed' | 'cancelled';
     total_amount: number | string;
     filled_parameters?: Record<string, unknown>;
     filled_settings?: Record<string, string>;
@@ -99,6 +104,18 @@ export interface QuotePayload {
     floor_groups: FloorGroupPayload[];
     quote_services: QuotedServicePayload[];
     initial_forms?: InitialFormRecord[];
+    designations?: Array<{
+        id: number;
+        quote_id: number;
+        initial_form_id?: number | null;
+        contract_date: string;
+        services?: Array<{
+            id: number;
+            designation_id: number;
+            service_id: number;
+            project_type: string;
+        }>;
+    }>;
 }
 
 export interface InitialFormFieldOptions {
