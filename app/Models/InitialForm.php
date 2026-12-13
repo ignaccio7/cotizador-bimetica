@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class InitialForm extends Model
@@ -19,7 +20,6 @@ class InitialForm extends Model
     protected $fillable = [
         'quote_id',
         'project_address',
-        'payment_method',
         'discount_applied',
         'agreed_amount',
         'extra_data',
@@ -45,6 +45,14 @@ class InitialForm extends Model
     public function quote(): BelongsTo
     {
         return $this->belongsTo(Quote::class);
+    }
+
+    /**
+     * Get the individual contracted services recorded in this initial form.
+     */
+    public function services(): HasMany
+    {
+        return $this->hasMany(InitialFormService::class)->orderBy('id');
     }
 
     /**

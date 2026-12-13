@@ -1,6 +1,8 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { AlertCircle, CheckCircle2, ClipboardCheck, ClipboardList, Eye, FileSpreadsheet, Plus, Search, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Eye, FileSpreadsheet, Plus, Search, X } from 'lucide-react';
 import { useState } from 'react';
+import { QuoteInitialFormsMenu } from '@/components/quotes/quote-initial-forms-menu';
+import type { QuoteInitialFormSummary } from '@/components/quotes/quote-initial-forms-menu';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import quotesRoute from '@/routes/quotes';
@@ -46,10 +48,7 @@ interface QuoteListItem {
     client?: ClientSummary;
     seller?: SellerSummary;
     quote_services?: QuotedServiceItem[];
-    initial_form?: {
-        id: number;
-        quote_id: number;
-    } | null;
+    initial_forms?: QuoteInitialFormSummary[];
 }
 
 interface PaginationLink {
@@ -338,27 +337,13 @@ export default function QuotesIndex({ quotes, filters }: Props) {
                                                             <Eye className="size-4" />
                                                         </Link>
 
-                                                        {quote.status !== 'cancelled' && (
-                                                            <Link
-                                                                href={quotesRoute.initialForm.show({ quote: quote.id })}
-                                                                className={`inline-flex items-center justify-center size-7 rounded-md transition-colors ${
-                                                                    quote.initial_form
-                                                                        ? 'text-sky-700 hover:bg-sky-500/15 dark:text-sky-400'
-                                                                        : 'text-amber-700 hover:bg-amber-500/15 dark:text-amber-400'
-                                                                }`}
-                                                                title={
-                                                                    quote.initial_form
-                                                                        ? 'Ver / Editar Formulario Inicial'
-                                                                        : 'Formalizar (Formulario Inicial)'
-                                                                }
-                                                            >
-                                                                {quote.initial_form ? (
-                                                                    <ClipboardCheck className="size-4" />
-                                                                ) : (
-                                                                    <ClipboardList className="size-4" />
-                                                                )}
-                                                            </Link>
-                                                        )}
+                                                        <QuoteInitialFormsMenu
+                                                            quoteId={quote.id}
+                                                            quoteStatus={quote.status}
+                                                            initialForms={quote.initial_forms}
+                                                            quoteServices={quote.quote_services}
+                                                            variant="icon"
+                                                        />
                                                     </div>
                                                 </td>
                                             </tr>

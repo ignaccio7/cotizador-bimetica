@@ -20,9 +20,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('quotes/create', [QuoteController::class, 'create'])->name('quotes.create');
     Route::post('quotes', [QuoteController::class, 'store'])->name('quotes.store');
     Route::get('quotes/{quote}', [QuoteController::class, 'show'])->name('quotes.show');
-    Route::get('quotes/{quote}/initial-form', [InitialFormController::class, 'show'])->name('quotes.initial-form.show');
-    Route::post('quotes/{quote}/initial-form', [InitialFormController::class, 'store'])->name('quotes.initial-form.store');
-    Route::put('quotes/{quote}/initial-form', [InitialFormController::class, 'update'])->name('quotes.initial-form.update');
+    Route::get('quotes/{quote}/initial-forms/create', [InitialFormController::class, 'create'])->name('quotes.initial-forms.create');
+    Route::post('quotes/{quote}/initial-forms', [InitialFormController::class, 'store'])->name('quotes.initial-forms.store');
+    Route::get('quotes/{quote}/initial-forms/{initialForm}', [InitialFormController::class, 'show'])->name('quotes.initial-forms.show');
+    Route::put('quotes/{quote}/initial-forms/{initialForm}', [InitialFormController::class, 'update'])->name('quotes.initial-forms.update');
 
     // Rutas exclusivas para Administradores
     Route::middleware(['role:admin'])->group(function () {

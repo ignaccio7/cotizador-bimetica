@@ -1,4 +1,3 @@
-import { RotateCcw } from 'lucide-react';
 import { QuoteServicesSelector } from '@/components/quotes/quote-services-selector';
 import { formatCurrency, type ServiceBlockData } from '@/lib/initial-forms';
 import {
@@ -10,6 +9,7 @@ import {
 interface InitialFormSidebarProps {
     quotedServicesCatalog: ServiceItem[];
     selectedServiceIds: number[];
+    closedServiceIds: number[];
     selectedServiceBlocks: ServiceBlockData[];
     parameters: ParameterItem[];
     serviceInfoParameterGroup: string;
@@ -20,15 +20,16 @@ interface InitialFormSidebarProps {
     errorMessage?: string;
     onToggleService: (serviceId: number) => void;
     onSelectAllServices: () => void;
-    onResetAgreed: () => void;
 }
 
 /**
- * Panel lateral derecho de control para elegir servicios tomados y revisar montos en vivo.
+ * Panel lateral derecho de control para elegir servicios elegibles del formulario
+ * y revisar los montos globales calculados en vivo.
  */
 export function InitialFormSidebar({
     quotedServicesCatalog,
     selectedServiceIds,
+    closedServiceIds,
     selectedServiceBlocks,
     parameters,
     serviceInfoParameterGroup,
@@ -39,8 +40,11 @@ export function InitialFormSidebar({
     errorMessage,
     onToggleService,
     onSelectAllServices,
-    onResetAgreed,
 }: InitialFormSidebarProps) {
+    const eligibleServicesCatalog = quotedServicesCatalog.filter(
+        (s) => !closedServiceIds.includes(s.id)
+    );
+
     // Evaluar opciones informativas dinámicas de la cotización (solo si el grupo existe)
     const serviceInfoParams = serviceInfoParameterGroup
         ? parameters.filter((p) => p.group === serviceInfoParameterGroup)
@@ -86,7 +90,7 @@ export function InitialFormSidebar({
                         </div>
                     </div>
 
-                    {!isLocked && selectedServiceIds.length < quotedServicesCatalog.length && (
+                    {!isLocked && selectedServiceIds.length < eligibleServicesCatalog.length && (
                         <button
                             type="button"
                             onClick={onSelectAllServices}
@@ -98,12 +102,18 @@ export function InitialFormSidebar({
                 </div>
 
                 <div className="border-t border-border pt-4">
-                    <QuoteServicesSelector
-                        servicesCatalog={quotedServicesCatalog}
-                        selectedServiceIds={selectedServiceIds}
-                        onToggleService={onToggleService}
-                        errorMessage={errorMessage}
-                    />
+                    {eligibleServicesCatalog.length > 0 ? (
+                        <QuoteServicesSelector
+                            servicesCatalog={eligibleServicesCatalog}
+                            selectedServiceIds={selectedServiceIds}
+                            onToggleService={onToggleService}
+                            errorMessage={errorMessage}
+                        />
+                    ) : (
+                        <div className="rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
+                            Todos los servicios de esta cotización ya están asignados a otros formularios iniciales.
+                        </div>
+                    )}
                 </div>
 
                 <div className="border-t border-border pt-4 space-y-2.5 text-xs">
@@ -127,17 +137,6 @@ export function InitialFormSidebar({
                             Bs. {formatCurrency(totalAgreedAmount)}
                         </span>
                     </div>
-
-                    {!isLocked && (
-                        <button
-                            type="button"
-                            onClick={onResetAgreed}
-                            className="w-full inline-flex items-center justify-center gap-1.5 text-[11px] font-semibold text-muted-foreground hover:text-primary py-1 cursor-pointer"
-                        >
-                            <RotateCcw className="size-3" />
-                            Restablecer montos según cotización
-                        </button>
-                    )}
 
                     {serviceInfoParams.length > 0 && selectedServiceBlocks.length > 0 && (
                         <div className="rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50/60 dark:bg-sky-950/30 p-2.5 space-y-1.5">

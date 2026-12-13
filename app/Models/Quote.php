@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Quote extends Model
 {
@@ -74,11 +73,11 @@ class Quote extends Model
     }
 
     /**
-     * Get the initial closing form associated with this quote.
+     * Get all initial closing forms associated with this quote.
      */
-    public function initialForm(): HasOne
+    public function initialForms(): HasMany
     {
-        return $this->hasOne(InitialForm::class);
+        return $this->hasMany(InitialForm::class)->orderBy('id');
     }
 
     /**

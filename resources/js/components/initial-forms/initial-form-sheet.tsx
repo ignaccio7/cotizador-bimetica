@@ -1,19 +1,15 @@
-import { InitialFormServiceBlock } from '@/components/initial-forms/initial-form-service-block';
-import {
-    formatCurrency,
-    type InitialFormFieldOptions,
-    type QuotePayload,
-    type ServiceBlockData,
+import { InitialFormServiceBlock, SelectCell } from '@/components/initial-forms/initial-form-service-block';
+import type {
+    InitialFormFieldOptions,
+    QuotePayload,
+    ServiceBlockData,
+    ServiceFormEntry,
 } from '@/lib/initial-forms';
 
 interface InitialFormSheetProps {
     quote: QuotePayload;
-    displayCode: string;
     clientLocationLabel: string;
     selectedServiceBlocks: ServiceBlockData[];
-    realAmount: number;
-    totalAgreedAmount: number;
-    discountApplied: number;
     isLocked: boolean;
     fieldOptions: InitialFormFieldOptions;
     serviceInfoNames: string[];
@@ -24,43 +20,13 @@ interface InitialFormSheetProps {
         attentionType: string;
         contractDate: string;
         projectCondition: string;
-        paymentMethod: string;
-        invoiceType: string;
     };
     onChangeField: (field: keyof InitialFormSheetProps['values'], value: string) => void;
-    onChangeServiceAgreed: (serviceId: number, value: string) => void;
-}
-
-function SelectCell({
-    value,
-    options,
-    disabled,
-    onChange,
-}: {
-    value: string;
-    options: string[];
-    disabled: boolean;
-    onChange: (val: string) => void;
-}) {
-    return (
-        <>
-            <select
-                value={value}
-                onChange={(e) => onChange(e.target.value)}
-                disabled={disabled}
-                className="w-full text-center font-semibold italic uppercase text-[11px] text-black bg-gray-100 border border-gray-300 rounded px-2.5 py-1 focus:outline-none focus:border-[#003e65] cursor-pointer print:hidden"
-            >
-                {options.map((opt) => (
-                    <option key={opt} value={opt}>
-                        {opt.toUpperCase()}
-                    </option>
-                ))}
-            </select>
-            <span className="hidden print:block text-center font-semibold italic uppercase text-[11px]">
-                {value.toUpperCase()}
-            </span>
-        </>
-    );
+    onChangeServiceEntry: (
+        serviceId: number,
+        field: keyof ServiceFormEntry,
+        value: string
+    ) => void;
 }
 
 /**
@@ -68,28 +34,21 @@ function SelectCell({
  */
 export function InitialFormSheet({
     quote,
-    displayCode,
     clientLocationLabel,
     selectedServiceBlocks,
-    realAmount,
-    totalAgreedAmount,
-    discountApplied,
     isLocked,
     fieldOptions,
     serviceInfoNames,
     values,
     onChangeField,
-    onChangeServiceAgreed,
+    onChangeServiceEntry,
 }: InitialFormSheetProps) {
     return (
         <div className="order-2 lg:order-1 lg:col-span-8 bg-white text-black rounded-xl border border-border shadow-sm p-5 sm:p-7 print:w-full print:border-none print:shadow-none print:p-0 print:rounded-none">
-            <div className="mb-2">
+            <div className="mb-3">
                 <h2 className="text-center font-black italic text-lg sm:text-xl tracking-wide uppercase text-black">
                     FORMULARIO INICIAL
                 </h2>
-                <div className="text-right font-black italic text-xs sm:text-sm text-[#003e65] pr-1 mt-0.5">
-                    COD: {displayCode}
-                </div>
             </div>
 
             <table className="w-full table-fixed border-collapse border-2 border-black text-[11.5px] leading-snug text-black">
@@ -172,30 +131,13 @@ export function InitialFormSheet({
                                 key={block.qs.id}
                                 block={block}
                                 index={idx}
-                                totalBlocks={selectedServiceBlocks.length}
                                 isLocked={isLocked}
-                                onChangeAgreed={onChangeServiceAgreed}
+                                paymentOptions={serviceInfoNames}
+                                invoiceOptions={fieldOptions.invoiceTypes}
+                                onChangeServiceEntry={onChangeServiceEntry}
                             />
                         ))
                     )}
-
-                    <tr>
-                        <td className="px-2.5 py-2 font-black uppercase border border-black bg-[#003e65]/10 text-[#003e65] align-middle">
-                            SUMATORIA DE SERVICIOS (Bs)
-                        </td>
-                        <td className="px-2.5 py-2 font-mono font-bold text-center border border-black bg-[#003e65]/5 align-middle">
-                            <div>Bs. {formatCurrency(realAmount)}</div>
-                            <div className="text-[9.5px] font-sans font-semibold text-gray-600">
-                                Desc. global: {discountApplied.toFixed(2)}%
-                            </div>
-                        </td>
-                        <td className="px-2 py-2 font-black italic uppercase text-[10px] border border-black bg-yellow-300 text-center align-middle">
-                            MONTO TOTAL ACORDADO (Bs)
-                        </td>
-                        <td className="px-2 py-2 font-mono font-black text-xs text-center border border-black bg-yellow-300 align-middle">
-                            Bs. {formatCurrency(totalAgreedAmount)}
-                        </td>
-                    </tr>
 
                     <tr>
                         <td className="px-2.5 py-1.5 font-black uppercase border border-black bg-gray-50 align-middle">
@@ -292,44 +234,6 @@ export function InitialFormSheet({
                                 options={fieldOptions.projectConditions}
                                 disabled={isLocked}
                                 onChange={(val) => onChangeField('projectCondition', val)}
-                            />
-                        </td>
-                    </tr>
-
-                    <tr>
-                        <td className="px-2.5 py-1.5 font-black uppercase border border-black bg-gray-50 align-middle">
-                            MODALIDAD DE PAGO
-                        </td>
-                        <td className="px-2 py-1 border border-black align-middle">
-                            <input
-                                type="text"
-                                list="initial-form-payment-suggestions"
-                                value={values.paymentMethod}
-                                onChange={(e) => onChangeField('paymentMethod', e.target.value)}
-                                disabled={isLocked}
-                                placeholder="Ej. Al contado / 2 pagos"
-                                className="w-full text-center font-semibold italic uppercase text-[11px] text-black bg-amber-50/70 border border-dashed border-gray-400 rounded px-2 py-1 focus:outline-none focus:border-[#003e65] print:hidden"
-                            />
-                            {serviceInfoNames.length > 0 && (
-                                <datalist id="initial-form-payment-suggestions">
-                                    {serviceInfoNames.map((name) => (
-                                        <option key={name} value={name} />
-                                    ))}
-                                </datalist>
-                            )}
-                            <span className="hidden print:block text-center font-semibold italic uppercase text-[11px]">
-                                {(values.paymentMethod || '—').toUpperCase()}
-                            </span>
-                        </td>
-                        <td className="px-2 py-1.5 font-black uppercase text-[10.5px] border border-black bg-gray-50 text-center align-middle">
-                            EMISIÓN
-                        </td>
-                        <td className="px-1.5 py-1 border border-black align-middle">
-                            <SelectCell
-                                value={values.invoiceType}
-                                options={fieldOptions.invoiceTypes}
-                                disabled={isLocked}
-                                onChange={(val) => onChangeField('invoiceType', val)}
                             />
                         </td>
                     </tr>

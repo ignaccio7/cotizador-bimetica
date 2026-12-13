@@ -27,8 +27,8 @@ class QuoteController extends Controller
             'client:id,code,full_name,ci,phone',
             'seller:id,name',
             'quoteServices.service:id,name',
-            'initialForm:id,quote_id',
         ])
+            ->with($this->initialFormsWithServices())
             ->latest('id');
 
         // Aislamiento por rol: si no es admin, solo ve sus propias cotizaciones
@@ -250,8 +250,9 @@ class QuoteController extends Controller
                     ]);
             },
             'quoteServices.floorGroup:id,table_name',
-            'initialForm:id,quote_id',
         ]);
+
+        $quote->load($this->initialFormsWithServices());
 
         $parameters = Parameter::active()
             ->orderBy('group', 'asc')
@@ -278,5 +279,19 @@ class QuoteController extends Controller
             'clientParameterGroup' => $clientParameterGroup,
             'serviceInfoParameterGroup' => $serviceInfoParameterGroup,
         ]);
+    }
+
+    /**
+     * Eager load constraint for quote initial forms and their closed services.
+     */
+    protected function initialFormsWithServices(): array
+    {
+        return [
+            'initialForms' => function ($query) {
+                $query->select(['id', 'quote_id', 'agreed_amount', 'created_at'])
+                    ->orderBy('id', 'asc')
+                    ->with('services:id,initial_form_id,service_id,service_code');
+            },
+        ];
     }
 }

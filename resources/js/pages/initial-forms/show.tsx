@@ -4,6 +4,7 @@ import {
     ArrowLeft,
     CheckCircle2,
     ClipboardCheck,
+    Plus,
     Printer,
     Save,
 } from 'lucide-react';
@@ -14,6 +15,7 @@ import {
     buildServiceBlocks,
     type InitialFormPageProps,
     type QuotePayload,
+    type ServiceFormEntry,
 } from '@/lib/initial-forms';
 import type { ServiceItem } from '@/lib/quote-services';
 import quotesRoute from '@/routes/quotes';
@@ -21,25 +23,45 @@ import quotesRoute from '@/routes/quotes';
 const STATUS_BADGE: Record<QuotePayload['status'], { label: string; className: string }> = {
     draft: {
         label: 'Borrador',
-        className: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800',
+        className:
+            'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800',
     },
     formalized: {
         label: 'Formalizado',
-        className: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800',
+        className:
+            'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800',
     },
     signed: {
         label: 'Firmado',
-        className: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800',
+        className:
+            'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800',
     },
     cancelled: {
         label: 'Anulado',
-        className: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800',
+        className:
+            'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800',
     },
 };
 
-export default function InitialFormShow({
+export default function InitialFormShow(props: InitialFormPageProps) {
+    const editorKey = `${props.quote.id}-${props.isCreatingNew ? 'new' : (props.activeInitialForm?.id ?? 'none')}`;
+
+    return (
+        <>
+            <Head title={`Formulario Inicial — ${props.quote.code} — BIMETICA`} />
+            <InitialFormEditor key={editorKey} {...props} />
+        </>
+    );
+}
+
+function InitialFormEditor({
     quote,
-    initialForm = null,
+    initialForms = [],
+    activeInitialForm = null,
+    isCreatingNew,
+    closedServiceIds = [],
+    pendingServiceIds = [],
+    suggestedServiceCodes = {},
     parameters = [],
     clientParameterGroup = '',
     serviceInfoParameterGroup = '',
@@ -52,14 +74,16 @@ export default function InitialFormShow({
     const flash = props.flash;
     const errors = props.errors || {};
 
-    const isEditing = Boolean(initialForm);
-    const isLocked = quote.status === 'cancelled' || quote.status === 'signed';
+    const isEditing = !isCreatingNew && Boolean(activeInitialForm);
+    const hasContract = Boolean(activeInitialForm?.contract);
+    const isLocked = quote.status === 'cancelled' || quote.status === 'signed' || hasContract;
     const statusCfg = STATUS_BADGE[quote.status] || STATUS_BADGE.draft;
 
     const quotedServicesCatalog: ServiceItem[] = (quote.quote_services || [])
         .map((qs) => qs.service)
         .filter((s): s is ServiceItem => Boolean(s));
     const quotedServiceIdsAll = quotedServicesCatalog.map((s) => s.id);
+    const eligibleServiceIds = quotedServiceIdsAll.filter((id) => !closedServiceIds.includes(id));
 
     const designParameters: Record<string, string> = {};
     Object.entries(quote.filled_parameters || {}).forEach(([k, val]) => {
@@ -70,58 +94,79 @@ export default function InitialFormShow({
         ? designParameters[`${clientParameterGroup}_label`] || designParameters[clientParameterGroup] || ''
         : '';
 
-    const [selectedServiceIds, setSelectedServiceIds] = useState<number[]>(() => {
-        const saved = initialForm?.extra_data?.selected_service_ids;
-        if (Array.isArray(saved) && saved.length > 0) {
-            return saved.map(Number).filter((id) => quotedServiceIdsAll.includes(id));
-        }
-        return quotedServiceIdsAll;
-    });
-
     const quoteServicesSum = (quote.quote_services || []).reduce(
         (sum, qs) => sum + (Number(qs.subtotal) || 0),
         0
     );
-    const quoteRatio =
+    const defaultQuoteDiscount =
         quoteServicesSum > 0 && Number(quote.total_amount) < quoteServicesSum
-            ? Number(quote.total_amount) / quoteServicesSum
-            : 1;
+            ? Math.round((1 - Number(quote.total_amount) / quoteServicesSum) * 10000) / 100
+            : 0;
+    const defaultQuoteDiscountStr = String(defaultQuoteDiscount);
+    const defaultInvoiceType = fieldOptions.invoiceTypes[0] ?? 'FACTURA';
+    const serviceInfoNames = serviceInfoParameterGroup
+        ? parameters.filter((p) => p.group === serviceInfoParameterGroup).map((p) => p.name)
+        : [];
+    const defaultPaymentMethod = serviceInfoNames[0] ?? '';
 
-    const [serviceAgreedAmounts, setServiceAgreedAmounts] = useState<Record<number, string>>(() => {
-        const map: Record<number, string> = {};
-        const savedMap = initialForm?.extra_data?.service_agreed_amounts;
+    const [selectedServiceIds, setSelectedServiceIds] = useState<number[]>(() => {
+        if (isEditing && activeInitialForm?.services && activeInitialForm.services.length > 0) {
+            return activeInitialForm.services
+                .map((s) => Number(s.service_id))
+                .filter((id) => eligibleServiceIds.includes(id));
+        }
+        return pendingServiceIds.filter((id) => eligibleServiceIds.includes(id));
+    });
+
+    const [serviceEntries, setServiceEntries] = useState<Record<number, ServiceFormEntry>>(() => {
+        const savedByServiceId = new Map(
+            (activeInitialForm?.services ?? []).map((row) => [Number(row.service_id), row])
+        );
+        const map: Record<number, ServiceFormEntry> = {};
+
         (quote.quote_services || []).forEach((qs) => {
-            const savedVal = savedMap?.[String(qs.service_id)];
-            map[qs.service_id] =
-                savedVal !== undefined && savedVal !== null && savedVal !== ''
-                    ? String(Number(savedVal) || 0)
-                    : String(Math.round((Number(qs.subtotal) || 0) * quoteRatio * 100) / 100);
+            const saved = savedByServiceId.get(Number(qs.service_id));
+            if (saved) {
+                map[qs.service_id] = {
+                    serviceCode: saved.service_code,
+                    discountApplied: String(Number(saved.discount_applied) || 0),
+                    paymentMethod: saved.payment_method,
+                    invoiceType: saved.invoice_type,
+                };
+            } else {
+                map[qs.service_id] = {
+                    serviceCode: suggestedServiceCodes[String(qs.service_id)] ?? '',
+                    discountApplied: defaultQuoteDiscountStr,
+                    paymentMethod: defaultPaymentMethod,
+                    invoiceType: defaultInvoiceType,
+                };
+            }
         });
+
         return map;
     });
 
     const [values, setValues] = useState({
         clientCi: quote.client?.ci ?? '',
-        projectAddress: initialForm?.project_address ?? quote.client?.address ?? '',
+        projectAddress: activeInitialForm?.project_address ?? quote.client?.address ?? '',
         advertisingChannel:
-            initialForm?.extra_data?.advertising_channel ?? fieldOptions.advertisingChannels[0] ?? '',
+            activeInitialForm?.extra_data?.advertising_channel ?? fieldOptions.advertisingChannels[0] ?? '',
         attentionType:
-            initialForm?.extra_data?.attention_type ?? fieldOptions.attentionTypes[0] ?? '',
+            activeInitialForm?.extra_data?.attention_type ?? fieldOptions.attentionTypes[0] ?? '',
         contractDate:
-            initialForm?.extra_data?.contract_date ?? new Date().toLocaleDateString('en-CA'),
+            activeInitialForm?.extra_data?.contract_date ?? new Date().toLocaleDateString('en-CA'),
         projectCondition:
-            initialForm?.extra_data?.project_condition ?? fieldOptions.projectConditions[0] ?? '',
-        paymentMethod: initialForm?.payment_method ?? '',
-        invoiceType: initialForm?.extra_data?.invoice_type ?? fieldOptions.invoiceTypes[0] ?? '',
+            activeInitialForm?.extra_data?.project_condition ?? fieldOptions.projectConditions[0] ?? '',
     });
     const [processing, setProcessing] = useState(false);
 
     const selectedServiceBlocks = buildServiceBlocks(
         quote,
         selectedServiceIds,
-        serviceAgreedAmounts,
+        serviceEntries,
         designParameters,
-        parameters
+        parameters,
+        defaultInvoiceType
     );
 
     const realAmount =
@@ -133,198 +178,242 @@ export default function InitialFormShow({
             ? Math.round((1 - totalAgreedAmount / realAmount) * 10000) / 100
             : 0;
 
-    const serviceInfoNames = serviceInfoParameterGroup
-        ? parameters.filter((p) => p.group === serviceInfoParameterGroup).map((p) => p.name)
-        : [];
-
     const handleFieldChange = (field: keyof typeof values, value: string) => {
         setValues((prev) => ({ ...prev, [field]: value }));
     };
 
     const handleToggleService = (serviceId: number) => {
-        if (isLocked) return;
+        if (isLocked || closedServiceIds.includes(serviceId)) return;
         setSelectedServiceIds((prev) =>
             prev.includes(serviceId) ? prev.filter((id) => id !== serviceId) : [...prev, serviceId]
         );
     };
 
-    const handleResetAgreed = () => {
-        const nextMap: Record<number, string> = {};
-        (quote.quote_services || []).forEach((qs) => {
-            nextMap[qs.service_id] = String(
-                Math.round((Number(qs.subtotal) || 0) * quoteRatio * 100) / 100
-            );
-        });
-        setServiceAgreedAmounts(nextMap);
+    const handleChangeServiceEntry = (
+        serviceId: number,
+        field: keyof ServiceFormEntry,
+        value: string
+    ) => {
+        setServiceEntries((prev) => ({
+            ...prev,
+            [serviceId]: {
+                ...prev[serviceId],
+                [field]: value,
+            },
+        }));
     };
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         if (isLocked || processing) return;
 
-        const agreedMapPayload: Record<string, number> = {};
-        selectedServiceBlocks.forEach(({ qs, serviceAgreed }) => {
-            agreedMapPayload[String(qs.service_id)] = serviceAgreed;
-        });
-
         const payload = {
-            selected_service_ids: selectedServiceIds,
-            service_agreed_amounts: agreedMapPayload,
+            services: selectedServiceBlocks.map((block) => ({
+                service_id: block.qs.service_id,
+                service_code: block.serviceCode.trim(),
+                discount_applied: block.serviceDiscount,
+                payment_method: block.paymentMethod.trim(),
+                invoice_type: block.invoiceType,
+            })),
             client_ci: values.clientCi,
             project_address: values.projectAddress,
-            payment_method: values.paymentMethod,
-            agreed_amount: totalAgreedAmount,
             advertising_channel: values.advertisingChannel,
             attention_type: values.attentionType,
             contract_date: values.contractDate,
             project_condition: values.projectCondition,
-            invoice_type: values.invoiceType,
         };
 
         setProcessing(true);
         const options = { preserveScroll: true, onFinish: () => setProcessing(false) };
-        if (isEditing) {
-            router.put(quotesRoute.initialForm.update.url({ quote: quote.id }), payload, options);
+        if (isEditing && activeInitialForm) {
+            router.put(
+                quotesRoute.initialForms.update.url({
+                    quote: quote.id,
+                    initialForm: activeInitialForm.id,
+                }),
+                payload,
+                options
+            );
         } else {
-            router.post(quotesRoute.initialForm.store.url({ quote: quote.id }), payload, options);
+            router.post(quotesRoute.initialForms.store.url({ quote: quote.id }), payload, options);
         }
     };
 
-    const displayCode = quote.client?.code || quote.code;
     const validationErrors = Object.values(errors).filter(Boolean);
 
     return (
-        <>
-            <Head title={`Formulario Inicial ${displayCode} — BIMETICA`} />
-
-            <form
-                onSubmit={handleSubmit}
-                className="flex flex-1 flex-col gap-5 p-4 md:p-6 transition-colors duration-200 print:p-0 print:gap-0"
-            >
-                <div className="w-full flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between print:hidden">
-                    <div className="flex items-center gap-2.5">
-                        <Link
-                            href={quotesRoute.show({ quote: quote.id })}
-                            className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground hover:border-primary/40 transition-colors shadow-2xs"
-                            title="Volver a la cotización"
-                        >
-                            <ArrowLeft className="size-4" />
-                        </Link>
-                        <div>
-                            <div className="flex items-center gap-2 flex-wrap">
-                                <h1 className="text-lg font-bold tracking-tight text-foreground">
-                                    Formulario Inicial —{' '}
-                                    <span className="font-mono text-primary">{displayCode}</span>
-                                </h1>
-                                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${statusCfg.className}`}>
-                                    {statusCfg.label}
+        <form
+            onSubmit={handleSubmit}
+            className="flex flex-1 flex-col gap-5 p-4 md:p-6 transition-colors duration-200 print:p-0 print:gap-0"
+        >
+            <div className="w-full flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between print:hidden">
+                <div className="flex items-center gap-2.5">
+                    <Link
+                        href={quotesRoute.show({ quote: quote.id })}
+                        className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground hover:border-primary/40 transition-colors shadow-2xs"
+                        title="Volver a la cotización"
+                    >
+                        <ArrowLeft className="size-4" />
+                    </Link>
+                    <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <h1 className="text-lg font-bold tracking-tight text-foreground">
+                                Formulario Inicial
+                            </h1>
+                            <span
+                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${statusCfg.className}`}
+                            >
+                                {statusCfg.label}
+                            </span>
+                            {isEditing && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                    <ClipboardCheck className="size-3" />
+                                    Registrado
                                 </span>
-                                {isEditing && (
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-                                        <ClipboardCheck className="size-3" />
-                                        Registrado
+                            )}
+                        </div>
+                        <p className="text-[11px] text-muted-foreground">
+                            Cotización origen: <span className="font-mono font-semibold">{quote.code}</span> · Ejecutivo:{' '}
+                            {quote.seller?.name || 'Asesor Bimetica'}
+                        </p>
+                    </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={() => window.print()}
+                        className="bg-[#00253d] hover:bg-[#003e65] text-white font-bold h-9 px-3.5 text-xs rounded-lg shadow-sm inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                        title="Imprimir Formulario Inicial o guardar como PDF"
+                    >
+                        <Printer className="size-4 text-secondary" />
+                        <span>Imprimir / PDF</span>
+                    </button>
+
+                    {!isLocked && (
+                        <button
+                            type="submit"
+                            disabled={processing || selectedServiceIds.length === 0}
+                            className="bg-primary hover:bg-primary/90 disabled:opacity-50 text-primary-foreground font-bold h-9 px-4 text-xs rounded-lg shadow-sm inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                            <Save className="size-4 text-secondary" />
+                            <span>
+                                {processing
+                                    ? 'Guardando...'
+                                    : isEditing
+                                      ? 'Actualizar Formulario Inicial'
+                                      : 'Guardar Formulario Inicial'}
+                            </span>
+                        </button>
+                    )}
+                </div>
+            </div>
+
+            {initialForms.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/70 bg-muted/30 p-2 print:hidden">
+                    {initialForms.map((form, idx) => {
+                        const isActiveTab = !isCreatingNew && activeInitialForm?.id === form.id;
+                        const codes = (form.services ?? []).map((s) => s.service_code).filter(Boolean);
+
+                        return (
+                            <Link
+                                key={form.id}
+                                href={quotesRoute.initialForms.show({
+                                    quote: quote.id,
+                                    initialForm: form.id,
+                                })}
+                                className={`inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                                    isActiveTab
+                                        ? 'bg-primary text-primary-foreground shadow-2xs'
+                                        : 'bg-card text-foreground border border-border hover:border-primary/40'
+                                }`}
+                            >
+                                <span>Formulario #{idx + 1}</span>
+                                {codes.length > 0 && (
+                                    <span
+                                        className={`font-mono text-[10px] ${
+                                            isActiveTab ? 'text-primary-foreground/85' : 'text-muted-foreground'
+                                        }`}
+                                    >
+                                        ({codes.join(', ')})
                                     </span>
                                 )}
-                            </div>
-                            <p className="text-[11px] text-muted-foreground">
-                                Cotización origen: <span className="font-mono font-semibold">{quote.code}</span> · Ejecutivo: {quote.seller?.name || 'Asesor Bimetica'}
-                            </p>
-                        </div>
-                    </div>
+                            </Link>
+                        );
+                    })}
 
-                    <div className="flex flex-wrap items-center gap-2">
-                        <button
-                            type="button"
-                            onClick={() => window.print()}
-                            className="bg-[#00253d] hover:bg-[#003e65] text-white font-bold h-9 px-3.5 text-xs rounded-lg shadow-sm inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                            title="Imprimir Formulario Inicial o guardar como PDF"
+                    {pendingServiceIds.length > 0 && quote.status !== 'cancelled' && (
+                        <Link
+                            href={quotesRoute.initialForms.create({ quote: quote.id })}
+                            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                                isCreatingNew
+                                    ? 'bg-secondary text-secondary-foreground shadow-2xs'
+                                    : 'border border-dashed border-primary/50 text-primary hover:bg-primary/10'
+                            }`}
                         >
-                            <Printer className="size-4 text-secondary" />
-                            <span>Imprimir / PDF</span>
-                        </button>
-
-                        {!isLocked && (
-                            <button
-                                type="submit"
-                                disabled={processing || selectedServiceIds.length === 0}
-                                className="bg-primary hover:bg-primary/90 disabled:opacity-50 text-primary-foreground font-bold h-9 px-4 text-xs rounded-lg shadow-sm inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                            >
-                                <Save className="size-4 text-secondary" />
-                                <span>
-                                    {processing
-                                        ? 'Guardando...'
-                                        : isEditing
-                                            ? 'Actualizar Formulario Inicial'
-                                            : 'Guardar Formulario Inicial'}
-                                </span>
-                            </button>
-                        )}
-                    </div>
+                            <Plus className="size-3.5" />
+                            <span>Nuevo Formulario Inicial ({pendingServiceIds.length} pend.)</span>
+                        </Link>
+                    )}
                 </div>
+            )}
 
-                {flash?.success && (
-                    <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-medium text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300 print:hidden">
-                        <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                        <span>{flash.success}</span>
-                    </div>
-                )}
-                {flash?.error && (
-                    <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3.5 text-xs font-medium text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-300 print:hidden">
-                        <AlertCircle className="size-4 shrink-0 text-red-600 dark:text-red-400" />
-                        <span>{flash.error}</span>
-                    </div>
-                )}
-                {validationErrors.length > 0 && (
-                    <div className="rounded-lg border border-red-200 bg-red-50 p-3.5 text-xs text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-300 print:hidden space-y-1">
-                        <div className="font-bold flex items-center gap-1.5">
-                            <AlertCircle className="size-4 shrink-0" />
-                            <span>Revisa los campos obligatorios antes de guardar:</span>
-                        </div>
-                        <ul className="list-disc pl-5 space-y-0.5 text-[11px]">
-                            {validationErrors.map((msg, idx) => (
-                                <li key={idx}>{msg}</li>
-                            ))}
-                        </ul>
-                    </div>
-                )}
-
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start w-full print:block">
-                    <InitialFormSheet
-                        quote={quote}
-                        displayCode={displayCode}
-                        clientLocationLabel={clientLocationLabel}
-                        selectedServiceBlocks={selectedServiceBlocks}
-                        realAmount={realAmount}
-                        totalAgreedAmount={totalAgreedAmount}
-                        discountApplied={discountApplied}
-                        isLocked={isLocked}
-                        fieldOptions={fieldOptions}
-                        serviceInfoNames={serviceInfoNames}
-                        values={values}
-                        onChangeField={handleFieldChange}
-                        onChangeServiceAgreed={(serviceId, val) =>
-                            setServiceAgreedAmounts((prev) => ({ ...prev, [serviceId]: val }))
-                        }
-                    />
-
-                    <InitialFormSidebar
-                        quotedServicesCatalog={quotedServicesCatalog}
-                        selectedServiceIds={selectedServiceIds}
-                        selectedServiceBlocks={selectedServiceBlocks}
-                        parameters={parameters}
-                        serviceInfoParameterGroup={serviceInfoParameterGroup}
-                        realAmount={realAmount}
-                        discountApplied={discountApplied}
-                        totalAgreedAmount={totalAgreedAmount}
-                        isLocked={isLocked}
-                        errorMessage={errors.selected_service_ids}
-                        onToggleService={handleToggleService}
-                        onSelectAllServices={() => setSelectedServiceIds(quotedServiceIdsAll)}
-                        onResetAgreed={handleResetAgreed}
-                    />
+            {flash?.success && (
+                <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-medium text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300 print:hidden">
+                    <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                    <span>{flash.success}</span>
                 </div>
-            </form>
-        </>
+            )}
+            {flash?.error && (
+                <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3.5 text-xs font-medium text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-300 print:hidden">
+                    <AlertCircle className="size-4 shrink-0 text-red-600 dark:text-red-400" />
+                    <span>{flash.error}</span>
+                </div>
+            )}
+            {validationErrors.length > 0 && (
+                <div className="rounded-lg border border-red-200 bg-red-50 p-3.5 text-xs text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-300 print:hidden space-y-1">
+                    <div className="font-bold flex items-center gap-1.5">
+                        <AlertCircle className="size-4 shrink-0" />
+                        <span>Revisa los campos obligatorios antes de guardar:</span>
+                    </div>
+                    <ul className="list-disc pl-5 space-y-0.5 text-[11px]">
+                        {validationErrors.map((msg, idx) => (
+                            <li key={idx}>{msg}</li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start w-full print:block">
+                <InitialFormSheet
+                    quote={quote}
+                    clientLocationLabel={clientLocationLabel}
+                    selectedServiceBlocks={selectedServiceBlocks}
+                    isLocked={isLocked}
+                    fieldOptions={fieldOptions}
+                    serviceInfoNames={serviceInfoNames}
+                    values={values}
+                    onChangeField={handleFieldChange}
+                    onChangeServiceEntry={handleChangeServiceEntry}
+                />
+
+                <InitialFormSidebar
+                    quotedServicesCatalog={quotedServicesCatalog}
+                    selectedServiceIds={selectedServiceIds}
+                    closedServiceIds={closedServiceIds}
+                    selectedServiceBlocks={selectedServiceBlocks}
+                    parameters={parameters}
+                    serviceInfoParameterGroup={serviceInfoParameterGroup}
+                    realAmount={realAmount}
+                    discountApplied={discountApplied}
+                    totalAgreedAmount={totalAgreedAmount}
+                    isLocked={isLocked}
+                    errorMessage={errors.services}
+                    onToggleService={handleToggleService}
+                    onSelectAllServices={() => setSelectedServiceIds(eligibleServiceIds)}
+                />
+            </div>
+        </form>
     );
 }
 

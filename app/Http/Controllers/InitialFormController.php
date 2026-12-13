@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreInitialFormRequest;
 use App\Http\Requests\UpdateInitialFormRequest;
+use App\Models\InitialForm;
+use App\Models\InitialFormService;
 use App\Models\Parameter;
 use App\Models\Quote;
 use App\Models\Setting;
@@ -16,9 +18,113 @@ use Inertia\Response;
 class InitialFormController extends Controller
 {
     /**
-     * Display the closing Initial Form page (create or edit/print) for a quote.
+     * Show the form to create a new Initial Form with the pending quoted services.
      */
-    public function show(Quote $quote, Request $request): Response
+    public function create(Quote $quote, Request $request): Response|RedirectResponse
+    {
+        $this->authorizeQuoteAccess($quote, $request);
+        $this->loadQuoteContext($quote);
+
+        $initialForms = $quote->initialForms;
+        $quotedServiceIds = $this->extractQuotedServiceIds($quote);
+        $closedServiceIds = $this->extractClosedServiceIds($initialForms);
+        $pendingServiceIds = array_values(array_diff($quotedServiceIds, $closedServiceIds));
+
+        if ($pendingServiceIds === [] && $initialForms->isNotEmpty()) {
+            return to_route('quotes.initial-forms.show', [
+                'quote' => $quote->id,
+                'initialForm' => $initialForms->last()->id,
+            ]);
+        }
+
+        return Inertia::render(
+            'initial-forms/show',
+            $this->buildViewProps($quote, null, true, $closedServiceIds, $pendingServiceIds)
+        );
+    }
+
+    /**
+     * Display (view, edit or print) an existing Initial Form for the specified quote.
+     */
+    public function show(Quote $quote, InitialForm $initialForm, Request $request): Response
+    {
+        $this->authorizeQuoteAccess($quote, $request);
+        abort_if((int) $initialForm->quote_id !== (int) $quote->id, 404);
+
+        $this->loadQuoteContext($quote);
+
+        $initialForms = $quote->initialForms;
+        $activeInitialForm = $initialForms->firstWhere('id', $initialForm->id) ?? $initialForm;
+
+        $quotedServiceIds = $this->extractQuotedServiceIds($quote);
+        $allClosedServiceIds = $this->extractClosedServiceIds($initialForms);
+        $pendingServiceIds = array_values(array_diff($quotedServiceIds, $allClosedServiceIds));
+        $closedInOtherForms = $this->extractClosedServiceIds($initialForms->where('id', '!=', $activeInitialForm->id));
+
+        return Inertia::render(
+            'initial-forms/show',
+            $this->buildViewProps($quote, $activeInitialForm, false, $closedInOtherForms, $pendingServiceIds)
+        );
+    }
+
+    /**
+     * Store a newly created Initial Form for the specified quote.
+     */
+    public function store(StoreInitialFormRequest $request, Quote $quote): RedirectResponse
+    {
+        if ($quote->status === 'cancelled') {
+            return back()->with('error', 'No se puede generar un Formulario Inicial para una cotización anulada.');
+        }
+
+        $validated = $request->validated();
+        $data = $this->buildPersistenceData($quote, $validated);
+
+        $initialForm = DB::transaction(function () use ($quote, $data, $validated) {
+            $form = $quote->initialForms()->create($data['header']);
+            $form->services()->createMany($data['services']);
+
+            if ($quote->status === 'draft') {
+                $quote->update(['status' => 'formalized']);
+            }
+
+            $this->syncClientCi($quote, $validated);
+
+            return $form;
+        });
+
+        return to_route('quotes.initial-forms.show', ['quote' => $quote->id, 'initialForm' => $initialForm->id])
+            ->with('success', "Formulario Inicial de {$quote->code} registrado correctamente.");
+    }
+
+    /**
+     * Update an existing Initial Form for the specified quote.
+     */
+    public function update(UpdateInitialFormRequest $request, Quote $quote, InitialForm $initialForm): RedirectResponse
+    {
+        abort_if((int) $initialForm->quote_id !== (int) $quote->id, 404);
+
+        if ($quote->status === 'cancelled' || $initialForm->contract()->exists()) {
+            return back()->with('error', 'No se puede modificar este Formulario Inicial porque la cotización está anulada o ya tiene contrato generado.');
+        }
+
+        $validated = $request->validated();
+        $data = $this->buildPersistenceData($quote, $validated);
+
+        DB::transaction(function () use ($quote, $initialForm, $data, $validated) {
+            $initialForm->update($data['header']);
+            $initialForm->services()->delete();
+            $initialForm->services()->createMany($data['services']);
+            $this->syncClientCi($quote, $validated);
+        });
+
+        return to_route('quotes.initial-forms.show', ['quote' => $quote->id, 'initialForm' => $initialForm->id])
+            ->with('success', "Formulario Inicial de {$quote->code} actualizado correctamente.");
+    }
+
+    /**
+     * Ensure the authenticated user is allowed to manage Initial Forms for the quote.
+     */
+    protected function authorizeQuoteAccess(Quote $quote, Request $request): void
     {
         $user = $request->user();
 
@@ -27,7 +133,13 @@ class InitialFormController extends Controller
             403,
             'No tienes permiso para acceder al Formulario Inicial de esta cotización.'
         );
+    }
 
+    /**
+     * Load all relations needed to render the Initial Form screen.
+     */
+    protected function loadQuoteContext(Quote $quote): void
+    {
         $quote->load([
             'client',
             'seller:id,name,email',
@@ -43,8 +155,63 @@ class InitialFormController extends Controller
                     ]);
             },
             'quoteServices.floorGroup:id,table_name',
-            'initialForm',
+            'initialForms' => function ($query) {
+                $query->with([
+                    'services',
+                    'contract:id,initial_form_id',
+                ])->orderBy('id', 'asc');
+            },
         ]);
+    }
+
+    /**
+     * Extract all quoted service IDs for the quote.
+     *
+     * @return list<int>
+     */
+    protected function extractQuotedServiceIds(Quote $quote): array
+    {
+        return $quote->quoteServices
+            ->pluck('service_id')
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Extract unique service IDs closed across the given InitialForm collection.
+     *
+     * @param  \Illuminate\Support\Collection<int, InitialForm>  $forms
+     * @return list<int>
+     */
+    protected function extractClosedServiceIds($forms): array
+    {
+        return $forms
+            ->flatMap(fn (InitialForm $form) => $form->services->pluck('service_id'))
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Build the shared Inertia props payload for create and show screens.
+     *
+     * @param  list<int>  $closedServiceIds
+     * @param  list<int>  $pendingServiceIds
+     * @return array<string, mixed>
+     */
+    protected function buildViewProps(
+        Quote $quote,
+        ?InitialForm $activeInitialForm,
+        bool $isCreatingNew,
+        array $closedServiceIds,
+        array $pendingServiceIds
+    ): array {
+        $suggestedServiceCodes = [];
+        foreach ($pendingServiceIds as $offset => $serviceId) {
+            $suggestedServiceCodes[(string) $serviceId] = InitialFormService::generateNextCode($offset);
+        }
 
         $parameters = Parameter::active()
             ->orderBy('group', 'asc')
@@ -61,9 +228,14 @@ class InitialFormController extends Controller
             ? ($filledSettings['service_info_parameter_group'] ?? '')
             : Setting::get('quote_service_info_parameter_group', '');
 
-        return Inertia::render('initial-forms/show', [
+        return [
             'quote' => $quote,
-            'initialForm' => $quote->initialForm,
+            'initialForms' => $quote->initialForms,
+            'activeInitialForm' => $activeInitialForm,
+            'isCreatingNew' => $isCreatingNew,
+            'closedServiceIds' => $closedServiceIds,
+            'pendingServiceIds' => $pendingServiceIds,
+            'suggestedServiceCodes' => $suggestedServiceCodes,
             'parameters' => $parameters,
             'clientParameterGroup' => $clientParameterGroup,
             'serviceInfoParameterGroup' => $serviceInfoParameterGroup,
@@ -73,66 +245,7 @@ class InitialFormController extends Controller
                 'projectConditions' => StoreInitialFormRequest::PROJECT_CONDITIONS,
                 'invoiceTypes' => StoreInitialFormRequest::INVOICE_TYPES,
             ],
-        ]);
-    }
-
-    /**
-     * Store a newly created Initial Form for the specified quote.
-     */
-    public function store(StoreInitialFormRequest $request, Quote $quote): RedirectResponse
-    {
-        if ($quote->status === 'cancelled') {
-            return back()->with('error', 'No se puede generar un Formulario Inicial para una cotización anulada.');
-        }
-
-        if ($quote->initialForm()->exists()) {
-            return to_route('quotes.initial-form.show', $quote)
-                ->with('error', 'Esta cotización ya cuenta con un Formulario Inicial registrado.');
-        }
-
-        $validated = $request->validated();
-        $payload = $this->buildPersistencePayload($quote, $validated);
-
-        DB::transaction(function () use ($quote, $payload, $validated) {
-            $quote->initialForm()->create($payload);
-
-            if ($quote->status === 'draft') {
-                $quote->update(['status' => 'formalized']);
-            }
-
-            $this->syncClientCi($quote, $validated);
-        });
-
-        return to_route('quotes.initial-form.show', $quote)
-            ->with('success', "Formulario Inicial de {$quote->code} registrado correctamente.");
-    }
-
-    /**
-     * Update the existing Initial Form for the specified quote.
-     */
-    public function update(UpdateInitialFormRequest $request, Quote $quote): RedirectResponse
-    {
-        if (in_array($quote->status, ['signed', 'cancelled'], true)) {
-            return back()->with('error', 'No se puede modificar el Formulario Inicial de una cotización firmada o anulada.');
-        }
-
-        $initialForm = $quote->initialForm;
-
-        if (!$initialForm) {
-            return to_route('quotes.initial-form.show', $quote)
-                ->with('error', 'La cotización aún no tiene un Formulario Inicial registrado.');
-        }
-
-        $validated = $request->validated();
-        $payload = $this->buildPersistencePayload($quote, $validated);
-
-        DB::transaction(function () use ($quote, $initialForm, $payload, $validated) {
-            $initialForm->update($payload);
-            $this->syncClientCi($quote, $validated);
-        });
-
-        return to_route('quotes.initial-form.show', $quote)
-            ->with('success', "Formulario Inicial de {$quote->code} actualizado correctamente.");
+        ];
     }
 
     /**
@@ -153,50 +266,63 @@ class InitialFormController extends Controller
     }
 
     /**
-     * Build the persistence array computing real_amount and discount_applied from selected quoted services.
+     * Build the header and per-service persistence arrays computing agreed amounts from each service discount.
      *
      * @param  array<string, mixed>  $validated
-     * @return array<string, mixed>
+     * @return array{header: array<string, mixed>, services: list<array<string, mixed>>}
      */
-    protected function buildPersistencePayload(Quote $quote, array $validated): array
+    protected function buildPersistenceData(Quote $quote, array $validated): array
     {
-        $selectedServiceIds = array_values(array_map('intval', $validated['selected_service_ids']));
+        $quoteServicesByServiceId = $quote->quoteServices()->get()->keyBy('service_id');
 
-        $realAmount = (float) $quote->quoteServices()
-            ->whereIn('service_id', $selectedServiceIds)
-            ->sum('subtotal');
+        $serviceRows = [];
+        $totalReal = 0.0;
+        $totalAgreed = 0.0;
 
-        $agreedAmount = round((float) $validated['agreed_amount'], 2);
+        foreach ($validated['services'] as $item) {
+            $serviceId = (int) $item['service_id'];
+            $qs = $quoteServicesByServiceId->get($serviceId);
 
-        $discountApplied = ($realAmount > 0 && $agreedAmount < $realAmount)
-            ? round((1 - ($agreedAmount / $realAmount)) * 100, 2)
-            : 0.0;
+            $serviceReal = round((float) ($qs?->subtotal ?? 0), 2);
+            $serviceDiscount = round((float) $item['discount_applied'], 2);
+            $serviceAgreed = round($serviceReal * (1 - ($serviceDiscount / 100)), 2);
 
-        $serviceAgreedAmounts = [];
-        if (!empty($validated['service_agreed_amounts']) && is_array($validated['service_agreed_amounts'])) {
-            foreach ($selectedServiceIds as $serviceId) {
-                $key = (string) $serviceId;
-                if (array_key_exists($key, $validated['service_agreed_amounts'])) {
-                    $serviceAgreedAmounts[$key] = round((float) $validated['service_agreed_amounts'][$key], 2);
-                }
-            }
+            $totalReal += $serviceReal;
+            $totalAgreed += $serviceAgreed;
+
+            $serviceRows[] = [
+                'quote_service_id' => $qs?->id,
+                'service_id' => $serviceId,
+                'service_code' => trim((string) $item['service_code']),
+                'real_amount' => $serviceReal,
+                'agreed_amount' => $serviceAgreed,
+                'discount_applied' => $serviceDiscount,
+                'payment_method' => trim((string) $item['payment_method']),
+                'invoice_type' => $item['invoice_type'],
+            ];
         }
 
+        $totalReal = round($totalReal, 2);
+        $totalAgreed = round($totalAgreed, 2);
+
+        $globalDiscount = ($totalReal > 0 && $totalAgreed < $totalReal)
+            ? round((1 - ($totalAgreed / $totalReal)) * 100, 2)
+            : 0.0;
+
         return [
-            'project_address' => trim((string) $validated['project_address']),
-            'payment_method' => trim((string) $validated['payment_method']),
-            'discount_applied' => $discountApplied,
-            'agreed_amount' => $agreedAmount,
-            'extra_data' => [
-                'selected_service_ids' => $selectedServiceIds,
-                'service_agreed_amounts' => $serviceAgreedAmounts,
-                'advertising_channel' => $validated['advertising_channel'],
-                'attention_type' => $validated['attention_type'],
-                'contract_date' => $validated['contract_date'],
-                'project_condition' => $validated['project_condition'],
-                'invoice_type' => $validated['invoice_type'],
-                'real_amount' => round($realAmount, 2),
+            'header' => [
+                'project_address' => trim((string) $validated['project_address']),
+                'discount_applied' => $globalDiscount,
+                'agreed_amount' => $totalAgreed,
+                'extra_data' => [
+                    'advertising_channel' => $validated['advertising_channel'],
+                    'attention_type' => $validated['attention_type'],
+                    'contract_date' => $validated['contract_date'],
+                    'project_condition' => $validated['project_condition'],
+                    'real_amount' => $totalReal,
+                ],
             ],
+            'services' => $serviceRows,
         ];
     }
 }

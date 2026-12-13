@@ -3,8 +3,6 @@ import {
     ArrowLeft,
     Building2,
     CheckCircle2,
-    ClipboardCheck,
-    ClipboardList,
     Clock,
     Eye,
     EyeOff,
@@ -14,6 +12,8 @@ import { useState } from 'react';
 import type { ClientData } from '@/components/quotes/quote-client-card';
 import { QuoteFinancialPanel } from '@/components/quotes/quote-financial-panel';
 import type { FloorGroupItem } from '@/components/quotes/quote-floor-table';
+import { QuoteInitialFormsMenu } from '@/components/quotes/quote-initial-forms-menu';
+import type { QuoteInitialFormSummary } from '@/components/quotes/quote-initial-forms-menu';
 import { QuotePrintSheet } from '@/components/quotes/quote-print-sheet';
 import { QuoteShareWhatsappButton } from '@/components/quotes/quote-share-whatsapp-button';
 import type { DesignParameters, ParameterItem, ServiceItem } from '@/lib/quote-services';
@@ -75,10 +75,7 @@ interface QuoteDetail {
     seller?: SellerPayload;
     floor_groups: FloorGroupPayload[];
     quote_services: QuotedServicePayload[];
-    initial_form?: {
-        id: number;
-        quote_id: number;
-    } | null;
+    initial_forms?: QuoteInitialFormSummary[];
 }
 
 interface Props {
@@ -280,33 +277,13 @@ export default function QuoteShow({
                             <span>Imprimir / PDF</span>
                         </button>
 
-                        {quote.status !== 'cancelled' && (
-                            <Link
-                                href={quotesRoute.initialForm.show({ quote: quote.id })}
-                                className={`font-bold h-9 px-3.5 text-xs rounded-lg shadow-sm inline-flex items-center justify-center gap-1.5 transition-colors ${
-                                    quote.initial_form
-                                        ? 'bg-[#2684a8] hover:bg-[#1f6d8b] text-white'
-                                        : 'bg-secondary hover:bg-secondary/90 text-secondary-foreground'
-                                }`}
-                                title={
-                                    quote.initial_form
-                                        ? 'Ver, editar o imprimir el Formulario Inicial'
-                                        : 'Formalizar cotización mediante Formulario Inicial'
-                                }
-                            >
-                                {quote.initial_form ? (
-                                    <>
-                                        <ClipboardCheck className="size-4" />
-                                        <span>Ver / Editar Formulario Inicial</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <ClipboardList className="size-4" />
-                                        <span>Formulario Inicial</span>
-                                    </>
-                                )}
-                            </Link>
-                        )}
+                        <QuoteInitialFormsMenu
+                            quoteId={quote.id}
+                            quoteStatus={quote.status}
+                            initialForms={quote.initial_forms}
+                            quoteServices={quote.quote_services}
+                            variant="button"
+                        />
                     </div>
                 </div>
 

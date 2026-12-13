@@ -47,14 +47,28 @@ export interface QuotedServicePayload {
     };
 }
 
+export interface InitialFormServiceRecord {
+    id: number;
+    initial_form_id: number;
+    quote_service_id?: number | null;
+    service_id: number;
+    service_code: string;
+    real_amount: number | string;
+    agreed_amount: number | string;
+    discount_applied: number | string;
+    payment_method: string;
+    invoice_type: string;
+    service?: {
+        id: number;
+        name: string;
+    };
+}
+
 export interface InitialFormExtraData {
-    selected_service_ids?: number[];
-    service_agreed_amounts?: Record<string, number | string>;
     advertising_channel?: string;
     attention_type?: string;
     contract_date?: string;
     project_condition?: string;
-    invoice_type?: string;
     real_amount?: number;
 }
 
@@ -62,10 +76,14 @@ export interface InitialFormRecord {
     id: number;
     quote_id: number;
     project_address: string;
-    payment_method: string;
     discount_applied: number | string;
     agreed_amount: number | string;
     extra_data?: InitialFormExtraData | null;
+    created_at?: string;
+    services?: InitialFormServiceRecord[];
+    contract?: {
+        id: number;
+    } | null;
 }
 
 export interface QuotePayload {
@@ -80,6 +98,7 @@ export interface QuotePayload {
     seller?: SellerPayload;
     floor_groups: FloorGroupPayload[];
     quote_services: QuotedServicePayload[];
+    initial_forms?: InitialFormRecord[];
 }
 
 export interface InitialFormFieldOptions {
@@ -91,22 +110,36 @@ export interface InitialFormFieldOptions {
 
 export interface InitialFormPageProps {
     quote: QuotePayload;
-    initialForm?: InitialFormRecord | null;
+    initialForms: InitialFormRecord[];
+    activeInitialForm: InitialFormRecord | null;
+    isCreatingNew: boolean;
+    closedServiceIds: number[];
+    pendingServiceIds: number[];
+    suggestedServiceCodes: Record<string, string>;
     parameters?: ParameterItem[];
     clientParameterGroup?: string;
     serviceInfoParameterGroup?: string;
     fieldOptions: InitialFormFieldOptions;
 }
 
+export interface ServiceFormEntry {
+    serviceCode: string;
+    discountApplied: string;
+    paymentMethod: string;
+    invoiceType: string;
+}
+
 export interface ServiceBlockData {
     qs: QuotedServicePayload;
     metrics: ServiceTechnicalMetric[];
     linkedFloorGroup: FloorGroupPayload | null;
-    sharedServiceNames: string[];
     serviceReal: number;
-    rawAgreedStr: string;
-    serviceAgreed: number;
+    serviceCode: string;
+    rawDiscountStr: string;
     serviceDiscount: number;
+    serviceAgreed: number;
+    paymentMethod: string;
+    invoiceType: string;
 }
 
 export function formatCurrency(value: number): string {
@@ -116,12 +149,17 @@ export function formatCurrency(value: number): string {
     });
 }
 
+/**
+ * Builds renderable Initial Form service blocks computing each agreed amount
+ * from its real subtotal and editable discount percentage.
+ */
 export function buildServiceBlocks(
     quote: QuotePayload,
     selectedServiceIds: number[],
-    serviceAgreedAmounts: Record<number, string>,
+    serviceEntries: Record<number, ServiceFormEntry>,
     designParameters: Record<string, string>,
-    parameters: ParameterItem[]
+    parameters: ParameterItem[],
+    defaultInvoiceType = 'FACTURA'
 ): ServiceBlockData[] {
     return (quote.quote_services || [])
         .filter((qs) => selectedServiceIds.includes(qs.service_id))
@@ -141,33 +179,26 @@ export function buildServiceBlocks(
                   ) || null
                 : null;
 
-            const sharedServiceNames = linkedFloorGroup
-                ? (quote.quote_services || [])
-                      .filter(
-                          (other) =>
-                              selectedServiceIds.includes(other.service_id) &&
-                              Number(other.quote_floor_group_id) === Number(linkedFloorGroup.id)
-                      )
-                      .map((other) => other.service?.name || `Servicio #${other.service_id}`)
-                : [];
-
+            const entry = serviceEntries[qs.service_id];
             const serviceReal = Math.round((Number(qs.subtotal) || 0) * 100) / 100;
-            const rawAgreedStr = serviceAgreedAmounts[qs.service_id] ?? String(serviceReal);
-            const serviceAgreed = Math.max(0, Math.round((parseFloat(rawAgreedStr) || 0) * 100) / 100);
-            const serviceDiscount =
-                serviceReal > 0 && serviceAgreed < serviceReal
-                    ? Math.round((1 - serviceAgreed / serviceReal) * 10000) / 100
-                    : 0;
+            const rawDiscountStr = entry?.discountApplied ?? '0';
+            const parsedDiscount = parseFloat(rawDiscountStr);
+            const serviceDiscount = Number.isFinite(parsedDiscount)
+                ? Math.min(100, Math.max(0, Math.round(parsedDiscount * 100) / 100))
+                : 0;
+            const serviceAgreed = Math.round(serviceReal * (1 - serviceDiscount / 100) * 100) / 100;
 
             return {
                 qs,
                 metrics,
                 linkedFloorGroup,
-                sharedServiceNames,
                 serviceReal,
-                rawAgreedStr,
-                serviceAgreed,
+                serviceCode: entry?.serviceCode ?? '',
+                rawDiscountStr,
                 serviceDiscount,
+                serviceAgreed,
+                paymentMethod: entry?.paymentMethod ?? '',
+                invoiceType: entry?.invoiceType ?? defaultInvoiceType,
             };
         });
 }

@@ -140,6 +140,7 @@ export function evaluateServiceInfoOptions(
 }
 
 export interface ServiceTechnicalMetric {
+    kind: 'variable' | 'formula';
     label: string;
     formattedValue: string;
 }
@@ -284,6 +285,7 @@ export function evaluateServiceTechnicalMetrics(
                     ? 'M2 INICIALES'
                     : v.name.replace(/_/g, ' ').toUpperCase();
             metrics.push({
+                kind: 'variable',
                 label,
                 formattedValue: String(values[v.name] ?? ''),
             });
@@ -306,6 +308,7 @@ export function evaluateServiceTechnicalMetrics(
         }
 
         metrics.push({
+            kind: 'formula',
             label: f.name.toUpperCase(),
             formattedValue,
         });
