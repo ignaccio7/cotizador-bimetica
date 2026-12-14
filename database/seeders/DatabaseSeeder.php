@@ -39,6 +39,7 @@ class DatabaseSeeder extends Seeder
             FormulaSeeder::class,
             ParameterSeeder::class,
             SettingSeeder::class,
+            ContractTemplateSeeder::class,
         ]);
     }
 }

@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class InitialForm extends Model
 {
@@ -64,10 +63,10 @@ class InitialForm extends Model
     }
 
     /**
-     * Get the contract generated from this initial form.
+     * Get all contracts generated from this initial form.
      */
-    public function contract(): HasOne
+    public function contracts(): HasMany
     {
-        return $this->hasOne(Contract::class);
+        return $this->hasMany(Contract::class)->orderBy('id');
     }
 }

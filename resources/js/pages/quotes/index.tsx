@@ -1,6 +1,8 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { AlertCircle, CheckCircle2, Eye, FileSpreadsheet, Plus, Search, X } from 'lucide-react';
 import { useState } from 'react';
+import { QuoteContractsMenu } from '@/components/quotes/quote-contracts-menu';
+import type { QuoteContractSummary } from '@/components/quotes/quote-contracts-menu';
 import { QuoteDesignationsMenu } from '@/components/quotes/quote-designations-menu';
 import type { QuoteDesignationSummary } from '@/components/quotes/quote-designations-menu';
 import { QuoteInitialFormsMenu } from '@/components/quotes/quote-initial-forms-menu';
@@ -52,6 +54,7 @@ interface QuoteListItem {
     quote_services?: QuotedServiceItem[];
     initial_forms?: QuoteInitialFormSummary[];
     designations?: QuoteDesignationSummary[];
+    contracts?: QuoteContractSummary[];
 }
 
 interface PaginationLink {
@@ -357,6 +360,16 @@ export default function QuotesIndex({ quotes, filters }: Props) {
                                                             quoteStatus={quote.status}
                                                             initialForms={quote.initial_forms}
                                                             designations={quote.designations}
+                                                            quoteServices={quote.quote_services}
+                                                            variant="icon"
+                                                        />
+
+                                                        <QuoteContractsMenu
+                                                            quoteId={quote.id}
+                                                            quoteStatus={quote.status}
+                                                            initialForms={quote.initial_forms}
+                                                            designations={quote.designations}
+                                                            contracts={quote.contracts}
                                                             quoteServices={quote.quote_services}
                                                             variant="icon"
                                                         />

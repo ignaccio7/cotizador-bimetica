@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class DesignationService extends Model
 {
@@ -53,5 +54,13 @@ class DesignationService extends Model
     public function service(): BelongsTo
     {
         return $this->belongsTo(Service::class);
+    }
+
+    /**
+     * Get the contract service row referencing this designated service, if any.
+     */
+    public function contractService(): HasOne
+    {
+        return $this->hasOne(ContractService::class);
     }
 }

@@ -103,7 +103,7 @@ class InitialFormController extends Controller
     {
         abort_if((int) $initialForm->quote_id !== (int) $quote->id, 404);
 
-        if ($quote->status === 'cancelled' || $initialForm->contract()->exists()) {
+        if ($quote->status === 'cancelled' || $initialForm->contracts()->exists()) {
             return back()->with('error', 'No se puede modificar este Formulario Inicial porque la cotización está anulada o ya tiene contrato generado.');
         }
 
@@ -157,7 +157,7 @@ class InitialFormController extends Controller
             'initialForms' => function ($query) {
                 $query->with([
                     'services.designationService:id,initial_form_service_id,designation_id',
-                    'contract:id,initial_form_id',
+                    'contracts:id,initial_form_id',
                 ])->orderBy('id', 'asc');
             },
             'designations' => function ($query) {

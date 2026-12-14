@@ -86,9 +86,11 @@ export interface InitialFormRecord {
     extra_data?: InitialFormExtraData | null;
     created_at?: string;
     services?: InitialFormServiceRecord[];
-    contract?: {
+    contracts?: Array<{
         id: number;
-    } | null;
+        initial_form_id?: number;
+        contract_number?: string;
+    }>;
 }
 
 export interface QuotePayload {
@@ -114,6 +116,18 @@ export interface QuotePayload {
             designation_id: number;
             service_id: number;
             project_type: string;
+        }>;
+    }>;
+    contracts?: Array<{
+        id: number;
+        initial_form_id: number;
+        designation_id?: number | null;
+        contract_number: string;
+        issue_date?: string;
+        services?: Array<{
+            id: number;
+            contract_id: number;
+            service_id: number;
         }>;
     }>;
 }

@@ -13,9 +13,11 @@ return new class extends Migration
     {
         Schema::create('contract_templates', function (Blueprint $table) {
             $table->id();
-                $table->string('name', 100);
-                $table->text('html_body');
-                $table->timestamps();
+            $table->string('name', 150);
+            $table->jsonb('header_data');
+            $table->jsonb('clauses');
+            $table->boolean('is_active')->default(true);
+            $table->timestamps();
         });
     }
 

@@ -30,6 +30,7 @@ class QuoteController extends Controller
         ])
             ->with($this->initialFormsWithServices())
             ->with($this->designationsWithServices())
+            ->with($this->contractsWithServices())
             ->latest('id');
 
         // Aislamiento por rol: si no es admin, solo ve sus propias cotizaciones
@@ -255,6 +256,7 @@ class QuoteController extends Controller
 
         $quote->load($this->initialFormsWithServices());
         $quote->load($this->designationsWithServices());
+        $quote->load($this->contractsWithServices());
 
         $parameters = Parameter::active()
             ->orderBy('group', 'asc')
@@ -307,6 +309,26 @@ class QuoteController extends Controller
                 $query->select(['id', 'quote_id', 'initial_form_id', 'contract_date'])
                     ->orderBy('id', 'asc')
                     ->with('services:id,designation_id,service_id,project_type');
+            },
+        ];
+    }
+
+    /**
+     * Eager load constraint for quote contracts (via initial forms) and their services.
+     */
+    protected function contractsWithServices(): array
+    {
+        return [
+            'contracts' => function ($query) {
+                $query->select([
+                    'contracts.id',
+                    'contracts.initial_form_id',
+                    'contracts.designation_id',
+                    'contracts.contract_number',
+                    'contracts.issue_date',
+                ])
+                    ->orderBy('contracts.id', 'asc')
+                    ->with('services:id,contract_id,service_id');
             },
         ];
     }

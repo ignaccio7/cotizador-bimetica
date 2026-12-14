@@ -13,11 +13,14 @@ return new class extends Migration
     {
         Schema::create('contracts', function (Blueprint $table) {
             $table->id();
-                $table->foreignId('initial_form_id')->unique()->constrained()->cascadeOnDelete();
-                $table->foreignId('contract_template_id')->nullable()->constrained()->cascadeOnDelete();
-                $table->text('final_html_content');
-                $table->date('issue_date')->default(now());
-                $table->timestamps();
+            $table->foreignId('initial_form_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('designation_id')->nullable()->constrained()->nullOnDelete();
+            $table->foreignId('contract_template_id')->nullable()->constrained()->nullOnDelete();
+            $table->string('contract_number', 30)->unique();
+            $table->date('issue_date');
+            $table->jsonb('contract_data');
+            $table->jsonb('template_snapshot');
+            $table->timestamps();
         });
     }
 

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 class Quote extends Model
 {
@@ -86,6 +87,14 @@ class Quote extends Model
     public function designations(): HasMany
     {
         return $this->hasMany(Designation::class)->orderBy('id');
+    }
+
+    /**
+     * Get all contracts associated with this quote through its initial forms.
+     */
+    public function contracts(): HasManyThrough
+    {
+        return $this->hasManyThrough(Contract::class, InitialForm::class)->orderBy('contracts.id');
     }
 
     /**

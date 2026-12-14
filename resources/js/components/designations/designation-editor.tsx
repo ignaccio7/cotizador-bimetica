@@ -11,6 +11,7 @@ import {
 import { useState } from 'react';
 import { DesignationSheet } from '@/components/designations/designation-sheet';
 import { DesignationSidebar } from '@/components/designations/designation-sidebar';
+import { QuoteContractsMenu } from '@/components/quotes/quote-contracts-menu';
 import {
     buildDesignationBlocks,
     type DesignationPageProps,
@@ -246,6 +247,19 @@ export function DesignationEditor({
                         <Printer className="size-4 text-secondary" />
                         <span>Imprimir / PDF</span>
                     </button>
+
+                    {isEditing && activeDesignation && (
+                        <QuoteContractsMenu
+                            quoteId={quote.id}
+                            quoteStatus={quote.status}
+                            initialForms={quote.initial_forms}
+                            designations={quote.designations}
+                            contracts={quote.contracts}
+                            quoteServices={quote.quote_services}
+                            currentDesignationId={activeDesignation.id}
+                            variant="button"
+                        />
+                    )}
 
                     {!isLocked && (
                         <button

@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import type { ClientData } from '@/components/quotes/quote-client-card';
+import { QuoteContractsMenu } from '@/components/quotes/quote-contracts-menu';
+import type { QuoteContractSummary } from '@/components/quotes/quote-contracts-menu';
 import { QuoteDesignationsMenu } from '@/components/quotes/quote-designations-menu';
 import type { QuoteDesignationSummary } from '@/components/quotes/quote-designations-menu';
 import { QuoteFinancialPanel } from '@/components/quotes/quote-financial-panel';
@@ -79,6 +81,7 @@ interface QuoteDetail {
     quote_services: QuotedServicePayload[];
     initial_forms?: QuoteInitialFormSummary[];
     designations?: QuoteDesignationSummary[];
+    contracts?: QuoteContractSummary[];
 }
 
 interface Props {
@@ -300,6 +303,16 @@ export default function QuoteShow({
                             quoteStatus={quote.status}
                             initialForms={quote.initial_forms}
                             designations={quote.designations}
+                            quoteServices={quote.quote_services}
+                            variant="button"
+                        />
+
+                        <QuoteContractsMenu
+                            quoteId={quote.id}
+                            quoteStatus={quote.status}
+                            initialForms={quote.initial_forms}
+                            designations={quote.designations}
+                            contracts={quote.contracts}
                             quoteServices={quote.quote_services}
                             variant="button"
                         />

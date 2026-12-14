@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ContractController;
 use App\Http\Controllers\DesignationController;
 use App\Http\Controllers\FormulaController;
 use App\Http\Controllers\InitialFormController;
@@ -29,6 +30,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('quotes/{quote}/designations', [DesignationController::class, 'store'])->name('quotes.designations.store');
     Route::get('quotes/{quote}/designations/{designation}', [DesignationController::class, 'show'])->name('quotes.designations.show');
     Route::put('quotes/{quote}/designations/{designation}', [DesignationController::class, 'update'])->name('quotes.designations.update');
+    Route::get('quotes/{quote}/designations/{designation}/contracts/create', [ContractController::class, 'create'])->name('quotes.designations.contracts.create');
+    Route::post('quotes/{quote}/contracts', [ContractController::class, 'store'])->name('quotes.contracts.store');
+    Route::get('quotes/{quote}/contracts/{contract}', [ContractController::class, 'show'])->name('quotes.contracts.show');
+    Route::put('quotes/{quote}/contracts/{contract}', [ContractController::class, 'update'])->name('quotes.contracts.update');
 
     // Rutas exclusivas para Administradores
     Route::middleware(['role:admin'])->group(function () {

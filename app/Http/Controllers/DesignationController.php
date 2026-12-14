@@ -188,6 +188,17 @@ class DesignationController extends Controller
             'designations' => function ($query) {
                 $query->with('services')->orderBy('id', 'asc');
             },
+            'contracts' => function ($query) {
+                $query->select([
+                    'contracts.id',
+                    'contracts.initial_form_id',
+                    'contracts.designation_id',
+                    'contracts.contract_number',
+                    'contracts.issue_date',
+                ])
+                    ->orderBy('contracts.id', 'asc')
+                    ->with('services:id,contract_id,service_id');
+            },
         ]);
     }
 

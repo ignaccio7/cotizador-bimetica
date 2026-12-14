@@ -81,7 +81,7 @@ function InitialFormEditor({
     const errors = props.errors || {};
 
     const isEditing = !isCreatingNew && Boolean(activeInitialForm);
-    const hasContract = Boolean(activeInitialForm?.contract);
+    const hasContract = (activeInitialForm?.contracts?.length ?? 0) > 0;
     const isLocked = quote.status === 'cancelled' || quote.status === 'signed' || hasContract;
     const statusCfg = STATUS_BADGE[quote.status] || STATUS_BADGE.draft;
 

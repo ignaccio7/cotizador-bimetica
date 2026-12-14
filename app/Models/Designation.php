@@ -57,4 +57,12 @@ class Designation extends Model
     {
         return $this->hasMany(DesignationService::class)->orderBy('id');
     }
+
+    /**
+     * Get the contracts launched from this designation sheet.
+     */
+    public function contracts(): HasMany
+    {
+        return $this->hasMany(Contract::class)->orderBy('id');
+    }
 }

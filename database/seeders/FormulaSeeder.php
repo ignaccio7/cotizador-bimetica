@@ -24,28 +24,47 @@ class FormulaSeeder extends Seeder
             'costo' => $costo?->id,
         ];
 
+        $arancelExpression = "bs_m2 == 'AF' ? 'AF' : ((m2 <= 0 or inversion_bs <= 0) ? 0 : ceil((inversion_bs / m2) * 100) / 100)";
+        $inversionExpression = "arancel == 'AF' ? inversion_bs : round(m2 * arancel, 0)";
+
         $servicesFormulas = [
-            // 1. PLANOS 2D
+            // 1. PLANOS 2D (con Arancel + Viático)
             'PLANOS 2D' => [
                 [
                     'code' => 'bs_m2',
                     'name' => 'BS /M2',
                     'expression' => "(m2 >= 1 and m2 <= 20.99) ? 'AF' : ((m2 >= 21 and m2 <= 29.99) ? 19 : ((m2 >= 30 and m2 <= 50.99) ? 22 : ((m2 >= 51 and m2 <= 200.99) ? 12 : ((m2 >= 201 and m2 <= 500.99) ? 12 : ((m2 >= 501 and m2 <= 1000.99) ? 10 : ((m2 >= 1001 and m2 <= 2000.99) ? 7 : ((m2 >= 2001 and m2 <= 6000.99) ? 5 : ((m2 >= 6001 and m2 <= 15000.99) ? 5 : 0))))))))",
-                    'is_visible' => true,
+                    'is_visible' => false,
                     'is_subtotal' => false,
                     'variables' => ['m2'],
                 ],
                 [
                     'code' => 'inversion_bs',
                     'name' => 'INVERSIÓN BS.',
-                    'expression' => "ceil((m2 >= 1 and m2 <= 20.99) ? 600 : ((m2 >= 21 and m2 <= 29.99) ? (m2 * 19) : ((m2 >= 30 and m2 <= 50.99) ? (m2 * 22) : ((m2 >= 51 and m2 <= 500.99) ? (m2 * 12) : ((m2 >= 501 and m2 <= 1000.99) ? (m2 * 10) : ((m2 >= 1001 and m2 <= 2000.99) ? (m2 * 7) : ((m2 >= 2001 and m2 <= 6000.99) ? (m2 * 5) : 0)))))))",
+                    'expression' => "(m2 <= 0) ? 0 : (ceil((m2 >= 1 and m2 <= 20.99) ? 600 : ((m2 >= 21 and m2 <= 29.99) ? (m2 * 19) : ((m2 >= 30 and m2 <= 50.99) ? (m2 * 22) : ((m2 >= 51 and m2 <= 500.99) ? (m2 * 12) : ((m2 >= 501 and m2 <= 1000.99) ? (m2 * 10) : ((m2 >= 1001 and m2 <= 2000.99) ? (m2 * 7) : ((m2 >= 2001 and m2 <= 6000.99) ? (m2 * 5) : 0))))))) + viatico)",
+                    'is_visible' => false,
+                    'is_subtotal' => false,
+                    'variables' => ['m2'],
+                ],
+                [
+                    'code' => 'arancel',
+                    'name' => 'Arancel',
+                    'expression' => $arancelExpression,
+                    'is_visible' => true,
+                    'is_subtotal' => false,
+                    'variables' => ['m2'],
+                ],
+                [
+                    'code' => 'inversion',
+                    'name' => 'INVERSION',
+                    'expression' => $inversionExpression,
                     'is_visible' => true,
                     'is_subtotal' => true,
                     'variables' => ['m2'],
                 ],
             ],
 
-            // 2. DISEÑO ARQUITECTÓNICO
+            // 2. DISEÑO ARQUITECTÓNICO (con Arancel + Viático)
             'DISEÑO ARQUITECTÓNICO' => [
                 [
                     'code' => 'bs_m2',
@@ -58,7 +77,7 @@ class FormulaSeeder extends Seeder
                 [
                     'code' => 'inversion_bs',
                     'name' => 'INVERSIÓN BS.',
-                    'expression' => "(ceil((m2 >= 1 and m2 <= 20.99) ? 1600 : ((m2 >= 21 and m2 <= 29.99) ? 1600 : ((m2 >= 30 and m2 <= 50.99) ? (m2 * 56) : ((m2 >= 51 and m2 <= 200.99) ? (m2 * 38) : ((m2 >= 201 and m2 <= 500.99) ? (m2 * 24.5) : ((m2 >= 501 and m2 <= 1000.99) ? (m2 * 21) : ((m2 >= 1001 and m2 <= 2000.99) ? (m2 * 16.5) : ((m2 >= 2001 and m2 <= 6000.99) ? (m2 * 11.5) : ((m2 >= 6001 and m2 <= 12000.99) ? (m2 * 10) : 0)))))))))) + viatico",
+                    'expression' => "(m2 <= 0) ? 0 : (ceil((m2 >= 1 and m2 <= 20.99) ? 1600 : ((m2 >= 21 and m2 <= 29.99) ? 1600 : ((m2 >= 30 and m2 <= 50.99) ? (m2 * 56) : ((m2 >= 51 and m2 <= 200.99) ? (m2 * 38) : ((m2 >= 201 and m2 <= 500.99) ? (m2 * 24.5) : ((m2 >= 501 and m2 <= 1000.99) ? (m2 * 21) : ((m2 >= 1001 and m2 <= 2000.99) ? (m2 * 16.5) : ((m2 >= 2001 and m2 <= 6000.99) ? (m2 * 11.5) : ((m2 >= 6001 and m2 <= 12000.99) ? (m2 * 10) : 0))))))))) + viatico)",
                     'is_visible' => false,
                     'is_subtotal' => false,
                     'variables' => ['m2'],
@@ -66,7 +85,7 @@ class FormulaSeeder extends Seeder
                 [
                     'code' => 'arancel',
                     'name' => 'Arancel',
-                    'expression' => "bs_m2 == 'AF' ? 'AF' : ceil((inversion_bs / m2) * 100) / 100",
+                    'expression' => $arancelExpression,
                     'is_visible' => true,
                     'is_subtotal' => false,
                     'variables' => ['m2'],
@@ -74,134 +93,230 @@ class FormulaSeeder extends Seeder
                 [
                     'code' => 'inversion',
                     'name' => 'INVERSION',
-                    'expression' => "arancel == 'AF' ? inversion_bs : round(m2 * arancel, 0)",
+                    'expression' => $inversionExpression,
                     'is_visible' => true,
                     'is_subtotal' => true,
                     'variables' => ['m2'],
                 ],
             ],
 
-            // 3. DISEÑO DE FACHADA
+            // 3. DISEÑO DE FACHADA (con Arancel + Viático)
             'DISEÑO DE FACHADA' => [
                 [
                     'code' => 'bs_m2',
                     'name' => 'BS /M2',
                     'expression' => "(m2 >= 1 and m2 <= 20.99) ? 'AF' : ((m2 >= 21 and m2 <= 29.99) ? 'AF' : ((m2 >= 30 and m2 <= 50.99) ? 'AF' : ((m2 >= 51 and m2 <= 200.99) ? 25 : ((m2 >= 201 and m2 <= 500.99) ? 19.5 : ((m2 >= 501 and m2 <= 1000.99) ? 14.5 : ((m2 >= 1001 and m2 <= 2000.99) ? 13 : ((m2 >= 2001 and m2 <= 6000.99) ? 10.5 : ((m2 >= 6001 and m2 <= 15000.99) ? 10.5 : 0))))))))",
-                    'is_visible' => true,
+                    'is_visible' => false,
                     'is_subtotal' => false,
                     'variables' => ['m2'],
                 ],
                 [
                     'code' => 'inversion_bs',
                     'name' => 'INVERSIÓN BS.',
-                    'expression' => "ceil((m2 >= 1 and m2 <= 20.99) ? 1200 : ((m2 >= 21 and m2 <= 29.99) ? 1200 : ((m2 >= 30 and m2 <= 50.99) ? 1200 : ((m2 >= 51 and m2 <= 200.99) ? (m2 * 25) : ((m2 >= 201 and m2 <= 500.99) ? (m2 * 19.5) : ((m2 >= 501 and m2 <= 1000.99) ? (m2 * 14.5) : ((m2 >= 1001 and m2 <= 2000.99) ? (m2 * 13) : ((m2 > 2001 and m2 <= 6000.99) ? (m2 * 10.5) : ((m2 >= 6001 and m2 <= 15000.99) ? (m2 * 1.3 * 6.96) : 0)))))))))",
+                    'expression' => "(m2 <= 0) ? 0 : (ceil((m2 >= 1 and m2 <= 20.99) ? 1200 : ((m2 >= 21 and m2 <= 29.99) ? 1200 : ((m2 >= 30 and m2 <= 50.99) ? 1200 : ((m2 >= 51 and m2 <= 200.99) ? (m2 * 25) : ((m2 >= 201 and m2 <= 500.99) ? (m2 * 19.5) : ((m2 >= 501 and m2 <= 1000.99) ? (m2 * 14.5) : ((m2 >= 1001 and m2 <= 2000.99) ? (m2 * 13) : ((m2 > 2001 and m2 <= 6000.99) ? (m2 * 10.5) : ((m2 >= 6001 and m2 <= 15000.99) ? (m2 * 1.3 * 6.96) : 0))))))))) + viatico)",
+                    'is_visible' => false,
+                    'is_subtotal' => false,
+                    'variables' => ['m2'],
+                ],
+                [
+                    'code' => 'arancel',
+                    'name' => 'Arancel',
+                    'expression' => $arancelExpression,
+                    'is_visible' => true,
+                    'is_subtotal' => false,
+                    'variables' => ['m2'],
+                ],
+                [
+                    'code' => 'inversion',
+                    'name' => 'INVERSION',
+                    'expression' => $inversionExpression,
                     'is_visible' => true,
                     'is_subtotal' => true,
                     'variables' => ['m2'],
                 ],
             ],
 
-            // 4. DISEÑO DE INTERIORES
+            // 4. DISEÑO DE INTERIORES (con Arancel + Viático)
             'DISEÑO DE INTERIORES' => [
                 [
                     'code' => 'bs_m2',
                     'name' => 'BS /M2',
                     'expression' => "(m2 >= 1 and m2 <= 50.99) ? 'AF' : ((m2 >= 51 and m2 <= 100.99) ? 'AF' : ((m2 >= 101 and m2 <= 250.99) ? 'AF' : ((m2 >= 251 and m2 <= 500.99) ? 27 : ((m2 >= 501 and m2 <= 2000.99) ? 21 : ((m2 >= 2001 and m2 <= 6000.99) ? 14.5 : ((m2 >= 6001 and m2 <= 15000.99) ? 14.5 : 0))))))",
-                    'is_visible' => true,
+                    'is_visible' => false,
                     'is_subtotal' => false,
                     'variables' => ['m2'],
                 ],
                 [
                     'code' => 'inversion_bs',
                     'name' => 'INVERSIÓN BS.',
-                    'expression' => "ceil((m2 >= 1 and m2 <= 50.99) ? 5770 : ((m2 >= 51 and m2 <= 100.99) ? 6830 : ((m2 >= 101 and m2 <= 250.99) ? 7890 : ((m2 >= 251 and m2 <= 500.99) ? (m2 * 27) : ((m2 >= 501 and m2 <= 2000.99) ? (m2 * 21) : ((m2 >= 2001 and m2 <= 6000.99) ? (m2 * 14.5) : ((m2 >= 6001 and m2 <= 15000.99) ? (m2 * 14.5) : 0)))))))",
+                    'expression' => "(m2 <= 0) ? 0 : (ceil((m2 >= 1 and m2 <= 50.99) ? 5770 : ((m2 >= 51 and m2 <= 100.99) ? 6830 : ((m2 >= 101 and m2 <= 250.99) ? 7890 : ((m2 >= 251 and m2 <= 500.99) ? (m2 * 27) : ((m2 >= 501 and m2 <= 2000.99) ? (m2 * 21) : ((m2 >= 2001 and m2 <= 6000.99) ? (m2 * 14.5) : ((m2 >= 6001 and m2 <= 15000.99) ? (m2 * 14.5) : 0))))))) + viatico)",
+                    'is_visible' => false,
+                    'is_subtotal' => false,
+                    'variables' => ['m2'],
+                ],
+                [
+                    'code' => 'arancel',
+                    'name' => 'Arancel',
+                    'expression' => $arancelExpression,
+                    'is_visible' => true,
+                    'is_subtotal' => false,
+                    'variables' => ['m2'],
+                ],
+                [
+                    'code' => 'inversion',
+                    'name' => 'INVERSION',
+                    'expression' => $inversionExpression,
                     'is_visible' => true,
                     'is_subtotal' => true,
                     'variables' => ['m2'],
                 ],
             ],
 
-            // 5. PLANOS ELÉCTRICOS
+            // 5. PLANOS ELÉCTRICOS (con Arancel + Viático)
             'PLANOS ELÉCTRICOS' => [
                 [
                     'code' => 'bs_m2',
                     'name' => 'BS /M2',
                     'expression' => "(m2 >= 1 and m2 <= 50.99) ? 'AF' : ((m2 >= 51 and m2 <= 200.99) ? 30 : ((m2 >= 201 and m2 <= 500.99) ? 23.5 : ((m2 >= 501 and m2 <= 1000.99) ? 20 : ((m2 >= 1001 and m2 <= 2000.99) ? 15.5 : ((m2 >= 2001 and m2 <= 6000.99) ? 10.5 : ((m2 >= 6001 and m2 <= 15000.99) ? 1.4 : 0))))))",
-                    'is_visible' => true,
+                    'is_visible' => false,
                     'is_subtotal' => false,
                     'variables' => ['m2'],
                 ],
                 [
                     'code' => 'inversion_bs',
                     'name' => 'INVERSIÓN BS.',
-                    'expression' => "ceil((m2 >= 1 and m2 <= 50.99) ? 1600 : ((m2 >= 51 and m2 <= 200.99) ? (m2 * 30) : ((m2 >= 201 and m2 <= 500.99) ? (m2 * 23.5) : ((m2 >= 501 and m2 <= 1000.99) ? (m2 * 20) : ((m2 >= 1001 and m2 <= 2000.99) ? (m2 * 15.5) : ((m2 >= 2001 and m2 <= 6000.99) ? (m2 * 10.5) : 0))))))",
+                    'expression' => "(m2 <= 0) ? 0 : (ceil((m2 >= 1 and m2 <= 50.99) ? 1600 : ((m2 >= 51 and m2 <= 200.99) ? (m2 * 30) : ((m2 >= 201 and m2 <= 500.99) ? (m2 * 23.5) : ((m2 >= 501 and m2 <= 1000.99) ? (m2 * 20) : ((m2 >= 1001 and m2 <= 2000.99) ? (m2 * 15.5) : ((m2 >= 2001 and m2 <= 6000.99) ? (m2 * 10.5) : 0)))))) + viatico)",
+                    'is_visible' => false,
+                    'is_subtotal' => false,
+                    'variables' => ['m2'],
+                ],
+                [
+                    'code' => 'arancel',
+                    'name' => 'Arancel',
+                    'expression' => $arancelExpression,
+                    'is_visible' => true,
+                    'is_subtotal' => false,
+                    'variables' => ['m2'],
+                ],
+                [
+                    'code' => 'inversion',
+                    'name' => 'INVERSION',
+                    'expression' => $inversionExpression,
                     'is_visible' => true,
                     'is_subtotal' => true,
                     'variables' => ['m2'],
                 ],
             ],
 
-            // 6. PLANOS HIDROSANITARIOS
+            // 6. PLANOS HIDROSANITARIOS (con Arancel + Viático)
             'PLANOS HIDROSANITARIOS' => [
                 [
                     'code' => 'bs_m2',
                     'name' => 'BS /M2',
                     'expression' => "(m2 >= 1 and m2 <= 50.99) ? 'AF' : ((m2 >= 51 and m2 <= 200.99) ? 30 : ((m2 >= 201 and m2 <= 500.99) ? 23.5 : ((m2 >= 501 and m2 <= 1000.99) ? 20 : ((m2 >= 1001 and m2 <= 2000.99) ? 15.5 : ((m2 >= 2001 and m2 <= 6000.99) ? 10.5 : ((m2 >= 6001 and m2 <= 15000.99) ? 10.5 : 0))))))",
-                    'is_visible' => true,
+                    'is_visible' => false,
                     'is_subtotal' => false,
                     'variables' => ['m2'],
                 ],
                 [
                     'code' => 'inversion_bs',
                     'name' => 'INVERSIÓN BS.',
-                    'expression' => "ceil((m2 >= 1 and m2 <= 50.99) ? 1600 : ((m2 >= 51 and m2 <= 200.99) ? (m2 * 30) : ((m2 >= 201 and m2 <= 500.99) ? (m2 * 23.5) : ((m2 >= 501 and m2 <= 1000.99) ? (m2 * 20) : ((m2 >= 1001 and m2 <= 2000.99) ? (m2 * 15.5) : ((m2 >= 2001 and m2 <= 15000.99) ? (m2 * 10.5) : 0))))))",
+                    'expression' => "(m2 <= 0) ? 0 : (ceil((m2 >= 1 and m2 <= 50.99) ? 1600 : ((m2 >= 51 and m2 <= 200.99) ? (m2 * 30) : ((m2 >= 201 and m2 <= 500.99) ? (m2 * 23.5) : ((m2 >= 501 and m2 <= 1000.99) ? (m2 * 20) : ((m2 >= 1001 and m2 <= 2000.99) ? (m2 * 15.5) : ((m2 >= 2001 and m2 <= 15000.99) ? (m2 * 10.5) : 0)))))) + viatico)",
+                    'is_visible' => false,
+                    'is_subtotal' => false,
+                    'variables' => ['m2'],
+                ],
+                [
+                    'code' => 'arancel',
+                    'name' => 'Arancel',
+                    'expression' => $arancelExpression,
+                    'is_visible' => true,
+                    'is_subtotal' => false,
+                    'variables' => ['m2'],
+                ],
+                [
+                    'code' => 'inversion',
+                    'name' => 'INVERSION',
+                    'expression' => $inversionExpression,
                     'is_visible' => true,
                     'is_subtotal' => true,
                     'variables' => ['m2'],
                 ],
             ],
 
-            // 7. CÁLCULO ESTRUCTURAL
+            // 7. CÁLCULO ESTRUCTURAL (con Arancel + Viático)
             'CÁLCULO ESTRUCTURAL' => [
                 [
                     'code' => 'bs_m2',
                     'name' => 'BS /M2',
                     'expression' => "(m2 >= 1 and m2 <= 50.99) ? 'AF' : ((m2 >= 51 and m2 <= 200.99) ? 30 : ((m2 >= 201 and m2 <= 500.99) ? 23.5 : ((m2 >= 501 and m2 <= 1000.99) ? 20 : ((m2 >= 1001 and m2 <= 2000.99) ? 15.5 : ((m2 >= 2001 and m2 <= 6000.99) ? 10.5 : ((m2 >= 6001 and m2 <= 15000.99) ? 10.5 : 0))))))",
-                    'is_visible' => true,
+                    'is_visible' => false,
                     'is_subtotal' => false,
                     'variables' => ['m2'],
                 ],
                 [
                     'code' => 'inversion_bs',
                     'name' => 'INVERSIÓN BS.',
-                    'expression' => "ceil((m2 >= 1 and m2 <= 50.99) ? 1600 : ((m2 >= 51 and m2 <= 200.99) ? (m2 * 30) : ((m2 >= 201 and m2 <= 500.99) ? (m2 * 23.5) : ((m2 >= 501 and m2 <= 1000.99) ? (m2 * 20) : ((m2 >= 1001 and m2 <= 2000.99) ? (m2 * 15.5) : ((m2 >= 2001 and m2 <= 15000.99) ? (m2 * 10.5) : 0))))))",
+                    'expression' => "(m2 <= 0) ? 0 : (ceil((m2 >= 1 and m2 <= 50.99) ? 1600 : ((m2 >= 51 and m2 <= 200.99) ? (m2 * 30) : ((m2 >= 201 and m2 <= 500.99) ? (m2 * 23.5) : ((m2 >= 501 and m2 <= 1000.99) ? (m2 * 20) : ((m2 >= 1001 and m2 <= 2000.99) ? (m2 * 15.5) : ((m2 >= 2001 and m2 <= 15000.99) ? (m2 * 10.5) : 0)))))) + viatico)",
+                    'is_visible' => false,
+                    'is_subtotal' => false,
+                    'variables' => ['m2'],
+                ],
+                [
+                    'code' => 'arancel',
+                    'name' => 'Arancel',
+                    'expression' => $arancelExpression,
+                    'is_visible' => true,
+                    'is_subtotal' => false,
+                    'variables' => ['m2'],
+                ],
+                [
+                    'code' => 'inversion',
+                    'name' => 'INVERSION',
+                    'expression' => $inversionExpression,
                     'is_visible' => true,
                     'is_subtotal' => true,
                     'variables' => ['m2'],
                 ],
             ],
 
-            // 8. CÓMPUTO Y PRESUPUESTO DE OBRA
+            // 8. CÓMPUTO Y PRESUPUESTO DE OBRA (con Arancel + Viático)
             'CÓMPUTO Y PRESUPUESTO DE OBRA' => [
                 [
                     'code' => 'bs_m2',
                     'name' => 'BS /M2',
                     'expression' => "(m2 >= 1 and m2 <= 200.99) ? 'AF' : ((m2 >= 201 and m2 <= 500.99) ? 'AF' : ((m2 >= 501 and m2 <= 1000.99) ? 'AF' : ((m2 >= 1001 and m2 <= 2000.99) ? 5.5 : ((m2 >= 2001 and m2 <= 6000.99) ? 4 : ((m2 >= 6001 and m2 <= 15000.99) ? 4 : 0)))))",
-                    'is_visible' => true,
+                    'is_visible' => false,
                     'is_subtotal' => false,
                     'variables' => ['m2'],
                 ],
                 [
                     'code' => 'inversion_bs',
                     'name' => 'INVERSIÓN BS.',
-                    'expression' => "ceil((m2 >= 1 and m2 <= 200.99) ? 4000 : ((m2 >= 201 and m2 <= 500.99) ? 4500 : ((m2 >= 501 and m2 <= 1000.99) ? 5500 : ((m2 >= 1001 and m2 <= 2000.99) ? (m2 * 5.5) : ((m2 >= 2001 and m2 <= 15000.99) ? (m2 * 4) : 0)))))",
+                    'expression' => "(m2 <= 0) ? 0 : (ceil((m2 >= 1 and m2 <= 200.99) ? 4000 : ((m2 >= 201 and m2 <= 500.99) ? 4500 : ((m2 >= 501 and m2 <= 1000.99) ? 5500 : ((m2 >= 1001 and m2 <= 2000.99) ? (m2 * 5.5) : ((m2 >= 2001 and m2 <= 15000.99) ? (m2 * 4) : 0))))) + viatico)",
+                    'is_visible' => false,
+                    'is_subtotal' => false,
+                    'variables' => ['m2'],
+                ],
+                [
+                    'code' => 'arancel',
+                    'name' => 'Arancel',
+                    'expression' => $arancelExpression,
+                    'is_visible' => true,
+                    'is_subtotal' => false,
+                    'variables' => ['m2'],
+                ],
+                [
+                    'code' => 'inversion',
+                    'name' => 'INVERSION',
+                    'expression' => $inversionExpression,
                     'is_visible' => true,
                     'is_subtotal' => true,
                     'variables' => ['m2'],
                 ],
             ],
 
-            // 9. ESTUDIO DE SUELOS GEOLÓGICO - GEOTÉCNICO
+            // 9. ESTUDIO DE SUELOS GEOLÓGICO - GEOTÉCNICO (sin Arancel)
             'ESTUDIO DE SUELOS GEOLÓGICO - GEOTÉCNICO' => [
                 [
                     'code' => 'inversion_bs',
@@ -213,7 +328,7 @@ class FormulaSeeder extends Seeder
                 ],
             ],
 
-            // 10. TRÁMITES
+            // 10. TRÁMITES (sin Arancel)
             'TRÁMITES' => [
                 [
                     'code' => 'inversion_bs',
@@ -225,7 +340,7 @@ class FormulaSeeder extends Seeder
                 ],
             ],
 
-            // 11. LEVANTAMIENTO TOPOGRÁFICO GEOREFERENCIADO
+            // 11. LEVANTAMIENTO TOPOGRÁFICO GEOREFERENCIADO (sin Arancel)
             'LEVANTAMIENTO TOPOGRÁFICO GEOREFERENCIADO' => [
                 [
                     'code' => 'inversion_bs',
@@ -237,7 +352,7 @@ class FormulaSeeder extends Seeder
                 ],
             ],
 
-            // 12. CONSTRUCCIÓN EN OBRA GRUESA
+            // 12. CONSTRUCCIÓN EN OBRA GRUESA (sin Arancel)
             'CONSTRUCCIÓN EN OBRA GRUESA' => [
                 [
                     'code' => 'mano_obra',
@@ -257,7 +372,7 @@ class FormulaSeeder extends Seeder
                 ],
             ],
 
-            // 13. CONSTRUCCIÓN EN OBRA FINA
+            // 13. CONSTRUCCIÓN EN OBRA FINA (sin Arancel)
             'CONSTRUCCIÓN EN OBRA FINA' => [
                 [
                     'code' => 'mano_obra',
@@ -277,7 +392,7 @@ class FormulaSeeder extends Seeder
                 ],
             ],
 
-            // 14. CONSTRUCCIÓN TOTAL
+            // 14. CONSTRUCCIÓN TOTAL (sin Arancel)
             'CONSTRUCCIÓN TOTAL' => [
                 [
                     'code' => 'inversion_bs',
