@@ -10,7 +10,7 @@ import {
 
 interface ContractSheetProps {
     contractNumber: string;
-    issueDate: string;
+    formDate: string;
     headerData: ContractHeaderData;
     clauses: ContractClause[];
     companyServices: CompanyServiceItem[];
@@ -31,7 +31,7 @@ interface ContractSheetProps {
  */
 export function ContractSheet({
     contractNumber,
-    issueDate,
+    formDate,
     headerData,
     clauses,
     companyServices,
@@ -89,7 +89,7 @@ export function ContractSheet({
     const renderServicesTableBlock = () => (
         <div className="space-y-2.5 my-2">
             {!readOnly && (
-                <div className="font-sans rounded-lg border border-[#2684a8]/40 bg-[#2684a8]/10 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="font-sans rounded-lg border border-[#2684a8]/40 bg-[#2684a8]/10 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs print:hidden">
                     <div className="flex flex-wrap items-center gap-2">
                         <span className="font-bold text-[#003e65]">
                             Seleccionar servicios del contrato:
@@ -232,7 +232,7 @@ export function ContractSheet({
         '{{ciudad}}': () => <span>{headerData.signature_city}</span>,
         '{{fecha_literal}}': () => (
             <span className={`${inheritedClass} underline`}>
-                {formatLegalContractDate(issueDate)}
+                {formatLegalContractDate(formDate)}
             </span>
         ),
     };
@@ -244,9 +244,9 @@ export function ContractSheet({
         });
 
     return (
-        <div className="order-2 lg:order-1 lg:col-span-8 bg-white text-black rounded-xl border border-border shadow-sm p-6 sm:p-10 font-serif text-[13px] leading-relaxed space-y-4">
+        <div className="order-2 lg:order-1 lg:col-span-8 bg-white text-black rounded-xl border border-border shadow-sm p-6 sm:p-10 font-serif text-[13px] leading-relaxed space-y-4 print:w-full print:border-none print:shadow-none print:p-0 print:rounded-none">
             {previewMode && (
-                <div className="font-sans text-xs bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-lg px-3 py-2">
+                <div className="font-sans text-xs bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-lg px-3 py-2 print:hidden">
                     <strong>Vista Previa Limpia:</strong> Así se verá el documento final en PDF sin
                     colores guía ni bordes de edición.
                 </div>

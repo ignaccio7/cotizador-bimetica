@@ -5,16 +5,13 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreContractRequest;
 use App\Http\Requests\UpdateContractRequest;
 use App\Models\Contract;
-use App\Models\ContractService;
 use App\Models\ContractTemplate;
 use App\Models\Designation;
-use App\Models\DesignationService;
-use App\Models\InitialForm;
-use App\Models\InitialFormService;
 use App\Models\Parameter;
 use App\Models\Quote;
 use App\Models\Service;
 use App\Models\Setting;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,30 +21,17 @@ use Inertia\Response;
 class ContractController extends Controller
 {
     /**
-     * Show the form for creating a new Contract from a designation's originating initial form.
+     * Show the form for creating a new Contract scoped to one Designation sheet.
      */
     public function create(Quote $quote, Designation $designation, Request $request): Response|RedirectResponse
     {
         $this->authorizeQuoteAccess($quote, $request);
-        abort_if((int) $designation->quote_id !== (int) $quote->id, 404);
-
-        $this->loadQuoteContext($quote);
+        $designation->loadMissing('initialForm');
+        abort_if((int) $designation->initialForm?->quote_id !== (int) $quote->id, 404);
 
         if ($quote->status === 'cancelled') {
             return to_route('quotes.show', ['quote' => $quote->id])
                 ->with('error', 'No se puede generar un Contrato para una cotización anulada.');
-        }
-
-        $sourceDesignation = $quote->designations->firstWhere('id', $designation->id) ?? $designation;
-        $sourceInitialForm = $sourceDesignation->initial_form_id
-            ? $quote->initialForms->firstWhere('id', $sourceDesignation->initial_form_id)
-            : null;
-
-        if (! $sourceInitialForm) {
-            return to_route('quotes.designations.show', [
-                'quote' => $quote->id,
-                'designation' => $sourceDesignation->id,
-            ])->with('error', 'No existe un Formulario Inicial asociado a esta Hoja de Designación.');
         }
 
         $template = ContractTemplate::active()->first();
@@ -55,79 +39,43 @@ class ContractController extends Controller
         if (! $template) {
             return to_route('quotes.designations.show', [
                 'quote' => $quote->id,
-                'designation' => $sourceDesignation->id,
+                'designation' => $designation->id,
             ])->with('error', 'No existe una plantilla de contrato activa configurada en el sistema.');
         }
 
-        // Todos los servicios formalizados en todos los Formularios Iniciales de esta cotización
-        $formalizedServiceIds = $quote->initialForms
-            ->flatMap(fn ($form) => $form->services->pluck('service_id'))
-            ->map(fn ($id) => (int) $id)
-            ->unique()
-            ->values()
-            ->all();
+        $this->loadContractContext($quote, $designation);
 
-        // Servicios de esta cotización que ya tienen un contrato creado
-        $contractedServiceIds = $quote->initialForms
-            ->flatMap(fn ($form) => $form->contracts->flatMap(fn ($contract) => $contract->services->pluck('service_id')))
-            ->map(fn ($id) => (int) $id)
-            ->unique()
-            ->values()
-            ->all();
-
-        // Elegibles: todos los servicios formalizados de la cotización que aún no tienen contrato
-        $eligibleServiceIds = array_values(array_diff($formalizedServiceIds, $contractedServiceIds));
+        $designationServiceIds = $this->extractDesignationServiceIds($designation);
+        $contractedServiceIds = $this->extractContractServiceIds($designation->contracts);
+        $eligibleServiceIds = array_values(array_diff($designationServiceIds, $contractedServiceIds));
 
         if ($eligibleServiceIds === []) {
             return to_route('quotes.designations.show', [
                 'quote' => $quote->id,
-                'designation' => $sourceDesignation->id,
-            ])->with('error', 'Todos los servicios formalizados de esta cotización ya cuentan con contrato.');
+                'designation' => $designation->id,
+            ])->with('error', 'Todos los servicios de esta Hoja de Designación ya cuentan con contrato.');
         }
-
-        // Premarcados: los servicios que vienen de la Hoja de Designación actual
-        $sourceDesignationServiceIds = $sourceDesignation->services
-            ->pluck('service_id')
-            ->map(fn ($id) => (int) $id)
-            ->all();
-
-        $preselectedServiceIds = array_values(array_intersect($sourceDesignationServiceIds, $eligibleServiceIds));
-
-        $companyServices = Service::orderBy('id', 'asc')
-            ->get(['id', 'name', 'category', 'description']);
-
-        $parameters = Parameter::active()
-            ->orderBy('group', 'asc')
-            ->orderBy('name', 'asc')
-            ->get(['id', 'group', 'group_label', 'scope', 'name', 'type', 'value', 'description']);
-
-        $existingContracts = $quote->initialForms
-            ->flatMap(fn ($form) => $form->contracts)
-            ->sortBy('id')
-            ->values();
 
         return Inertia::render('contracts/create', [
             'quote' => $quote,
-            'sourceInitialForm' => $sourceInitialForm,
-            'sourceDesignation' => $sourceDesignation,
-            'existingContracts' => $existingContracts,
+            'sourceInitialForm' => $designation->initialForm,
+            'sourceDesignation' => $designation,
             'template' => [
                 'id' => $template->id,
                 'name' => $template->name,
                 'header_data' => $template->header_data,
                 'clauses' => $template->clauses,
             ],
-            'companyServices' => $companyServices,
-            'parameters' => $parameters,
+            'companyServices' => $this->loadCompanyServices(),
+            'parameters' => $this->loadActiveParameters(),
             'eligibleServiceIds' => $eligibleServiceIds,
-            'preselectedServiceIds' => $preselectedServiceIds,
             'nextContractNumber' => Contract::generateNextNumber(),
             'clientParameterGroup' => $this->resolveClientParameterGroup($quote),
         ]);
     }
 
     /**
-     * Store a newly created Contract for the specified quote.
+     * Store a newly created Contract under its parent Designation.
      */
     public function store(StoreContractRequest $request, Quote $quote): RedirectResponse
     {
@@ -142,18 +90,16 @@ class ContractController extends Controller
         }
 
         $validated = $request->validated();
-        $initialForm = InitialForm::where('id', $validated['initial_form_id'])
-            ->where('quote_id', $quote->id)
-            ->firstOrFail();
+        $designation = Designation::with('initialForm:id,quote_id')->findOrFail($validated['designation_id']);
+        abort_if((int) $designation->initialForm?->quote_id !== (int) $quote->id, 404);
 
-        $serviceRows = $this->buildServiceRows($quote, $validated['service_ids']);
+        $serviceRows = $this->buildServiceRows($designation, $validated['service_ids']);
 
-        $contract = DB::transaction(function () use ($quote, $initialForm, $template, $validated, $serviceRows) {
-            $created = $initialForm->contracts()->create([
-                'designation_id' => $validated['designation_id'] ?? null,
+        $contract = DB::transaction(function () use ($quote, $designation, $template, $validated, $serviceRows) {
+            $created = $designation->contracts()->create([
                 'contract_template_id' => $template->id,
                 'contract_number' => Contract::generateNextNumber(),
-                'issue_date' => $validated['issue_date'],
+                'form_date' => $validated['form_date'],
                 'contract_data' => $validated['contract_data'],
                 'template_snapshot' => [
                     'name' => $template->name,
@@ -163,7 +109,7 @@ class ContractController extends Controller
             ]);
 
             $created->services()->createMany($serviceRows);
-            $this->syncQuoteSignedStatus($quote);
+            $quote->syncWorkflowStatus();
 
             return $created;
         });
@@ -175,52 +121,27 @@ class ContractController extends Controller
     }
 
     /**
-     * Display (view or edit) an existing Contract for the specified quote.
+     * Display (view or edit) an existing Contract within its parent Designation.
      */
     public function show(Quote $quote, Contract $contract, Request $request): Response
     {
         $this->authorizeQuoteAccess($quote, $request);
-        $contract->loadMissing('initialForm:id,quote_id');
-        abort_if((int) $contract->initialForm?->quote_id !== (int) $quote->id, 404);
+        $contract->loadMissing('designation.initialForm');
+        abort_if((int) $contract->designation?->initialForm?->quote_id !== (int) $quote->id, 404);
 
-        $this->loadQuoteContext($quote);
+        $sourceDesignation = $contract->designation;
+        $this->loadContractContext($quote, $sourceDesignation);
 
-        $existingContracts = $quote->initialForms
-            ->flatMap(fn ($form) => $form->contracts)
-            ->sortBy('id')
-            ->values();
+        $activeContract = $sourceDesignation->contracts->firstWhere('id', $contract->id) ?? $contract;
 
-        $activeContract = $existingContracts->firstWhere('id', $contract->id) ?? $contract;
+        $designationServiceIds = $this->extractDesignationServiceIds($sourceDesignation);
+        $allContractedIds = $this->extractContractServiceIds($sourceDesignation->contracts);
+        $contractedInOther = $this->extractContractServiceIds(
+            $sourceDesignation->contracts->where('id', '!=', $activeContract->id)
+        );
 
-        $formalizedServiceIds = $quote->initialForms
-            ->flatMap(fn ($form) => $form->services->pluck('service_id'))
-            ->map(fn ($id) => (int) $id)
-            ->unique()
-            ->values()
-            ->all();
-
-        $allContractedIds = $existingContracts
-            ->flatMap(fn ($item) => $item->services->pluck('service_id'))
-            ->map(fn ($id) => (int) $id)
-            ->unique()
-            ->values()
-            ->all();
-
-        $contractedInOtherContracts = $existingContracts
-            ->where('id', '!=', $activeContract->id)
-            ->flatMap(fn ($item) => $item->services->pluck('service_id'))
-            ->map(fn ($id) => (int) $id)
-            ->unique()
-            ->values()
-            ->all();
-
-        $eligibleServiceIds = array_values(array_diff($formalizedServiceIds, $contractedInOtherContracts));
-        $pendingServiceIds = array_values(array_diff($formalizedServiceIds, $allContractedIds));
-
-        $sourceInitialForm = $quote->initialForms->firstWhere('id', $activeContract->initial_form_id);
-        $sourceDesignation = $activeContract->designation_id
-            ? $quote->designations->firstWhere('id', $activeContract->designation_id)
-            : $quote->designations->first();
+        $eligibleServiceIds = array_values(array_diff($designationServiceIds, $contractedInOther));
+        $pendingServiceIds = array_values(array_diff($designationServiceIds, $allContractedIds));
 
         $snapshot = $activeContract->template_snapshot ?? [];
         $templatePayload = [
@@ -230,23 +151,14 @@ class ContractController extends Controller
             'clauses' => $snapshot['clauses'] ?? [],
         ];
 
-        $companyServices = Service::orderBy('id', 'asc')
-            ->get(['id', 'name', 'category', 'description']);
-
-        $parameters = Parameter::active()
-            ->orderBy('group', 'asc')
-            ->orderBy('name', 'asc')
-            ->get(['id', 'group', 'group_label', 'scope', 'name', 'type', 'value', 'description']);
-
         return Inertia::render('contracts/show', [
             'quote' => $quote,
-            'sourceInitialForm' => $sourceInitialForm,
+            'sourceInitialForm' => $sourceDesignation->initialForm,
             'sourceDesignation' => $sourceDesignation,
             'activeContract' => $activeContract,
-            'existingContracts' => $existingContracts,
             'template' => $templatePayload,
-            'companyServices' => $companyServices,
-            'parameters' => $parameters,
+            'companyServices' => $this->loadCompanyServices(),
+            'parameters' => $this->loadActiveParameters(),
             'eligibleServiceIds' => $eligibleServiceIds,
             'pendingServiceIds' => $pendingServiceIds,
             'clientParameterGroup' => $this->resolveClientParameterGroup($quote),
@@ -254,29 +166,29 @@ class ContractController extends Controller
     }
 
     /**
-     * Update an existing Contract for the specified quote.
+     * Update an existing Contract within its parent Designation.
      */
     public function update(UpdateContractRequest $request, Quote $quote, Contract $contract): RedirectResponse
     {
-        $contract->loadMissing('initialForm:id,quote_id');
-        abort_if((int) $contract->initialForm?->quote_id !== (int) $quote->id, 404);
+        $contract->loadMissing('designation.initialForm:id,quote_id');
+        abort_if((int) $contract->designation?->initialForm?->quote_id !== (int) $quote->id, 404);
 
         if ($quote->status === 'cancelled') {
             return back()->with('error', 'No se puede modificar este Contrato porque la cotización está anulada.');
         }
 
         $validated = $request->validated();
-        $serviceRows = $this->buildServiceRows($quote, $validated['service_ids']);
+        $serviceRows = $this->buildServiceRows($contract->designation, $validated['service_ids']);
 
         DB::transaction(function () use ($quote, $contract, $validated, $serviceRows) {
             $contract->update([
-                'issue_date' => $validated['issue_date'],
+                'form_date' => $validated['form_date'],
                 'contract_data' => $validated['contract_data'],
             ]);
 
             $contract->services()->delete();
             $contract->services()->createMany($serviceRows);
-            $this->syncQuoteSignedStatus($quote);
+            $quote->syncWorkflowStatus();
         });
 
         return to_route('quotes.contracts.show', [
@@ -286,57 +198,27 @@ class ContractController extends Controller
     }
 
     /**
-     * Build persistence rows for contract_services cross-referencing initial form and designation services.
+     * Build persistence rows for contract_services directly from the parent Designation's services.
      *
      * @param  list<int>  $serviceIds
-     * @return list<array<string, int|null>>
+     * @return list<array<string, int>>
      */
-    protected function buildServiceRows(Quote $quote, array $serviceIds): array
+    protected function buildServiceRows(Designation $designation, array $serviceIds): array
     {
-        $ifsByServiceId = InitialFormService::whereHas('initialForm', function ($query) use ($quote) {
-            $query->where('quote_id', $quote->id);
-        })->get()->keyBy('service_id');
-
-        $dsByServiceId = DesignationService::whereHas('designation', function ($query) use ($quote) {
-            $query->where('quote_id', $quote->id);
-        })->get()->keyBy('service_id');
+        $dsByServiceId = $designation->services()->get()->keyBy('service_id');
 
         $rows = [];
         foreach ($serviceIds as $serviceId) {
             $id = (int) $serviceId;
+            $ds = $dsByServiceId->get($id);
+
             $rows[] = [
-                'initial_form_service_id' => $ifsByServiceId->get($id)?->id,
-                'designation_service_id' => $dsByServiceId->get($id)?->id,
+                'designation_service_id' => $ds->id,
                 'service_id' => $id,
             ];
         }
 
         return $rows;
-    }
-
-    /**
-     * Transition quote status to signed only when all formalized services have a contract.
-     */
-    protected function syncQuoteSignedStatus(Quote $quote): void
-    {
-        $formalizedIds = InitialFormService::whereHas('initialForm', function ($query) use ($quote) {
-            $query->where('quote_id', $quote->id);
-        })->pluck('service_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
-
-        $contractedIds = ContractService::whereHas('contract.initialForm', function ($query) use ($quote) {
-            $query->where('quote_id', $quote->id);
-        })->pluck('service_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
-
-        if ($formalizedIds !== [] && array_diff($formalizedIds, $contractedIds) === []) {
-            $quote->update(['status' => 'signed']);
-
-            return;
-        }
-
-        if ($quote->status === 'signed') {
-            $fallbackStatus = $quote->designations()->exists() ? 'designated' : 'formalized';
-            $quote->update(['status' => $fallbackStatus]);
-        }
     }
 
     /**
@@ -354,9 +236,9 @@ class ContractController extends Controller
     }
 
     /**
-     * Load all relations needed to render the Contract creation screen.
+     * Load only the quote metadata and the parent Designation's linear subtree.
      */
-    protected function loadQuoteContext(Quote $quote): void
+    protected function loadContractContext(Quote $quote, Designation $designation): void
     {
         $quote->load([
             'client',
@@ -377,18 +259,70 @@ class ContractController extends Controller
                     },
                 ])->orderBy('id', 'asc');
             },
-            'initialForms' => function ($query) {
-                $query->with([
-                    'services',
-                    'contracts' => function ($cq) {
-                        $cq->with('services')->orderBy('id', 'asc');
-                    },
-                ])->orderBy('id', 'asc');
-            },
-            'designations' => function ($query) {
+        ]);
+
+        $designation->load([
+            'initialForm.services',
+            'services',
+            'contracts' => function ($query) {
                 $query->with('services')->orderBy('id', 'asc');
             },
         ]);
+    }
+
+    /**
+     * Load the company services catalog rendered in the contract table.
+     *
+     * @return Collection<int, Service>
+     */
+    protected function loadCompanyServices(): Collection
+    {
+        return Service::orderBy('id', 'asc')
+            ->get(['id', 'name', 'category', 'description']);
+    }
+
+    /**
+     * Load active parameters needed to compute contract technical metrics.
+     *
+     * @return Collection<int, Parameter>
+     */
+    protected function loadActiveParameters(): Collection
+    {
+        return Parameter::active()
+            ->orderBy('group', 'asc')
+            ->orderBy('name', 'asc')
+            ->get(['id', 'group', 'group_label', 'scope', 'name', 'type', 'value', 'description']);
+    }
+
+    /**
+     * Extract unique service IDs assigned to a single Designation sheet.
+     *
+     * @return list<int>
+     */
+    protected function extractDesignationServiceIds(Designation $designation): array
+    {
+        return $designation->services
+            ->pluck('service_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Extract unique service IDs across a collection of Contract records.
+     *
+     * @param  \Illuminate\Support\Collection<int, Contract>  $contracts
+     * @return list<int>
+     */
+    protected function extractContractServiceIds($contracts): array
+    {
+        return $contracts
+            ->flatMap(fn (Contract $contract) => $contract->services->pluck('service_id'))
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
     }
 
     /**

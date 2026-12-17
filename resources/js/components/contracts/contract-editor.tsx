@@ -8,6 +8,7 @@ import {
     EyeOff,
     FileSignature,
     Plus,
+    Printer,
     Save,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -19,44 +20,20 @@ import {
     type ContractFormData,
     type ContractPageProps,
 } from '@/lib/contracts';
-import type { QuotePayload } from '@/lib/initial-forms';
 import quotesRoute from '@/routes/quotes';
 
 interface ContractEditorProps extends ContractPageProps {
     mode: 'create' | 'edit';
 }
 
-const STATUS_BADGE: Record<QuotePayload['status'], { label: string; className: string }> = {
-    draft: {
-        label: 'Borrador',
-        className:
-            'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800',
-    },
-    formalized: {
-        label: 'Formalizado',
-        className:
-            'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800',
-    },
-    designated: {
-        label: 'Designado',
-        className:
-            'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800',
-    },
-    signed: {
-        label: 'Firmado',
-        className:
-            'bg-emerald-50 text-emerald-700 border-emerald-200 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300',
-    },
-    cancelled: {
-        label: 'Anulado',
-        className:
-            'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800',
-    },
-};
+function formatShortDate(isoDate?: string | null): string {
+    if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return '';
+    return isoDate.split('-').reverse().join('/');
+}
 
 /**
  * Editor compartido de Contratos Privados de Prestación de Servicios.
- * Opera en modo creación (POST) o edición (PUT) con pestañas de navegación entre contratos.
+ * Opera en modo creación (POST) o edición (PUT) estrictamente dentro de su Hoja de Designación padre.
  */
 export function ContractEditor({
     mode,
@@ -64,12 +41,10 @@ export function ContractEditor({
     sourceInitialForm,
     sourceDesignation,
     activeContract = null,
-    existingContracts = [],
     template,
     companyServices,
     parameters,
     eligibleServiceIds = [],
-    preselectedServiceIds = [],
     pendingServiceIds = [],
     nextContractNumber = '',
     clientParameterGroup = '',
@@ -83,7 +58,6 @@ export function ContractEditor({
 
     const isEditing = mode === 'edit' && Boolean(activeContract);
     const isLocked = quote.status === 'cancelled';
-    const statusCfg = STATUS_BADGE[quote.status] || STATUS_BADGE.designated;
     const contractNumber = isEditing ? activeContract!.contract_number : nextContractNumber;
 
     const eligibleServices: CompanyServiceItem[] = companyServices.filter((srv) =>
@@ -99,7 +73,7 @@ export function ContractEditor({
         : '';
 
     const inheritedAddress =
-        sourceInitialForm?.project_address ||
+        sourceInitialForm.project_address ||
         quote.client?.address ||
         clientLocationLabel ||
         '';
@@ -110,16 +84,16 @@ export function ContractEditor({
                 .map((s) => Number(s.service_id))
                 .filter((id) => eligibleServiceIds.includes(id));
         }
-        return preselectedServiceIds;
+        return eligibleServiceIds;
     });
 
-    const [issueDate, setIssueDate] = useState<string>(() => {
-        if (isEditing && activeContract?.issue_date) {
-            return activeContract.issue_date;
+    const [formDate, setFormDate] = useState<string>(() => {
+        if (isEditing && activeContract?.form_date) {
+            return activeContract.form_date;
         }
         return (
-            sourceDesignation?.contract_date ||
-            sourceInitialForm?.extra_data?.contract_date ||
+            sourceDesignation.form_date ||
+            sourceInitialForm.form_date ||
             new Date().toLocaleDateString('en-CA')
         );
     });
@@ -140,7 +114,12 @@ export function ContractEditor({
             };
         }
 
-        const initialMetrics = computeContractMetrics(quote, preselectedServiceIds, parameters);
+        const initialMetrics = computeContractMetrics(
+            quote,
+            sourceInitialForm,
+            eligibleServiceIds,
+            parameters
+        );
 
         return {
             client_name: quote.client?.full_name || '',
@@ -159,7 +138,7 @@ export function ContractEditor({
     const [processing, setProcessing] = useState<boolean>(false);
 
     const recalculatePriceFields = (serviceIds: number[]) => {
-        const metrics = computeContractMetrics(quote, serviceIds, parameters);
+        const metrics = computeContractMetrics(quote, sourceInitialForm, serviceIds, parameters);
         setFormData((prev) => ({
             ...prev,
             price_text: metrics.priceText,
@@ -225,19 +204,18 @@ export function ContractEditor({
                     contract: activeContract.id,
                 }),
                 {
-                    issue_date: issueDate,
+                    form_date: formDate,
                     service_ids: selectedServiceIds,
                     contract_data: formData,
                 },
                 options
             );
-        } else if (sourceInitialForm) {
+        } else {
             router.post(
                 quotesRoute.contracts.store.url({ quote: quote.id }),
                 {
-                    initial_form_id: sourceInitialForm.id,
-                    designation_id: sourceDesignation?.id ?? null,
-                    issue_date: issueDate,
+                    designation_id: sourceDesignation.id,
+                    form_date: formDate,
                     service_ids: selectedServiceIds,
                     contract_data: formData,
                 },
@@ -246,27 +224,25 @@ export function ContractEditor({
         }
     };
 
+    const existingContracts = sourceDesignation.contracts ?? [];
     const effectivePendingIds = isEditing ? pendingServiceIds : eligibleServiceIds;
-    const createDesignationId =
-        sourceDesignation?.id ??
-        (quote.designations && quote.designations.length > 0 ? quote.designations[0].id : null);
-
-    const backHref = sourceDesignation
-        ? quotesRoute.designations.show({ quote: quote.id, designation: sourceDesignation.id })
-        : quotesRoute.show({ quote: quote.id });
+    const backHref = quotesRoute.designations.show({
+        quote: quote.id,
+        designation: sourceDesignation.id,
+    });
 
     return (
         <form
             onSubmit={handleSubmit}
-            className="flex flex-1 flex-col gap-5 p-4 md:p-6 max-w-7xl mx-auto w-full"
+            className="flex flex-1 flex-col gap-5 p-4 md:p-6 max-w-7xl mx-auto w-full print:p-0 print:gap-0 print:max-w-none"
         >
             {/* BARRA SUPERIOR */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-4 print:hidden">
                 <div className="flex items-center gap-3">
                     <Link
                         href={backHref}
                         className="inline-flex items-center justify-center size-9 rounded-lg border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground transition-colors shrink-0"
-                        title="Volver"
+                        title="Volver a la Hoja de Designación"
                     >
                         <ArrowLeft className="size-4" />
                     </Link>
@@ -280,12 +256,16 @@ export function ContractEditor({
                                 N° {contractNumber}
                             </span>
                             <span
-                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${statusCfg.className}`}
+                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                                    isLocked
+                                        ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800'
+                                        : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
+                                }`}
                             >
-                                {statusCfg.label}
+                                {isLocked ? 'Anulado' : 'Activo'}
                             </span>
                             {isEditing && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300">
                                     <ClipboardCheck className="size-3" />
                                     Registrado
                                 </span>
@@ -318,6 +298,16 @@ export function ContractEditor({
                         )}
                     </button>
 
+                    <button
+                        type="button"
+                        onClick={() => window.print()}
+                        className="bg-[#00253d] hover:bg-[#003e65] text-white font-bold h-9 px-3.5 text-xs rounded-lg shadow-sm inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                        title="Imprimir Contrato o guardar como PDF"
+                    >
+                        <Printer className="size-4 text-secondary" />
+                        <span>Imprimir / PDF</span>
+                    </button>
+
                     {!isLocked && (
                         <button
                             type="submit"
@@ -337,12 +327,13 @@ export function ContractEditor({
                 </div>
             </div>
 
-            {/* PESTAÑAS DE CONTRATOS DE LA COTIZACIÓN */}
+            {/* PESTAÑAS DE CONTRATOS DE ESTA DESIGNACIÓN */}
             {existingContracts.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/70 bg-muted/30 p-2">
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/70 bg-muted/30 p-2 print:hidden">
                     {existingContracts.map((item, idx) => {
                         const isActiveTab = isEditing && activeContract?.id === item.id;
                         const count = (item.services ?? []).length;
+                        const dateLabel = formatShortDate(item.form_date);
 
                         return (
                             <Link
@@ -360,6 +351,15 @@ export function ContractEditor({
                                 <span>
                                     Contrato #{idx + 1} ({item.contract_number})
                                 </span>
+                                {dateLabel && (
+                                    <span
+                                        className={`text-[10px] font-mono ${
+                                            isActiveTab ? 'text-white/85' : 'text-muted-foreground'
+                                        }`}
+                                    >
+                                        · {dateLabel}
+                                    </span>
+                                )}
                                 <span
                                     className={`text-[10px] font-mono ${
                                         isActiveTab ? 'text-white/85' : 'text-muted-foreground'
@@ -371,11 +371,11 @@ export function ContractEditor({
                         );
                     })}
 
-                    {!isLocked && effectivePendingIds.length > 0 && createDesignationId && (
+                    {!isLocked && effectivePendingIds.length > 0 && (
                         <Link
                             href={quotesRoute.designations.contracts.create({
                                 quote: quote.id,
-                                designation: createDesignationId,
+                                designation: sourceDesignation.id,
                             })}
                             className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                                 !isEditing
@@ -393,21 +393,21 @@ export function ContractEditor({
             )}
 
             {flash?.success && (
-                <div className="flex items-center gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300">
+                <div className="flex items-center gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300 print:hidden">
                     <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
                     <span>{flash.success}</span>
                 </div>
             )}
 
             {flash?.error && (
-                <div className="flex items-center gap-2.5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-800 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-300">
+                <div className="flex items-center gap-2.5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-800 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-300 print:hidden">
                     <AlertCircle className="size-4 shrink-0 text-red-600" />
                     <span>{flash.error}</span>
                 </div>
             )}
 
             {errorMessages.length > 0 && (
-                <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-300 space-y-1">
+                <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-300 space-y-1 print:hidden">
                     <div className="flex items-center gap-2 font-bold">
                         <AlertCircle className="size-4 shrink-0 text-red-600" />
                         <span>Revisa los campos obligatorios del contrato:</span>
@@ -421,10 +421,10 @@ export function ContractEditor({
             )}
 
             {/* CONTENIDO PRINCIPAL: HOJA OFICIAL (8 COLS) + PANEL LATERAL (4 COLS) */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start print:block">
                 <ContractSheet
                     contractNumber={contractNumber}
-                    issueDate={issueDate}
+                    formDate={formDate}
                     headerData={template.header_data}
                     clauses={template.clauses}
                     companyServices={companyServices}
@@ -441,11 +441,11 @@ export function ContractEditor({
                 <ContractSidebar
                     eligibleServices={eligibleServices}
                     selectedServiceIds={selectedServiceIds}
-                    issueDate={issueDate}
+                    formDate={formDate}
                     isLocked={isLocked}
                     onToggleService={handleToggleService}
                     onSelectAllServices={handleSelectAllServices}
-                    onChangeIssueDate={setIssueDate}
+                    onChangeFormDate={setFormDate}
                 />
             </div>
         </form>

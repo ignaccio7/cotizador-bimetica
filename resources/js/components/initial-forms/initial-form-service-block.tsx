@@ -1,3 +1,4 @@
+import { Lock } from 'lucide-react';
 import { Fragment } from 'react';
 import { formatCurrency, type ServiceBlockData, type ServiceFormEntry } from '@/lib/initial-forms';
 
@@ -37,6 +38,7 @@ interface InitialFormServiceBlockProps {
     block: ServiceBlockData;
     index: number;
     isLocked: boolean;
+    isRowLocked?: boolean;
     paymentOptions: string[];
     invoiceOptions: string[];
     onChangeServiceEntry: (
@@ -54,10 +56,12 @@ export function InitialFormServiceBlock({
     block,
     index,
     isLocked,
+    isRowLocked = false,
     paymentOptions,
     invoiceOptions,
     onChangeServiceEntry,
 }: InitialFormServiceBlockProps) {
+    const rowDisabled = isLocked || isRowLocked;
     const {
         qs,
         metrics,
@@ -85,7 +89,18 @@ export function InitialFormServiceBlock({
                     colSpan={2}
                     className="bg-[#2684a8]/15 text-[#003e65] px-2.5 py-1.5 font-black uppercase text-[10.5px] tracking-wider border border-black align-middle"
                 >
-                    SERVICIO {index + 1}
+                    <div className="flex items-center gap-2">
+                        <span>SERVICIO {index + 1}</span>
+                        {isRowLocked && (
+                            <span
+                                className="inline-flex items-center gap-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-800 normal-case tracking-normal print:hidden"
+                                title="Este servicio ya tiene Contrato emitido y sus montos están congelados"
+                            >
+                                <Lock className="size-2.5" />
+                                Con contrato
+                            </span>
+                        )}
+                    </div>
                 </td>
                 <td
                     colSpan={2}
@@ -102,9 +117,9 @@ export function InitialFormServiceBlock({
                             onChange={(e) =>
                                 onChangeServiceEntry(qs.service_id, 'serviceCode', e.target.value)
                             }
-                            disabled={isLocked}
+                            disabled={rowDisabled}
                             placeholder="0001/2026"
-                            className="w-28 text-center font-mono font-black text-[11px] text-[#003e65] bg-white border border-dashed border-gray-400 rounded px-1.5 py-0.5 focus:outline-none focus:border-[#003e65] print:hidden"
+                            className="w-28 text-center font-mono font-black text-[11px] text-[#003e65] bg-white disabled:bg-gray-100 disabled:text-gray-600 border border-dashed border-gray-400 rounded px-1.5 py-0.5 focus:outline-none focus:border-[#003e65] print:hidden"
                         />
                         <span className="hidden print:inline font-mono font-black text-[11px] text-[#003e65]">
                             {serviceCode || '—'}
@@ -183,7 +198,7 @@ export function InitialFormServiceBlock({
                                 <SelectCell
                                     value={paymentMethod || resolvedPaymentOptions[0]}
                                     options={resolvedPaymentOptions}
-                                    disabled={isLocked}
+                                    disabled={rowDisabled}
                                     onChange={(val) =>
                                         onChangeServiceEntry(qs.service_id, 'paymentMethod', val)
                                     }
@@ -202,7 +217,7 @@ export function InitialFormServiceBlock({
                                             e.target.value
                                         )
                                     }
-                                    disabled={isLocked}
+                                    disabled={rowDisabled}
                                     placeholder="Ej. Al contado / 2 pagos"
                                     className="w-full min-w-0 text-center font-semibold italic uppercase text-[11px] text-black bg-amber-50/70 border border-dashed border-gray-400 rounded px-2 py-0.5 focus:outline-none focus:border-[#003e65] print:hidden"
                                 />
@@ -221,7 +236,7 @@ export function InitialFormServiceBlock({
                     <SelectCell
                         value={invoiceType}
                         options={invoiceOptions}
-                        disabled={isLocked}
+                        disabled={rowDisabled}
                         onChange={(val) =>
                             onChangeServiceEntry(qs.service_id, 'invoiceType', val)
                         }
@@ -305,8 +320,8 @@ export function InitialFormServiceBlock({
                                     e.target.value
                                 )
                             }
-                            disabled={isLocked}
-                            className="w-full min-w-0 font-mono font-bold text-center text-[11px] text-black bg-amber-50/70 border border-dashed border-gray-400 rounded px-1 py-0.5 focus:outline-none focus:border-[#003e65]"
+                            disabled={rowDisabled}
+                            className="w-full min-w-0 font-mono font-bold text-center text-[11px] text-black bg-amber-50/70 disabled:bg-gray-100 disabled:text-gray-600 border border-dashed border-gray-400 rounded px-1 py-0.5 focus:outline-none focus:border-[#003e65]"
                         />
                         <span className="font-bold text-[11px]">%</span>
                     </div>

@@ -17,11 +17,10 @@ class Contract extends Model
      * @var list<string>
      */
     protected $fillable = [
-        'initial_form_id',
         'designation_id',
         'contract_template_id',
         'contract_number',
-        'issue_date',
+        'form_date',
         'contract_data',
         'template_snapshot',
     ];
@@ -34,22 +33,14 @@ class Contract extends Model
     protected function casts(): array
     {
         return [
-            'issue_date' => 'date:Y-m-d',
+            'form_date' => 'date:Y-m-d',
             'contract_data' => 'array',
             'template_snapshot' => 'array',
         ];
     }
 
     /**
-     * Get the parent initial form that owns this contract.
-     */
-    public function initialForm(): BelongsTo
-    {
-        return $this->belongsTo(InitialForm::class);
-    }
-
-    /**
-     * Get the originating designation sheet from which this contract was launched, if any.
+     * Get the parent designation sheet that owns this contract.
      */
     public function designation(): BelongsTo
     {

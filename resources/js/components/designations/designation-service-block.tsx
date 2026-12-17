@@ -1,3 +1,4 @@
+import { Lock } from 'lucide-react';
 import { Fragment } from 'react';
 import type { DesignationBlockData } from '@/lib/designations';
 
@@ -5,6 +6,7 @@ interface DesignationServiceBlockProps {
     block: DesignationBlockData;
     index: number;
     isLocked: boolean;
+    isRowLocked?: boolean;
     onChangeProjectType: (serviceId: number, value: string) => void;
 }
 
@@ -17,8 +19,10 @@ export function DesignationServiceBlock({
     block,
     index,
     isLocked,
+    isRowLocked = false,
     onChangeProjectType,
 }: DesignationServiceBlockProps) {
+    const rowDisabled = isLocked || isRowLocked;
     const {
         qs,
         serviceCode,
@@ -35,7 +39,18 @@ export function DesignationServiceBlock({
                     colSpan={2}
                     className="bg-[#2684a8]/15 text-[#003e65] px-2.5 py-1.5 font-black uppercase text-[10.5px] tracking-wider border border-black align-middle"
                 >
-                    SERVICIO {index + 1}
+                    <div className="flex items-center gap-2">
+                        <span>SERVICIO {index + 1}</span>
+                        {isRowLocked && (
+                            <span
+                                className="inline-flex items-center gap-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-800 normal-case tracking-normal print:hidden"
+                                title="Este servicio ya tiene Contrato emitido y no puede modificarse"
+                            >
+                                <Lock className="size-2.5" />
+                                Con contrato
+                            </span>
+                        )}
+                    </div>
                 </td>
                 <td
                     colSpan={2}
@@ -84,9 +99,9 @@ export function DesignationServiceBlock({
                         maxLength={255}
                         value={projectType}
                         onChange={(e) => onChangeProjectType(qs.service_id, e.target.value)}
-                        disabled={isLocked}
+                        disabled={rowDisabled}
                         placeholder="Ej. SPA Y ESCRITORIO"
-                        className="w-full text-center font-semibold italic uppercase text-[11px] text-black bg-amber-50/70 border border-dashed border-gray-400 rounded px-2 py-1 focus:outline-none focus:border-[#003e65] print:hidden"
+                        className="w-full text-center font-semibold italic uppercase text-[11px] text-black bg-amber-50/70 disabled:bg-gray-100 disabled:text-gray-600 border border-dashed border-gray-400 rounded px-2 py-1 focus:outline-none focus:border-[#003e65] print:hidden"
                     />
                     <span className="hidden print:block text-center font-semibold italic uppercase text-[11px]">
                         {projectType ? projectType.toUpperCase() : '—'}

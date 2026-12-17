@@ -28,9 +28,7 @@ class QuoteController extends Controller
             'seller:id,name',
             'quoteServices.service:id,name',
         ])
-            ->with($this->initialFormsWithServices())
-            ->with($this->designationsWithServices())
-            ->with($this->contractsWithServices())
+            ->with($this->workflowTree())
             ->latest('id');
 
         // Aislamiento por rol: si no es admin, solo ve sus propias cotizaciones
@@ -254,9 +252,7 @@ class QuoteController extends Controller
             'quoteServices.floorGroup:id,table_name',
         ]);
 
-        $quote->load($this->initialFormsWithServices());
-        $quote->load($this->designationsWithServices());
-        $quote->load($this->contractsWithServices());
+        $quote->load($this->workflowTree());
 
         $parameters = Parameter::active()
             ->orderBy('group', 'asc')
@@ -286,49 +282,31 @@ class QuoteController extends Controller
     }
 
     /**
-     * Eager load constraint for quote initial forms and their closed services.
+     * Eager load the linear document hierarchy (Initial Forms -> Designations -> Contracts) with their services.
+     *
+     * @return array<string, \Closure>
      */
-    protected function initialFormsWithServices(): array
+    protected function workflowTree(): array
     {
         return [
             'initialForms' => function ($query) {
-                $query->select(['id', 'quote_id', 'agreed_amount', 'created_at'])
+                $query->select(['id', 'quote_id', 'form_date', 'agreed_amount', 'created_at'])
                     ->orderBy('id', 'asc')
-                    ->with('services:id,initial_form_id,service_id,service_code');
-            },
-        ];
-    }
-
-    /**
-     * Eager load constraint for quote designations and their assigned services.
-     */
-    protected function designationsWithServices(): array
-    {
-        return [
-            'designations' => function ($query) {
-                $query->select(['id', 'quote_id', 'initial_form_id', 'contract_date'])
-                    ->orderBy('id', 'asc')
-                    ->with('services:id,designation_id,service_id,project_type');
-            },
-        ];
-    }
-
-    /**
-     * Eager load constraint for quote contracts (via initial forms) and their services.
-     */
-    protected function contractsWithServices(): array
-    {
-        return [
-            'contracts' => function ($query) {
-                $query->select([
-                    'contracts.id',
-                    'contracts.initial_form_id',
-                    'contracts.designation_id',
-                    'contracts.contract_number',
-                    'contracts.issue_date',
-                ])
-                    ->orderBy('contracts.id', 'asc')
-                    ->with('services:id,contract_id,service_id');
+                    ->with([
+                        'services:id,initial_form_id,service_id,service_code',
+                        'designations' => function ($desQuery) {
+                            $desQuery->select(['id', 'initial_form_id', 'form_date'])
+                                ->orderBy('id', 'asc')
+                                ->with([
+                                    'services:id,designation_id,service_id,project_type',
+                                    'contracts' => function ($conQuery) {
+                                        $conQuery->select(['id', 'designation_id', 'contract_number', 'form_date'])
+                                            ->orderBy('id', 'asc')
+                                            ->with('services:id,contract_id,service_id');
+                                    },
+                                ]);
+                        },
+                    ]);
             },
         ];
     }

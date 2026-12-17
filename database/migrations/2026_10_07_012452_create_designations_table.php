@@ -13,9 +13,8 @@ return new class extends Migration
     {
         Schema::create('designations', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('quote_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('initial_form_id')->nullable()->constrained()->nullOnDelete();
-            $table->date('contract_date');
+            $table->foreignId('initial_form_id')->constrained()->cascadeOnDelete();
+            $table->date('form_date');
             $table->timestamps();
         });
     }

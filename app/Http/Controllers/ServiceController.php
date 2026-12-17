@@ -101,6 +101,31 @@ class ServiceController extends Controller
      */
     public function destroy(Service $service): RedirectResponse
     {
+        $usages = [];
+
+        if ($service->quoteServices()->exists()) {
+            $usages[] = 'cotizaciones';
+        }
+        if ($service->initialFormServices()->exists()) {
+            $usages[] = 'formularios iniciales';
+        }
+        if ($service->designationServices()->exists()) {
+            $usages[] = 'hojas de designación';
+        }
+        if ($service->contractServices()->exists()) {
+            $usages[] = 'contratos';
+        }
+
+        if ($usages !== []) {
+            return redirect()->route('services.index')
+                ->with(
+                    'error',
+                    "No se puede eliminar el servicio '{$service->name}' porque ya está registrado en: "
+                    . implode(', ', $usages)
+                    . '.'
+                );
+        }
+
         $service->delete();
 
         return redirect()->route('services.index')

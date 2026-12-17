@@ -15,6 +15,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('quote_id')->constrained()->cascadeOnDelete();
             $table->text('project_address');
+            $table->date('form_date');
             $table->decimal('discount_applied', 15, 2)->default(0);
             $table->decimal('agreed_amount', 15, 2);
             $table->jsonb('extra_data')->nullable();

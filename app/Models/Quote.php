@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -82,19 +83,59 @@ class Quote extends Model
     }
 
     /**
-     * Get all designation sheets associated with this quote.
+     * Get all designation sheets associated with this quote through its initial forms.
      */
-    public function designations(): HasMany
+    public function designations(): HasManyThrough
     {
-        return $this->hasMany(Designation::class)->orderBy('id');
+        return $this->hasManyThrough(Designation::class, InitialForm::class)->orderBy('designations.id');
     }
 
     /**
-     * Get all contracts associated with this quote through its initial forms.
+     * Build a query for all contracts associated with this quote through initial forms and designations.
      */
-    public function contracts(): HasManyThrough
+    public function contractsQuery(): Builder
     {
-        return $this->hasManyThrough(Contract::class, InitialForm::class)->orderBy('contracts.id');
+        return Contract::whereHas('designation.initialForm', function (Builder $query) {
+            $query->where('quote_id', $this->id);
+        })->orderBy('contracts.id');
+    }
+
+    /**
+     * Determine the workflow status implied by the quote's existing downstream documents.
+     */
+    public function resolveWorkflowStatus(): string
+    {
+        if ($this->contractsQuery()->exists()) {
+            return 'signed';
+        }
+
+        if ($this->designations()->exists()) {
+            return 'designated';
+        }
+
+        if ($this->initialForms()->exists()) {
+            return 'formalized';
+        }
+
+        return 'draft';
+    }
+
+    /**
+     * Synchronize the quote status from its downstream documents unless cancelled.
+     */
+    public function syncWorkflowStatus(bool $forceReactivate = false): string
+    {
+        if ($this->status === 'cancelled' && ! $forceReactivate) {
+            return $this->status;
+        }
+
+        $nextStatus = $this->resolveWorkflowStatus();
+
+        if ($this->status !== $nextStatus) {
+            $this->update(['status' => $nextStatus]);
+        }
+
+        return $nextStatus;
     }
 
     /**

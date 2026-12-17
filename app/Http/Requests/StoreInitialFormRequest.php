@@ -90,13 +90,15 @@ class StoreInitialFormRequest extends FormRequest
             'project_address' => ['required', 'string', 'max:500'],
             'advertising_channel' => ['required', 'string', Rule::in(self::ADVERTISING_CHANNELS)],
             'attention_type' => ['required', 'string', Rule::in(self::ATTENTION_TYPES)],
-            'contract_date' => ['required', 'date'],
+            'form_date' => ['required', 'date'],
             'project_condition' => ['required', 'string', Rule::in(self::PROJECT_CONDITIONS)],
         ];
     }
 
     /**
-     * Prevent removing services that are already linked to a Designation sheet when updating.
+     * Validaciones extra que se ejecutan automáticamente al actualizar un Formulario Inicial:
+     * 1) Impide quitar un servicio si ya tiene Hoja de Designación.
+     * 2) Impide modificar sus campos (código, descuento, modalidad o emisión) si ya tiene Contrato.
      */
     public function withValidator(Validator $validator): void
     {
@@ -107,27 +109,50 @@ class StoreInitialFormRequest extends FormRequest
         }
 
         $validator->after(function (Validator $validator) use ($currentForm) {
+            // 1. Traer solo los servicios de este Formulario Inicial que ya tienen Designación,
+            //    cargando el nombre del servicio y (si existe) su fila hija en contract_services.
             $designatedServices = $currentForm->services()
                 ->whereHas('designationService')
-                ->with('service:id,name')
+                ->with(['service:id,name', 'designationService.contractService:id,designation_service_id'])
                 ->get();
 
             if ($designatedServices->isEmpty()) {
                 return;
             }
 
-            $submittedIds = collect($this->input('services', []))
-                ->pluck('service_id')
-                ->map(fn ($id) => (int) $id)
-                ->all();
+            // 2. Indexar por service_id lo que envió el usuario desde el formulario para buscarlo rápido.
+            $submittedByServiceId = collect($this->input('services', []))
+                ->keyBy(fn ($item) => (int) ($item['service_id'] ?? 0));
 
             foreach ($designatedServices as $row) {
-                if (!in_array((int) $row->service_id, $submittedIds, true)) {
-                    $name = $row->service?->name ?? "Servicio #{$row->service_id}";
+                $serviceId = (int) $row->service_id;
+                $name = $row->service?->name ?? "Servicio #{$serviceId}";
+                $submitted = $submittedByServiceId->get($serviceId);
+
+                // 3. Si el servicio ya designado NO vino en el envío, el usuario intentó quitarlo -> bloquear.
+                if (! $submitted) {
                     $validator->errors()->add(
                         'services',
                         "No puedes quitar «{$name}» porque ya está incluido en una Hoja de Designación."
                     );
+                    continue;
+                }
+
+                // 4. Si además esa Designación ya tiene Contrato emitido, comparar cada campo contra BD;
+                //    si alguno cambió, rechazar la edición de esa fila para no desfasar el Contrato.
+                if ($row->designationService?->contractService !== null) {
+                    $hasModifiedContractedRow =
+                        trim((string) ($submitted['service_code'] ?? '')) !== (string) $row->service_code
+                        || round((float) ($submitted['discount_applied'] ?? 0), 2) !== round((float) $row->discount_applied, 2)
+                        || trim((string) ($submitted['payment_method'] ?? '')) !== (string) $row->payment_method
+                        || (string) ($submitted['invoice_type'] ?? '') !== (string) $row->invoice_type;
+
+                    if ($hasModifiedContractedRow) {
+                        $validator->errors()->add(
+                            'services',
+                            "No puedes modificar los datos de «{$name}» porque ya cuenta con un Contrato emitido."
+                        );
+                    }
                 }
             }
         });
@@ -151,7 +176,7 @@ class StoreInitialFormRequest extends FormRequest
             'project_address' => 'ubicación del proyecto',
             'advertising_channel' => 'canal de publicidad',
             'attention_type' => 'tipo de atención',
-            'contract_date' => 'fecha de contrato',
+            'form_date' => 'fecha del formulario',
             'project_condition' => 'condición del proyecto',
         ];
     }
@@ -184,8 +209,8 @@ class StoreInitialFormRequest extends FormRequest
             'advertising_channel.in' => 'El canal de publicidad seleccionado no es válido.',
             'attention_type.required' => 'Debe seleccionar el tipo de atención.',
             'attention_type.in' => 'El tipo de atención seleccionado no es válido.',
-            'contract_date.required' => 'La fecha de contrato es obligatoria.',
-            'contract_date.date' => 'La fecha de contrato no tiene un formato válido.',
+            'form_date.required' => 'La fecha del formulario es obligatoria.',
+            'form_date.date' => 'La fecha del formulario no tiene un formato válido.',
             'project_condition.required' => 'Debe seleccionar la condición del proyecto.',
             'project_condition.in' => 'La condición del proyecto debe ser Dentro de Norma o Fuera de Norma.',
         ];

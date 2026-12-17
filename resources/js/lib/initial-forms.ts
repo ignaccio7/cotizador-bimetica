@@ -66,13 +66,18 @@ export interface InitialFormServiceRecord {
         id: number;
         initial_form_service_id: number;
         designation_id: number;
+        contract_service?: {
+            id: number;
+            designation_service_id: number;
+            contract_id: number;
+            service_id: number;
+        } | null;
     } | null;
 }
 
 export interface InitialFormExtraData {
     advertising_channel?: string;
     attention_type?: string;
-    contract_date?: string;
     project_condition?: string;
     real_amount?: number;
 }
@@ -81,15 +86,22 @@ export interface InitialFormRecord {
     id: number;
     quote_id: number;
     project_address: string;
+    form_date: string;
     discount_applied: number | string;
     agreed_amount: number | string;
     extra_data?: InitialFormExtraData | null;
     created_at?: string;
     services?: InitialFormServiceRecord[];
-    contracts?: Array<{
+    designations?: Array<{
         id: number;
-        initial_form_id?: number;
-        contract_number?: string;
+        initial_form_id: number;
+        form_date: string;
+        services?: Array<{
+            id: number;
+            designation_id: number;
+            service_id: number;
+            project_type?: string;
+        }>;
     }>;
 }
 
@@ -106,30 +118,6 @@ export interface QuotePayload {
     floor_groups: FloorGroupPayload[];
     quote_services: QuotedServicePayload[];
     initial_forms?: InitialFormRecord[];
-    designations?: Array<{
-        id: number;
-        quote_id: number;
-        initial_form_id?: number | null;
-        contract_date: string;
-        services?: Array<{
-            id: number;
-            designation_id: number;
-            service_id: number;
-            project_type: string;
-        }>;
-    }>;
-    contracts?: Array<{
-        id: number;
-        initial_form_id: number;
-        designation_id?: number | null;
-        contract_number: string;
-        issue_date?: string;
-        services?: Array<{
-            id: number;
-            contract_id: number;
-            service_id: number;
-        }>;
-    }>;
 }
 
 export interface InitialFormFieldOptions {

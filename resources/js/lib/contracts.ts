@@ -59,34 +59,34 @@ export type ContractFormData = {
 export interface ContractServiceRecord {
     id: number;
     contract_id: number;
-    initial_form_service_id?: number | null;
-    designation_service_id?: number | null;
+    designation_service_id: number;
     service_id: number;
 }
 
 export interface ContractRecord {
     id: number;
-    initial_form_id: number;
-    designation_id?: number | null;
+    designation_id: number;
     contract_template_id?: number | null;
     contract_number: string;
-    issue_date: string;
+    form_date: string;
     contract_data: ContractFormData;
     created_at?: string;
     services?: ContractServiceRecord[];
 }
 
+export interface ContractDesignationRecord extends Omit<DesignationRecord, 'contracts'> {
+    contracts?: ContractRecord[];
+}
+
 export interface ContractPageProps {
     quote: QuotePayload;
-    sourceInitialForm: InitialFormRecord | null;
-    sourceDesignation: DesignationRecord | null;
+    sourceInitialForm: InitialFormRecord;
+    sourceDesignation: ContractDesignationRecord;
     activeContract?: ContractRecord | null;
-    existingContracts?: ContractRecord[];
     template: ContractTemplatePayload;
     companyServices: CompanyServiceItem[];
     parameters: ParameterItem[];
     eligibleServiceIds: number[];
-    preselectedServiceIds?: number[];
     pendingServiceIds?: number[];
     nextContractNumber?: string;
     clientParameterGroup?: string;
@@ -269,18 +269,17 @@ export function formatLegalContractDate(isoDate: string): string {
 
 /**
  * Computes default prefilled values for Clause 6.1 (price + literal, base variable, tariff)
- * crossing the selected services against all formalized InitialForms and QuoteServices.
+ * crossing the selected services against the parent InitialForm's services and QuoteServices.
  */
 export function computeContractMetrics(
     quote: QuotePayload,
+    sourceInitialForm: InitialFormRecord,
     selectedServiceIds: number[],
     parameters: ParameterItem[] = []
 ): ComputedContractMetrics {
     const ifsByServiceId = new Map<number, InitialFormServiceRecord>();
-    (quote.initial_forms || []).forEach((form) => {
-        (form.services || []).forEach((row) => {
-            ifsByServiceId.set(Number(row.service_id), row);
-        });
+    (sourceInitialForm.services || []).forEach((row) => {
+        ifsByServiceId.set(Number(row.service_id), row);
     });
 
     const designParameters: Record<string, string> = {};

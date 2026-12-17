@@ -17,9 +17,8 @@ class Designation extends Model
      * @var list<string>
      */
     protected $fillable = [
-        'quote_id',
         'initial_form_id',
-        'contract_date',
+        'form_date',
     ];
 
     /**
@@ -30,20 +29,12 @@ class Designation extends Model
     protected function casts(): array
     {
         return [
-            'contract_date' => 'date:Y-m-d',
+            'form_date' => 'date:Y-m-d',
         ];
     }
 
     /**
-     * Get the quote associated with this designation.
-     */
-    public function quote(): BelongsTo
-    {
-        return $this->belongsTo(Quote::class);
-    }
-
-    /**
-     * Get the originating initial form from which this designation was launched, if any.
+     * Get the parent initial form that owns this designation sheet.
      */
     public function initialForm(): BelongsTo
     {

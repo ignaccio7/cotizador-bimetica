@@ -10,6 +10,35 @@ import {
 } from '@/components/ui/dropdown-menu';
 import quotesRoute from '@/routes/quotes';
 
+export interface QuoteContractServiceSummary {
+    id: number;
+    contract_id: number;
+    service_id: number;
+}
+
+export interface QuoteContractSummary {
+    id: number;
+    designation_id: number;
+    contract_number: string;
+    form_date?: string;
+    services?: QuoteContractServiceSummary[];
+}
+
+export interface QuoteDesignationServiceSummary {
+    id: number;
+    designation_id: number;
+    service_id: number;
+    project_type?: string;
+}
+
+export interface QuoteDesignationSummary {
+    id: number;
+    initial_form_id: number;
+    form_date?: string;
+    services?: QuoteDesignationServiceSummary[];
+    contracts?: QuoteContractSummary[];
+}
+
 export interface QuoteInitialFormServiceSummary {
     id: number;
     initial_form_id: number;
@@ -20,9 +49,11 @@ export interface QuoteInitialFormServiceSummary {
 export interface QuoteInitialFormSummary {
     id: number;
     quote_id: number;
+    form_date?: string;
     agreed_amount: number | string;
     created_at: string;
     services?: QuoteInitialFormServiceSummary[];
+    designations?: QuoteDesignationSummary[];
 }
 
 export interface QuoteServiceNameSummary {
@@ -50,7 +81,11 @@ function formatCurrency(amount: number | string): string {
     })}`;
 }
 
-function formatShortDate(dateStr: string): string {
+function formatShortDate(dateStr?: string | null): string {
+    if (!dateStr) return '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+        return dateStr.split('-').reverse().join('/');
+    }
     try {
         return new Intl.DateTimeFormat('es-BO', {
             day: '2-digit',
@@ -197,8 +232,8 @@ export function QuoteInitialFormsMenu({
                                         </div>
                                     )}
 
-                                    <div className="pl-5 text-[10px] text-muted-foreground">
-                                        {formatShortDate(form.created_at)}
+                                    <div className="pl-5 text-[10px] font-mono text-muted-foreground">
+                                        {formatShortDate(form.form_date || form.created_at)}
                                     </div>
                                 </Link>
                             </DropdownMenuItem>

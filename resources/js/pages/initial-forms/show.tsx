@@ -15,39 +15,15 @@ import { QuoteDesignationsMenu } from '@/components/quotes/quote-designations-me
 import {
     buildServiceBlocks,
     type InitialFormPageProps,
-    type QuotePayload,
     type ServiceFormEntry,
 } from '@/lib/initial-forms';
 import type { ServiceItem } from '@/lib/quote-services';
 import quotesRoute from '@/routes/quotes';
 
-const STATUS_BADGE: Record<QuotePayload['status'], { label: string; className: string }> = {
-    draft: {
-        label: 'Borrador',
-        className:
-            'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800',
-    },
-    formalized: {
-        label: 'Formalizado',
-        className:
-            'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800',
-    },
-    designated: {
-        label: 'Designado',
-        className:
-            'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800',
-    },
-    signed: {
-        label: 'Firmado',
-        className:
-            'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800',
-    },
-    cancelled: {
-        label: 'Anulado',
-        className:
-            'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800',
-    },
-};
+function formatShortDate(isoDate?: string | null): string {
+    if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return '';
+    return isoDate.split('-').reverse().join('/');
+}
 
 export default function InitialFormShow(props: InitialFormPageProps) {
     const editorKey = `${props.quote.id}-${props.isCreatingNew ? 'new' : (props.activeInitialForm?.id ?? 'none')}`;
@@ -81,17 +57,17 @@ function InitialFormEditor({
     const errors = props.errors || {};
 
     const isEditing = !isCreatingNew && Boolean(activeInitialForm);
-    const hasContract = (activeInitialForm?.contracts?.length ?? 0) > 0;
-    const isLocked = quote.status === 'cancelled' || quote.status === 'signed' || hasContract;
-    const statusCfg = STATUS_BADGE[quote.status] || STATUS_BADGE.draft;
+    const isLocked = quote.status === 'cancelled';
 
-    const quotedServicesCatalog: ServiceItem[] = (quote.quote_services || [])
+    const eligibleServices: ServiceItem[] = (quote.quote_services || [])
         .map((qs) => qs.service)
-        .filter((s): s is ServiceItem => Boolean(s));
-    const quotedServiceIdsAll = quotedServicesCatalog.map((s) => s.id);
-    const eligibleServiceIds = quotedServiceIdsAll.filter((id) => !closedServiceIds.includes(id));
+        .filter((s): s is ServiceItem => s !== undefined && !closedServiceIds.includes(s.id));
+    const eligibleServiceIds = eligibleServices.map((s) => s.id);
     const lockedServiceIds = (activeInitialForm?.services ?? [])
         .filter((row) => Boolean(row.designation_service))
+        .map((row) => Number(row.service_id));
+    const contractedServiceIds = (activeInitialForm?.services ?? [])
+        .filter((row) => Boolean(row.designation_service?.contract_service))
         .map((row) => Number(row.service_id));
 
     const designParameters: Record<string, string> = {};
@@ -162,8 +138,8 @@ function InitialFormEditor({
             activeInitialForm?.extra_data?.advertising_channel ?? fieldOptions.advertisingChannels[0] ?? '',
         attentionType:
             activeInitialForm?.extra_data?.attention_type ?? fieldOptions.attentionTypes[0] ?? '',
-        contractDate:
-            activeInitialForm?.extra_data?.contract_date ?? new Date().toLocaleDateString('en-CA'),
+        formDate:
+            activeInitialForm?.form_date ?? new Date().toLocaleDateString('en-CA'),
         projectCondition:
             activeInitialForm?.extra_data?.project_condition ?? fieldOptions.projectConditions[0] ?? '',
     });
@@ -234,7 +210,7 @@ function InitialFormEditor({
             project_address: values.projectAddress,
             advertising_channel: values.advertisingChannel,
             attention_type: values.attentionType,
-            contract_date: values.contractDate,
+            form_date: values.formDate,
             project_condition: values.projectCondition,
         };
 
@@ -276,12 +252,16 @@ function InitialFormEditor({
                                 Formulario Inicial
                             </h1>
                             <span
-                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${statusCfg.className}`}
+                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                                    isLocked
+                                        ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800'
+                                        : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
+                                }`}
                             >
-                                {statusCfg.label}
+                                {isLocked ? 'Anulado' : 'Activo'}
                             </span>
                             {isEditing && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300">
                                     <ClipboardCheck className="size-3" />
                                     Registrado
                                 </span>
@@ -310,7 +290,6 @@ function InitialFormEditor({
                             quoteId={quote.id}
                             quoteStatus={quote.status}
                             initialForms={initialForms}
-                            designations={quote.designations}
                             quoteServices={quote.quote_services}
                             currentInitialFormId={activeInitialForm.id}
                             variant="button"
@@ -341,6 +320,7 @@ function InitialFormEditor({
                     {initialForms.map((form, idx) => {
                         const isActiveTab = !isCreatingNew && activeInitialForm?.id === form.id;
                         const codes = (form.services ?? []).map((s) => s.service_code).filter(Boolean);
+                        const dateLabel = formatShortDate(form.form_date);
 
                         return (
                             <Link
@@ -356,6 +336,15 @@ function InitialFormEditor({
                                 }`}
                             >
                                 <span>Formulario #{idx + 1}</span>
+                                {dateLabel && (
+                                    <span
+                                        className={`font-mono text-[10px] ${
+                                            isActiveTab ? 'text-primary-foreground/85' : 'text-muted-foreground'
+                                        }`}
+                                    >
+                                        · {dateLabel}
+                                    </span>
+                                )}
                                 {codes.length > 0 && (
                                     <span
                                         className={`font-mono text-[10px] ${
@@ -416,6 +405,7 @@ function InitialFormEditor({
                     quote={quote}
                     clientLocationLabel={clientLocationLabel}
                     selectedServiceBlocks={selectedServiceBlocks}
+                    contractedServiceIds={contractedServiceIds}
                     isLocked={isLocked}
                     fieldOptions={fieldOptions}
                     serviceInfoNames={serviceInfoNames}
@@ -425,9 +415,8 @@ function InitialFormEditor({
                 />
 
                 <InitialFormSidebar
-                    quotedServicesCatalog={quotedServicesCatalog}
+                    eligibleServices={eligibleServices}
                     selectedServiceIds={selectedServiceIds}
-                    closedServiceIds={closedServiceIds}
                     lockedServiceIds={lockedServiceIds}
                     selectedServiceBlocks={selectedServiceBlocks}
                     parameters={parameters}

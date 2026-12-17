@@ -36,4 +36,28 @@ class Service extends Model
     {
         return $this->hasMany(QuoteService::class);
     }
+
+    /**
+     * Get the initial form service records where this service is included.
+     */
+    public function initialFormServices(): HasMany
+    {
+        return $this->hasMany(InitialFormService::class);
+    }
+
+    /**
+     * Get the designation service records where this service is included.
+     */
+    public function designationServices(): HasMany
+    {
+        return $this->hasMany(DesignationService::class);
+    }
+
+    /**
+     * Get the contract service records where this service is included.
+     */
+    public function contractServices(): HasMany
+    {
+        return $this->hasMany(ContractService::class);
+    }
 }

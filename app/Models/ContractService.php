@@ -17,7 +17,6 @@ class ContractService extends Model
      */
     protected $fillable = [
         'contract_id',
-        'initial_form_service_id',
         'designation_service_id',
         'service_id',
     ];
@@ -31,15 +30,7 @@ class ContractService extends Model
     }
 
     /**
-     * Get the matching initial form service record, if still present.
-     */
-    public function initialFormService(): BelongsTo
-    {
-        return $this->belongsTo(InitialFormService::class);
-    }
-
-    /**
-     * Get the matching designation service record, if still present.
+     * Get the parent designation service record.
      */
     public function designationService(): BelongsTo
     {

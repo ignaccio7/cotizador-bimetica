@@ -16,7 +16,6 @@ import {
     buildDesignationBlocks,
     type DesignationPageProps,
 } from '@/lib/designations';
-import type { QuotePayload } from '@/lib/initial-forms';
 import type { ServiceItem } from '@/lib/quote-services';
 import quotesRoute from '@/routes/quotes';
 
@@ -24,37 +23,14 @@ interface DesignationEditorProps extends DesignationPageProps {
     mode: 'create' | 'edit';
 }
 
-const STATUS_BADGE: Record<QuotePayload['status'], { label: string; className: string }> = {
-    draft: {
-        label: 'Borrador',
-        className:
-            'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800',
-    },
-    formalized: {
-        label: 'Formalizado',
-        className:
-            'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800',
-    },
-    designated: {
-        label: 'Designado',
-        className:
-            'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800',
-    },
-    signed: {
-        label: 'Firmado',
-        className:
-            'bg-emerald-50 text-emerald-700 border-emerald-200 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300',
-    },
-    cancelled: {
-        label: 'Anulado',
-        className:
-            'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800',
-    },
-};
+function formatShortDate(isoDate?: string | null): string {
+    if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return '';
+    return isoDate.split('-').reverse().join('/');
+}
 
 /**
  * Editor compartido de Hoja de Designación de Proyectista.
- * Opera en modo creación (POST) o edición (PUT) según la ruta activa.
+ * Opera en modo creación (POST) o edición (PUT) estrictamente dentro de su Formulario Inicial padre.
  */
 export function DesignationEditor({
     mode,
@@ -62,7 +38,6 @@ export function DesignationEditor({
     sourceInitialForm,
     activeDesignation = null,
     eligibleServiceIds = [],
-    preselectedServiceIds = [],
     pendingServiceIds = [],
     clientParameterGroup = '',
 }: DesignationEditorProps) {
@@ -74,13 +49,16 @@ export function DesignationEditor({
     const errors = props.errors || {};
 
     const isEditing = mode === 'edit' && Boolean(activeDesignation);
-    const isLocked = quote.status === 'cancelled' || quote.status === 'signed';
-    const statusCfg = STATUS_BADGE[quote.status] || STATUS_BADGE.formalized;
+    const isLocked = quote.status === 'cancelled';
 
     const eligibleServicesCatalog: ServiceItem[] = (quote.quote_services || [])
         .filter((qs) => eligibleServiceIds.includes(qs.service_id))
         .map((qs) => qs.service)
         .filter((s): s is ServiceItem => Boolean(s));
+
+    const lockedServiceIds = (activeDesignation?.services ?? [])
+        .filter((row) => Boolean(row.contract_service))
+        .map((row) => Number(row.service_id));
 
     const clientLocationLabel = clientParameterGroup
         ? String(
@@ -90,8 +68,8 @@ export function DesignationEditor({
           )
         : '';
 
-    const projectAddress = sourceInitialForm?.project_address || quote.client?.address || '';
-    const projectCondition = sourceInitialForm?.extra_data?.project_condition || '—';
+    const projectAddress = sourceInitialForm.project_address || quote.client?.address || '';
+    const projectCondition = sourceInitialForm.extra_data?.project_condition || '—';
 
     const [selectedServiceIds, setSelectedServiceIds] = useState<number[]>(() => {
         if (isEditing && activeDesignation?.services) {
@@ -99,7 +77,7 @@ export function DesignationEditor({
                 .map((s) => Number(s.service_id))
                 .filter((id) => eligibleServiceIds.includes(id));
         }
-        return preselectedServiceIds;
+        return eligibleServiceIds;
     });
 
     const [projectTypesByService, setProjectTypesByService] = useState<Record<number, string>>(
@@ -115,29 +93,37 @@ export function DesignationEditor({
         }
     );
 
-    const [contractDate, setContractDate] = useState<string>(() => {
-        if (isEditing && activeDesignation?.contract_date) {
-            return activeDesignation.contract_date;
+    const [formDate, setFormDate] = useState<string>(() => {
+        if (isEditing && activeDesignation?.form_date) {
+            return activeDesignation.form_date;
         }
-        return sourceInitialForm?.extra_data?.contract_date ?? new Date().toLocaleDateString('en-CA');
+        return sourceInitialForm.form_date || new Date().toLocaleDateString('en-CA');
     });
 
     const [processing, setProcessing] = useState(false);
 
     const selectedBlocks = buildDesignationBlocks(
         quote,
+        sourceInitialForm,
         selectedServiceIds,
         projectTypesByService
     );
 
     const handleToggleService = (serviceId: number) => {
-        if (isLocked || !eligibleServiceIds.includes(serviceId)) return;
+        if (
+            isLocked ||
+            !eligibleServiceIds.includes(serviceId) ||
+            lockedServiceIds.includes(serviceId)
+        ) {
+            return;
+        }
         setSelectedServiceIds((prev) =>
             prev.includes(serviceId) ? prev.filter((id) => id !== serviceId) : [...prev, serviceId]
         );
     };
 
     const handleChangeProjectType = (serviceId: number, value: string) => {
+        if (isLocked || lockedServiceIds.includes(serviceId)) return;
         setProjectTypesByService((prev) => ({
             ...prev,
             [serviceId]: value,
@@ -163,7 +149,7 @@ export function DesignationEditor({
                     designation: activeDesignation.id,
                 }),
                 {
-                    contract_date: contractDate,
+                    form_date: formDate,
                     services: servicesPayload,
                 },
                 options
@@ -172,8 +158,8 @@ export function DesignationEditor({
             router.post(
                 quotesRoute.designations.store.url({ quote: quote.id }),
                 {
-                    initial_form_id: sourceInitialForm?.id ?? null,
-                    contract_date: contractDate,
+                    initial_form_id: sourceInitialForm.id,
+                    form_date: formDate,
                     services: servicesPayload,
                 },
                 options
@@ -181,21 +167,12 @@ export function DesignationEditor({
         }
     };
 
-    const existingDesignations = quote.designations ?? [];
+    const existingDesignations = sourceInitialForm.designations ?? [];
     const effectivePendingIds = isEditing ? pendingServiceIds : eligibleServiceIds;
-    const designatedServiceSet = new Set(
-        existingDesignations.flatMap((d) => (d.services ?? []).map((s) => Number(s.service_id)))
-    );
-    const formWithPending = (quote.initial_forms ?? []).find((form) =>
-        (form.services ?? []).some((s) => !designatedServiceSet.has(Number(s.service_id)))
-    );
-    const createInitialFormId =
-        formWithPending?.id ?? sourceInitialForm?.id ?? quote.initial_forms?.[0]?.id ?? null;
-
-    const backHref = sourceInitialForm
-        ? quotesRoute.initialForms.show({ quote: quote.id, initialForm: sourceInitialForm.id })
-        : quotesRoute.show({ quote: quote.id });
-
+    const backHref = quotesRoute.initialForms.show({
+        quote: quote.id,
+        initialForm: sourceInitialForm.id,
+    });
     const validationErrors = Object.values(errors).filter(Boolean);
 
     return (
@@ -218,12 +195,16 @@ export function DesignationEditor({
                                 Hoja de Designación de Proyectista
                             </h1>
                             <span
-                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${statusCfg.className}`}
+                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                                    isLocked
+                                        ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800'
+                                        : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
+                                }`}
                             >
-                                {statusCfg.label}
+                                {isLocked ? 'Anulado' : 'Activo'}
                             </span>
                             {isEditing && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300">
                                     <ClipboardCheck className="size-3" />
                                     Registrado
                                 </span>
@@ -252,9 +233,7 @@ export function DesignationEditor({
                         <QuoteContractsMenu
                             quoteId={quote.id}
                             quoteStatus={quote.status}
-                            initialForms={quote.initial_forms}
-                            designations={quote.designations}
-                            contracts={quote.contracts}
+                            initialForms={[sourceInitialForm]}
                             quoteServices={quote.quote_services}
                             currentDesignationId={activeDesignation.id}
                             variant="button"
@@ -285,6 +264,7 @@ export function DesignationEditor({
                     {existingDesignations.map((des, idx) => {
                         const isActiveTab = isEditing && activeDesignation?.id === des.id;
                         const count = (des.services ?? []).length;
+                        const dateLabel = formatShortDate(des.form_date);
 
                         return (
                             <Link
@@ -300,6 +280,15 @@ export function DesignationEditor({
                                 }`}
                             >
                                 <span>Designación #{idx + 1}</span>
+                                {dateLabel && (
+                                    <span
+                                        className={`font-mono text-[10px] ${
+                                            isActiveTab ? 'text-white/85' : 'text-muted-foreground'
+                                        }`}
+                                    >
+                                        · {dateLabel}
+                                    </span>
+                                )}
                                 {count > 0 && (
                                     <span
                                         className={`font-mono text-[10px] ${
@@ -313,24 +302,22 @@ export function DesignationEditor({
                         );
                     })}
 
-                    {effectivePendingIds.length > 0 &&
-                        createInitialFormId &&
-                        quote.status !== 'cancelled' && (
-                            <Link
-                                href={quotesRoute.initialForms.designations.create({
-                                    quote: quote.id,
-                                    initialForm: createInitialFormId,
-                                })}
-                                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                                    !isEditing
-                                        ? 'bg-secondary text-secondary-foreground shadow-2xs'
-                                        : 'border border-dashed border-indigo-500/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/10'
-                                }`}
-                            >
-                                <Plus className="size-3.5" />
-                                <span>Nueva Designación ({effectivePendingIds.length} pend.)</span>
-                            </Link>
-                        )}
+                    {effectivePendingIds.length > 0 && !isLocked && (
+                        <Link
+                            href={quotesRoute.initialForms.designations.create({
+                                quote: quote.id,
+                                initialForm: sourceInitialForm.id,
+                            })}
+                            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                                !isEditing
+                                    ? 'bg-secondary text-secondary-foreground shadow-2xs'
+                                    : 'border border-dashed border-indigo-500/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/10'
+                            }`}
+                        >
+                            <Plus className="size-3.5" />
+                            <span>Nueva Designación ({effectivePendingIds.length} pend.)</span>
+                        </Link>
+                    )}
                 </div>
             )}
 
@@ -366,16 +353,18 @@ export function DesignationEditor({
                     clientLocationLabel={clientLocationLabel}
                     projectAddress={projectAddress}
                     projectCondition={projectCondition}
-                    contractDate={contractDate}
+                    formDate={formDate}
                     selectedBlocks={selectedBlocks}
+                    lockedServiceIds={lockedServiceIds}
                     isLocked={isLocked}
-                    onChangeContractDate={setContractDate}
+                    onChangeFormDate={setFormDate}
                     onChangeProjectType={handleChangeProjectType}
                 />
 
                 <DesignationSidebar
                     eligibleServicesCatalog={eligibleServicesCatalog}
                     selectedServiceIds={selectedServiceIds}
+                    lockedServiceIds={lockedServiceIds}
                     isLocked={isLocked}
                     errorMessage={errors.services}
                     onToggleService={handleToggleService}

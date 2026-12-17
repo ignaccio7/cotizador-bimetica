@@ -7,9 +7,8 @@ import {
 } from '@/lib/quote-services';
 
 interface InitialFormSidebarProps {
-    quotedServicesCatalog: ServiceItem[];
+    eligibleServices: ServiceItem[];
     selectedServiceIds: number[];
-    closedServiceIds: number[];
     lockedServiceIds?: number[];
     selectedServiceBlocks: ServiceBlockData[];
     parameters: ParameterItem[];
@@ -28,9 +27,8 @@ interface InitialFormSidebarProps {
  * y revisar los montos globales calculados en vivo.
  */
 export function InitialFormSidebar({
-    quotedServicesCatalog,
+    eligibleServices,
     selectedServiceIds,
-    closedServiceIds,
     lockedServiceIds = [],
     selectedServiceBlocks,
     parameters,
@@ -43,10 +41,6 @@ export function InitialFormSidebar({
     onToggleService,
     onSelectAllServices,
 }: InitialFormSidebarProps) {
-    const eligibleServicesCatalog = quotedServicesCatalog.filter(
-        (s) => !closedServiceIds.includes(s.id)
-    );
-
     // Evaluar opciones informativas dinámicas de la cotización (solo si el grupo existe)
     const serviceInfoParams = serviceInfoParameterGroup
         ? parameters.filter((p) => p.group === serviceInfoParameterGroup)
@@ -92,7 +86,7 @@ export function InitialFormSidebar({
                         </div>
                     </div>
 
-                    {!isLocked && selectedServiceIds.length < eligibleServicesCatalog.length && (
+                    {!isLocked && selectedServiceIds.length < eligibleServices.length && (
                         <button
                             type="button"
                             onClick={onSelectAllServices}
@@ -104,14 +98,22 @@ export function InitialFormSidebar({
                 </div>
 
                 <div className="border-t border-border pt-4">
-                    {eligibleServicesCatalog.length > 0 ? (
-                        <QuoteServicesSelector
-                            servicesCatalog={eligibleServicesCatalog}
-                            selectedServiceIds={selectedServiceIds}
-                            lockedServiceIds={lockedServiceIds}
-                            onToggleService={onToggleService}
-                            errorMessage={errorMessage}
-                        />
+                    {eligibleServices.length > 0 ? (
+                        <div className="space-y-2">
+                            <QuoteServicesSelector
+                                servicesCatalog={eligibleServices}
+                                selectedServiceIds={selectedServiceIds}
+                                lockedServiceIds={lockedServiceIds}
+                                onToggleService={onToggleService}
+                                errorMessage={errorMessage}
+                            />
+                            {lockedServiceIds.length > 0 && (
+                                <p className="text-[11px] text-muted-foreground leading-snug">
+                                    Los servicios con candado ya tienen Hoja de Designación o
+                                    Contrato y no pueden quitarse de este formulario.
+                                </p>
+                            )}
+                        </div>
                     ) : (
                         <div className="rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
                             Todos los servicios de esta cotización ya están asignados a otros formularios iniciales.

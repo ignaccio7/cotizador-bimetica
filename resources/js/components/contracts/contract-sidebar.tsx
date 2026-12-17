@@ -4,28 +4,28 @@ import type { ServiceItem } from '@/lib/quote-services';
 interface ContractSidebarProps {
     eligibleServices: ServiceItem[];
     selectedServiceIds: number[];
-    issueDate: string;
+    formDate: string;
     isLocked?: boolean;
     onToggleService: (serviceId: number) => void;
     onSelectAllServices: () => void;
-    onChangeIssueDate: (value: string) => void;
+    onChangeFormDate: (value: string) => void;
 }
 
 /**
- * Panel lateral derecho para elegir los servicios del Formulario Inicial incluidos
- * en este contrato y la fecha de emisión/firma.
+ * Panel lateral derecho para elegir los servicios de la Hoja de Designación incluidos
+ * en este contrato y la fecha del documento.
  */
 export function ContractSidebar({
     eligibleServices,
     selectedServiceIds,
-    issueDate,
+    formDate,
     isLocked = false,
     onToggleService,
     onSelectAllServices,
-    onChangeIssueDate,
+    onChangeFormDate,
 }: ContractSidebarProps) {
     return (
-        <aside className="order-1 lg:order-2 lg:col-span-4 lg:sticky lg:top-6 space-y-4">
+        <aside className="order-1 lg:order-2 lg:col-span-4 lg:sticky lg:top-6 space-y-4 print:hidden">
             <div className="rounded-xl border border-border bg-card p-5 shadow-xs space-y-4">
                 <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
@@ -37,7 +37,7 @@ export function ContractSidebar({
                                 Servicios a Contratar
                             </h2>
                             <p className="text-[11px] text-muted-foreground">
-                                Servicios disponibles del Formulario Inicial
+                                Servicios disponibles de la Hoja de Designación
                             </p>
                         </div>
                     </div>
@@ -64,17 +64,17 @@ export function ContractSidebar({
 
             <div className="rounded-xl border border-border bg-card p-5 shadow-xs space-y-1.5">
                 <label
-                    htmlFor="contract-issue-date"
+                    htmlFor="contract-form-date"
                     className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground"
                 >
-                    Fecha de Emisión / Firma
+                    Fecha del Contrato
                 </label>
                 <input
-                    id="contract-issue-date"
+                    id="contract-form-date"
                     type="date"
-                    value={issueDate}
+                    value={formDate}
                     disabled={isLocked}
-                    onChange={(e) => onChangeIssueDate(e.target.value)}
+                    onChange={(e) => onChangeFormDate(e.target.value)}
                     className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground"
                 />
             </div>

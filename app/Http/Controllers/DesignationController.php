@@ -6,7 +6,6 @@ use App\Http\Requests\StoreDesignationRequest;
 use App\Http\Requests\UpdateDesignationRequest;
 use App\Models\Designation;
 use App\Models\InitialForm;
-use App\Models\InitialFormService;
 use App\Models\Quote;
 use App\Models\Setting;
 use Illuminate\Http\RedirectResponse;
@@ -18,50 +17,41 @@ use Inertia\Response;
 class DesignationController extends Controller
 {
     /**
-     * Show the form for creating a new Designation sheet from a quote's formalized services.
+     * Show the form for creating a new Designation sheet scoped to one Initial Form.
      */
     public function create(Quote $quote, InitialForm $initialForm, Request $request): Response|RedirectResponse
     {
         $this->authorizeQuoteAccess($quote, $request);
         abort_if((int) $initialForm->quote_id !== (int) $quote->id, 404);
 
-        $this->loadQuoteContext($quote);
-
         if ($quote->status === 'cancelled') {
             return to_route('quotes.show', ['quote' => $quote->id])
                 ->with('error', 'No se puede generar una Hoja de Designación para una cotización anulada.');
         }
 
-        $sourceInitialForm = $quote->initialForms->firstWhere('id', $initialForm->id) ?? $initialForm;
+        $this->loadDesignationContext($quote, $initialForm);
 
-        $formalizedServiceIds = $this->extractServiceIds($quote->initialForms);
-        $closedServiceIds = $this->extractServiceIds($quote->designations);
-        $eligibleServiceIds = array_values(array_diff($formalizedServiceIds, $closedServiceIds));
+        $formServiceIds = $this->extractFormServiceIds($initialForm);
+        $alreadyDesignatedIds = $this->extractDesignationServiceIds($initialForm->designations);
+        $eligibleServiceIds = array_values(array_diff($formServiceIds, $alreadyDesignatedIds));
 
         if ($eligibleServiceIds === []) {
             return to_route('quotes.initial-forms.show', [
                 'quote' => $quote->id,
-                'initialForm' => $sourceInitialForm->id,
-            ])->with('error', 'Todos los servicios formalizados de esta cotización ya cuentan con Hoja de Designación.');
+                'initialForm' => $initialForm->id,
+            ])->with('error', 'Todos los servicios de este Formulario Inicial ya cuentan con Hoja de Designación.');
         }
-
-        $sourceServiceIds = $sourceInitialForm->services
-            ->pluck('service_id')
-            ->map(fn ($id) => (int) $id)
-            ->all();
-        $preselectedServiceIds = array_values(array_intersect($sourceServiceIds, $eligibleServiceIds));
 
         return Inertia::render('designations/create', [
             'quote' => $quote,
-            'sourceInitialForm' => $sourceInitialForm,
+            'sourceInitialForm' => $initialForm,
             'eligibleServiceIds' => $eligibleServiceIds,
-            'preselectedServiceIds' => $preselectedServiceIds,
             'clientParameterGroup' => $this->resolveClientParameterGroup($quote),
         ]);
     }
 
     /**
-     * Store a newly created Designation sheet for the specified quote.
+     * Store a newly created Designation sheet under its parent Initial Form.
      */
     public function store(StoreDesignationRequest $request, Quote $quote): RedirectResponse
     {
@@ -70,19 +60,19 @@ class DesignationController extends Controller
         }
 
         $validated = $request->validated();
-        $serviceRows = $this->buildServiceRows($quote, $validated['services']);
+        $initialForm = InitialForm::where('id', $validated['initial_form_id'])
+            ->where('quote_id', $quote->id)
+            ->firstOrFail();
 
-        $designation = DB::transaction(function () use ($quote, $validated, $serviceRows) {
-            $created = $quote->designations()->create([
-                'initial_form_id' => $validated['initial_form_id'] ?? null,
-                'contract_date' => $validated['contract_date'],
+        $serviceRows = $this->buildServiceRows($initialForm, $validated['services']);
+
+        $designation = DB::transaction(function () use ($quote, $initialForm, $validated, $serviceRows) {
+            $created = $initialForm->designations()->create([
+                'form_date' => $validated['form_date'],
             ]);
 
             $created->services()->createMany($serviceRows);
-
-            if ($quote->status === 'formalized') {
-                $quote->update(['status' => 'designated']);
-            }
+            $quote->syncWorkflowStatus();
 
             return $created;
         });
@@ -94,34 +84,32 @@ class DesignationController extends Controller
     }
 
     /**
-     * Display (view, edit or print) an existing Designation sheet for the specified quote.
+     * Display (view, edit or print) an existing Designation sheet within its parent Initial Form.
      */
     public function show(Quote $quote, Designation $designation, Request $request): Response
     {
         $this->authorizeQuoteAccess($quote, $request);
-        abort_if((int) $designation->quote_id !== (int) $quote->id, 404);
+        $designation->loadMissing('initialForm');
+        abort_if((int) $designation->initialForm?->quote_id !== (int) $quote->id, 404);
 
-        $this->loadQuoteContext($quote);
+        $sourceInitialForm = $designation->initialForm;
+        $this->loadDesignationContext($quote, $sourceInitialForm);
 
-        $activeDesignation = $quote->designations->firstWhere('id', $designation->id) ?? $designation;
+        $activeDesignation = $sourceInitialForm->designations->firstWhere('id', $designation->id) ?? $designation;
 
-        $formalizedServiceIds = $this->extractServiceIds($quote->initialForms);
-        $allClosedIds = $this->extractServiceIds($quote->designations);
-        $closedInOtherDesignations = $this->extractServiceIds(
-            $quote->designations->where('id', '!=', $activeDesignation->id)
+        $formServiceIds = $this->extractFormServiceIds($sourceInitialForm);
+        $allDesignatedInForm = $this->extractDesignationServiceIds($sourceInitialForm->designations);
+        $designatedInOther = $this->extractDesignationServiceIds(
+            $sourceInitialForm->designations->where('id', '!=', $activeDesignation->id)
         );
 
-        $eligibleServiceIds = array_values(array_diff($formalizedServiceIds, $closedInOtherDesignations));
-        $pendingServiceIds = array_values(array_diff($formalizedServiceIds, $allClosedIds));
-
-        $sourceInitialForm = $activeDesignation->initial_form_id
-            ? $quote->initialForms->firstWhere('id', $activeDesignation->initial_form_id)
-            : $quote->initialForms->first();
+        $eligibleServiceIds = array_values(array_diff($formServiceIds, $designatedInOther));
+        $pendingServiceIds = array_values(array_diff($formServiceIds, $allDesignatedInForm));
 
         return Inertia::render('designations/show', [
             'quote' => $quote,
-            'activeDesignation' => $activeDesignation,
             'sourceInitialForm' => $sourceInitialForm,
+            'activeDesignation' => $activeDesignation,
             'eligibleServiceIds' => $eligibleServiceIds,
             'pendingServiceIds' => $pendingServiceIds,
             'clientParameterGroup' => $this->resolveClientParameterGroup($quote),
@@ -129,26 +117,26 @@ class DesignationController extends Controller
     }
 
     /**
-     * Update an existing Designation sheet for the specified quote.
+     * Update an existing Designation sheet preserving service IDs linked to Contracts.
      */
     public function update(UpdateDesignationRequest $request, Quote $quote, Designation $designation): RedirectResponse
     {
-        abort_if((int) $designation->quote_id !== (int) $quote->id, 404);
+        $designation->loadMissing('initialForm');
+        abort_if((int) $designation->initialForm?->quote_id !== (int) $quote->id, 404);
 
-        if (in_array($quote->status, ['cancelled', 'signed'], true)) {
-            return back()->with('error', 'No se puede modificar esta Hoja de Designación porque la cotización está firmada o anulada.');
+        if ($quote->status === 'cancelled') {
+            return back()->with('error', 'No se puede modificar esta Hoja de Designación porque la cotización está anulada.');
         }
 
         $validated = $request->validated();
-        $serviceRows = $this->buildServiceRows($quote, $validated['services']);
+        $serviceRows = $this->buildServiceRows($designation->initialForm, $validated['services']);
 
         DB::transaction(function () use ($designation, $validated, $serviceRows) {
             $designation->update([
-                'contract_date' => $validated['contract_date'],
+                'form_date' => $validated['form_date'],
             ]);
 
-            $designation->services()->delete();
-            $designation->services()->createMany($serviceRows);
+            $this->syncServices($designation, $serviceRows);
         });
 
         return to_route('quotes.designations.show', [
@@ -165,16 +153,16 @@ class DesignationController extends Controller
         $user = $request->user();
 
         abort_if(
-            !$user || (!$user->isAdmin() && $quote->seller_id !== $user->id),
+            ! $user || (! $user->isAdmin() && $quote->seller_id !== $user->id),
             403,
             'No tienes permiso para acceder a la Hoja de Designación de esta cotización.'
         );
     }
 
     /**
-     * Load all relations needed to render the Designation screen.
+     * Load only the quote metadata and the parent Initial Form's linear subtree.
      */
-    protected function loadQuoteContext(Quote $quote): void
+    protected function loadDesignationContext(Quote $quote, InitialForm $initialForm): void
     {
         $quote->load([
             'client',
@@ -182,22 +170,21 @@ class DesignationController extends Controller
             'floorGroups.floors',
             'quoteServices.service:id,name,category,description',
             'quoteServices.floorGroup:id,table_name',
-            'initialForms' => function ($query) {
-                $query->with('services')->orderBy('id', 'asc');
-            },
+        ]);
+
+        $initialForm->load([
+            'services',
             'designations' => function ($query) {
-                $query->with('services')->orderBy('id', 'asc');
-            },
-            'contracts' => function ($query) {
-                $query->select([
-                    'contracts.id',
-                    'contracts.initial_form_id',
-                    'contracts.designation_id',
-                    'contracts.contract_number',
-                    'contracts.issue_date',
-                ])
-                    ->orderBy('contracts.id', 'asc')
-                    ->with('services:id,contract_id,service_id');
+                $query->select(['id', 'initial_form_id', 'form_date'])
+                    ->orderBy('id', 'asc')
+                    ->with([
+                        'services.contractService:id,designation_service_id,contract_id,service_id',
+                        'contracts' => function ($conQuery) {
+                            $conQuery->select(['id', 'designation_id', 'contract_number', 'form_date'])
+                                ->orderBy('id', 'asc')
+                                ->with('services:id,contract_id,service_id');
+                        },
+                    ]);
             },
         ]);
     }
@@ -215,47 +202,84 @@ class DesignationController extends Controller
     }
 
     /**
-     * Build persistence rows for designation_services cross-referencing quote and initial form services.
+     * Build persistence rows for designation_services directly from the parent Initial Form's services.
      *
      * @param  list<array<string, mixed>>  $services
      * @return list<array<string, mixed>>
      */
-    protected function buildServiceRows(Quote $quote, array $services): array
+    protected function buildServiceRows(InitialForm $initialForm, array $services): array
     {
-        $quoteServicesByServiceId = $quote->quoteServices()->get()->keyBy('service_id');
-        $initialFormServicesByServiceId = InitialFormService::whereHas('initialForm', function ($query) use ($quote) {
-            $query->where('quote_id', $quote->id);
-        })
-            ->get()
-            ->keyBy('service_id');
+        $ifsByServiceId = $initialForm->services()->get()->keyBy('service_id');
 
-        $serviceRows = [];
+        $rows = [];
         foreach ($services as $item) {
             $serviceId = (int) $item['service_id'];
-            $qs = $quoteServicesByServiceId->get($serviceId);
-            $ifs = $initialFormServicesByServiceId->get($serviceId);
+            $ifs = $ifsByServiceId->get($serviceId);
 
-            $serviceRows[] = [
-                'quote_service_id' => $qs?->id,
-                'initial_form_service_id' => $ifs?->id,
+            $rows[] = [
+                'initial_form_service_id' => $ifs->id,
                 'service_id' => $serviceId,
                 'project_type' => trim((string) $item['project_type']),
             ];
         }
 
-        return $serviceRows;
+        return $rows;
     }
 
     /**
-     * Extract unique service IDs across a collection of InitialForm or Designation records.
+     * Update existing DesignationService rows in place to preserve Contract links,
+     * insert newly added services, and delete unchecked services without a Contract.
      *
-     * @param  \Illuminate\Support\Collection<int, mixed>  $records
+     * @param  list<array<string, mixed>>  $serviceRows
+     */
+    protected function syncServices(Designation $designation, array $serviceRows): void
+    {
+        $existingByServiceId = $designation->services()->get()->keyBy('service_id');
+        $incomingServiceIds = [];
+
+        foreach ($serviceRows as $row) {
+            $serviceId = (int) $row['service_id'];
+            $incomingServiceIds[] = $serviceId;
+            $existing = $existingByServiceId->get($serviceId);
+
+            if ($existing) {
+                $existing->update($row);
+            } else {
+                $designation->services()->create($row);
+            }
+        }
+
+        $designation->services()
+            ->whereNotIn('service_id', $incomingServiceIds)
+            ->doesntHave('contractService')
+            ->delete();
+    }
+
+    /**
+     * Extract unique service IDs belonging to a single Initial Form.
+     *
      * @return list<int>
      */
-    protected function extractServiceIds($records): array
+    protected function extractFormServiceIds(InitialForm $initialForm): array
     {
-        return $records
-            ->flatMap(fn ($record) => $record->services->pluck('service_id'))
+        return $initialForm->services
+            ->pluck('service_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Extract unique service IDs across a collection of Designation records.
+     *
+     * @param  \Illuminate\Support\Collection<int, Designation>  $designations
+     * @return list<int>
+     */
+    protected function extractDesignationServiceIds($designations): array
+    {
+        return $designations
+            ->flatMap(fn (Designation $des) => $des->services->pluck('service_id'))
             ->map(fn ($id) => (int) $id)
             ->unique()
             ->values()

@@ -1,7 +1,8 @@
 import { Link } from '@inertiajs/react';
 import { ChevronDown, FileSignature, FileText, Plus } from 'lucide-react';
-import type { QuoteDesignationSummary } from '@/components/quotes/quote-designations-menu';
 import type {
+    QuoteContractSummary,
+    QuoteDesignationSummary,
     QuoteInitialFormSummary,
     QuoteServiceNameSummary,
 } from '@/components/quotes/quote-initial-forms-menu';
@@ -15,86 +16,82 @@ import {
 } from '@/components/ui/dropdown-menu';
 import quotesRoute from '@/routes/quotes';
 
-export interface QuoteContractServiceSummary {
-    id: number;
-    contract_id: number;
-    service_id: number;
-}
-
-export interface QuoteContractSummary {
-    id: number;
-    initial_form_id: number;
-    designation_id?: number | null;
-    contract_number: string;
-    issue_date?: string;
-    services?: QuoteContractServiceSummary[];
-}
+export type { QuoteContractSummary };
 
 interface QuoteContractsMenuProps {
     quoteId: number;
     quoteStatus: 'draft' | 'formalized' | 'designated' | 'signed' | 'cancelled';
     initialForms?: Array<
-        | Pick<QuoteInitialFormSummary, 'id' | 'services'>
-        | { id: number; services?: Array<{ service_id: number }> }
+        | Pick<QuoteInitialFormSummary, 'id' | 'designations'>
+        | {
+              id: number;
+              designations?: QuoteDesignationSummary[];
+          }
     >;
-    designations?: QuoteDesignationSummary[];
-    contracts?: QuoteContractSummary[];
     quoteServices?: QuoteServiceNameSummary[];
     currentDesignationId?: number | null;
     variant?: 'icon' | 'button';
 }
 
+function formatShortDate(isoDate?: string | null): string {
+    if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return '';
+    return isoDate.split('-').reverse().join('/');
+}
+
 /**
- * Menú reutilizable de Contratos de una cotización (aparece únicamente cuando
- * existe al menos una Hoja de Designación y la cotización no está anulada).
+ * Menú reutilizable de Contratos derivados del árbol `initialForms -> designations -> contracts`.
+ * Solo aparece cuando existe al menos una Hoja de Designación y cuenta servicios pendientes
+ * estrictamente dentro de cada Designación.
  */
 export function QuoteContractsMenu({
     quoteId,
     quoteStatus,
     initialForms = [],
-    designations = [],
-    contracts = [],
     quoteServices = [],
     currentDesignationId = null,
     variant = 'icon',
 }: QuoteContractsMenuProps) {
-    if (quoteStatus === 'cancelled' || designations.length === 0) {
+    const allDesignations = initialForms.flatMap((form) => form.designations ?? []);
+
+    if (quoteStatus === 'cancelled' || allDesignations.length === 0) {
         return null;
     }
 
-    const formalizedServiceIds = new Set<number>();
-    initialForms.forEach((form) => {
-        (form.services ?? []).forEach((s) => formalizedServiceIds.add(Number(s.service_id)));
-    });
+    const scopedDesignations = currentDesignationId
+        ? allDesignations.filter((des) => des.id === currentDesignationId)
+        : allDesignations;
 
-    const contractedServiceIds = new Set<number>();
-    contracts.forEach((contract) => {
-        (contract.services ?? []).forEach((s) => contractedServiceIds.add(Number(s.service_id)));
-    });
+    const contracts = scopedDesignations.flatMap((des) => des.contracts ?? []);
 
-    let pendingCount = 0;
-    formalizedServiceIds.forEach((id) => {
-        if (!contractedServiceIds.has(id)) {
-            pendingCount += 1;
-        }
-    });
+    const pendingDesignations = scopedDesignations
+        .map((des) => {
+            const contractedInDes = new Set<number>(
+                (des.contracts ?? []).flatMap((contract) =>
+                    (contract.services ?? []).map((s) => Number(s.service_id))
+                )
+            );
+            const pendingInDes = (des.services ?? []).filter(
+                (s) => !contractedInDes.has(Number(s.service_id))
+            ).length;
 
-    const designationWithPending = designations.find((des) =>
-        (des.services ?? []).some((s) => !contractedServiceIds.has(Number(s.service_id)))
-    );
-    const targetDesignationId =
-        currentDesignationId ?? designationWithPending?.id ?? designations[0]?.id ?? null;
+            return {
+                designationId: des.id,
+                designationNumber: allDesignations.findIndex((d) => d.id === des.id) + 1,
+                pendingCount: pendingInDes,
+            };
+        })
+        .filter((item) => item.pendingCount > 0);
 
-    if (contracts.length === 0) {
-        if (pendingCount === 0 || !targetDesignationId) {
-            return null;
-        }
+    if (contracts.length === 0 && pendingDesignations.length === 0) {
+        return null;
+    }
 
+    if (contracts.length === 0 && pendingDesignations.length === 1) {
         return (
             <Link
                 href={quotesRoute.designations.contracts.create({
                     quote: quoteId,
-                    designation: targetDesignationId,
+                    designation: pendingDesignations[0].designationId,
                 })}
                 className={
                     variant === 'icon'
@@ -159,72 +156,84 @@ export function QuoteContractsMenu({
 
                 <DropdownMenuSeparator />
 
-                <div className="flex flex-col gap-0.5 max-h-64 overflow-y-auto">
-                    {contracts.map((contract, index) => {
-                        const assignedServices = contract.services ?? [];
+                {contracts.length > 0 && (
+                    <div className="flex flex-col gap-0.5 max-h-64 overflow-y-auto">
+                        {contracts.map((contract, index) => {
+                            const assignedServices = contract.services ?? [];
+                            const dateLabel = formatShortDate(contract.form_date);
 
-                        return (
-                            <DropdownMenuItem
-                                key={contract.id}
-                                asChild
-                                className="p-0 focus:bg-emerald-50 dark:focus:bg-emerald-950/30"
-                            >
-                                <Link
-                                    href={quotesRoute.contracts.show({
-                                        quote: quoteId,
-                                        contract: contract.id,
-                                    })}
-                                    className="flex w-full flex-col gap-1 rounded-sm px-2.5 py-2 cursor-pointer"
+                            return (
+                                <DropdownMenuItem
+                                    key={contract.id}
+                                    asChild
+                                    className="p-0 focus:bg-emerald-50 dark:focus:bg-emerald-950/30"
                                 >
-                                    <div className="flex items-center justify-between gap-2 text-xs font-semibold text-foreground">
-                                        <span className="inline-flex items-center gap-1.5">
-                                            <FileText className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-                                            <span>Contrato #{index + 1}</span>
-                                        </span>
-                                        <span className="font-mono text-[10px] text-muted-foreground">
-                                            {contract.contract_number}
-                                        </span>
-                                    </div>
-
-                                    {assignedServices.length > 0 && (
-                                        <div className="flex flex-wrap gap-1 pl-5">
-                                            {assignedServices.map((srv) => (
-                                                <span
-                                                    key={srv.id}
-                                                    className="inline-flex items-center rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-foreground/85 truncate max-w-[200px]"
-                                                >
-                                                    {serviceNameById.get(srv.service_id) ??
-                                                        `Servicio #${srv.service_id}`}
-                                                </span>
-                                            ))}
+                                    <Link
+                                        href={quotesRoute.contracts.show({
+                                            quote: quoteId,
+                                            contract: contract.id,
+                                        })}
+                                        className="flex w-full flex-col gap-1 rounded-sm px-2.5 py-2 cursor-pointer"
+                                    >
+                                        <div className="flex items-center justify-between gap-2 text-xs font-semibold text-foreground">
+                                            <span className="inline-flex items-center gap-1.5">
+                                                <FileText className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                                                <span>Contrato #{index + 1}</span>
+                                            </span>
+                                            <span className="font-mono text-[10px] text-muted-foreground">
+                                                {contract.contract_number}
+                                                {dateLabel ? ` · ${dateLabel}` : ''}
+                                            </span>
                                         </div>
-                                    )}
-                                </Link>
-                            </DropdownMenuItem>
-                        );
-                    })}
-                </div>
 
-                {pendingCount > 0 && targetDesignationId && (
+                                        {assignedServices.length > 0 && (
+                                            <div className="flex flex-wrap gap-1 pl-5">
+                                                {assignedServices.map((srv) => (
+                                                    <span
+                                                        key={srv.id}
+                                                        className="inline-flex items-center rounded bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-foreground/85 truncate max-w-[200px]"
+                                                    >
+                                                        {serviceNameById.get(srv.service_id) ??
+                                                            `Servicio #${srv.service_id}`}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </Link>
+                                </DropdownMenuItem>
+                            );
+                        })}
+                    </div>
+                )}
+
+                {pendingDesignations.length > 0 && (
                     <>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem asChild className="p-0">
-                            <Link
-                                href={quotesRoute.designations.contracts.create({
-                                    quote: quoteId,
-                                    designation: targetDesignationId,
-                                })}
-                                className="flex w-full items-center justify-between gap-2 rounded-sm px-2.5 py-2 text-xs font-semibold text-primary hover:bg-primary/10 cursor-pointer"
-                            >
-                                <span className="inline-flex items-center gap-1.5">
-                                    <Plus className="size-3.5" />
-                                    Nuevo Contrato
-                                </span>
-                                <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
-                                    {pendingCount} pend.
-                                </span>
-                            </Link>
-                        </DropdownMenuItem>
+                        {contracts.length > 0 && <DropdownMenuSeparator />}
+                        <div className="flex flex-col gap-0.5">
+                            {pendingDesignations.map((item) => (
+                                <DropdownMenuItem key={item.designationId} asChild className="p-0">
+                                    <Link
+                                        href={quotesRoute.designations.contracts.create({
+                                            quote: quoteId,
+                                            designation: item.designationId,
+                                        })}
+                                        className="flex w-full items-center justify-between gap-2 rounded-sm px-2.5 py-2 text-xs font-semibold text-primary hover:bg-primary/10 cursor-pointer"
+                                    >
+                                        <span className="inline-flex items-center gap-1.5">
+                                            <Plus className="size-3.5" />
+                                            <span>
+                                                {allDesignations.length > 1 && !currentDesignationId
+                                                    ? `Nuevo Contrato (Desig. #${item.designationNumber})`
+                                                    : 'Nuevo Contrato'}
+                                            </span>
+                                        </span>
+                                        <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                                            {item.pendingCount} pend.
+                                        </span>
+                                    </Link>
+                                </DropdownMenuItem>
+                            ))}
+                        </div>
                     </>
                 )}
             </DropdownMenuContent>

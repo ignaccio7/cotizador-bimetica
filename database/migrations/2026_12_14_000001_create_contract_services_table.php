@@ -14,8 +14,7 @@ return new class extends Migration
         Schema::create('contract_services', function (Blueprint $table) {
             $table->id();
             $table->foreignId('contract_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('initial_form_service_id')->nullable()->constrained()->nullOnDelete();
-            $table->foreignId('designation_service_id')->nullable()->constrained()->nullOnDelete();
+            $table->foreignId('designation_service_id')->constrained()->cascadeOnDelete();
             $table->foreignId('service_id')->constrained()->cascadeOnDelete();
             $table->timestamps();
 

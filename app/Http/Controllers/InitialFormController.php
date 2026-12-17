@@ -82,11 +82,7 @@ class InitialFormController extends Controller
         $initialForm = DB::transaction(function () use ($quote, $data, $validated) {
             $form = $quote->initialForms()->create($data['header']);
             $form->services()->createMany($data['services']);
-
-            if ($quote->status === 'draft') {
-                $quote->update(['status' => 'formalized']);
-            }
-
+            $quote->syncWorkflowStatus();
             $this->syncClientCi($quote, $validated);
 
             return $form;
@@ -103,8 +99,8 @@ class InitialFormController extends Controller
     {
         abort_if((int) $initialForm->quote_id !== (int) $quote->id, 404);
 
-        if ($quote->status === 'cancelled' || $initialForm->contracts()->exists()) {
-            return back()->with('error', 'No se puede modificar este Formulario Inicial porque la cotización está anulada o ya tiene contrato generado.');
+        if ($quote->status === 'cancelled') {
+            return back()->with('error', 'No se puede modificar este Formulario Inicial porque la cotización está anulada.');
         }
 
         $validated = $request->validated();
@@ -156,14 +152,16 @@ class InitialFormController extends Controller
             'quoteServices.floorGroup:id,table_name',
             'initialForms' => function ($query) {
                 $query->with([
-                    'services.designationService:id,initial_form_service_id,designation_id',
-                    'contracts:id,initial_form_id',
+                    'services.designationService' => function ($dsQuery) {
+                        $dsQuery->select(['id', 'initial_form_service_id', 'designation_id', 'service_id'])
+                            ->with('contractService:id,designation_service_id,contract_id,service_id');
+                    },
+                    'designations' => function ($desQuery) {
+                        $desQuery->select(['id', 'initial_form_id', 'form_date'])
+                            ->orderBy('id', 'asc')
+                            ->with('services:id,designation_id,service_id,project_type');
+                    },
                 ])->orderBy('id', 'asc');
-            },
-            'designations' => function ($query) {
-                $query->select(['id', 'quote_id', 'initial_form_id', 'contract_date'])
-                    ->orderBy('id', 'asc')
-                    ->with('services:id,designation_id,service_id,project_type');
             },
         ]);
     }
@@ -345,12 +343,12 @@ class InitialFormController extends Controller
         return [
             'header' => [
                 'project_address' => trim((string) $validated['project_address']),
+                'form_date' => $validated['form_date'],
                 'discount_applied' => $globalDiscount,
                 'agreed_amount' => $totalAgreed,
                 'extra_data' => [
                     'advertising_channel' => $validated['advertising_channel'],
                     'attention_type' => $validated['attention_type'],
-                    'contract_date' => $validated['contract_date'],
                     'project_condition' => $validated['project_condition'],
                     'real_amount' => $totalReal,
                 ],

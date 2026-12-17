@@ -7,10 +7,11 @@ interface DesignationSheetProps {
     clientLocationLabel: string;
     projectAddress: string;
     projectCondition: string;
-    contractDate: string;
+    formDate: string;
     selectedBlocks: DesignationBlockData[];
+    lockedServiceIds?: number[];
     isLocked: boolean;
-    onChangeContractDate: (value: string) => void;
+    onChangeFormDate: (value: string) => void;
     onChangeProjectType: (serviceId: number, value: string) => void;
 }
 
@@ -22,10 +23,11 @@ export function DesignationSheet({
     clientLocationLabel,
     projectAddress,
     projectCondition,
-    contractDate,
+    formDate,
     selectedBlocks,
+    lockedServiceIds = [],
     isLocked,
-    onChangeContractDate,
+    onChangeFormDate,
     onChangeProjectType,
 }: DesignationSheetProps) {
     return (
@@ -109,6 +111,7 @@ export function DesignationSheet({
                                 block={block}
                                 index={idx}
                                 isLocked={isLocked}
+                                isRowLocked={lockedServiceIds.includes(block.qs.service_id)}
                                 onChangeProjectType={onChangeProjectType}
                             />
                         ))
@@ -131,19 +134,19 @@ export function DesignationSheet({
 
                     <tr>
                         <td className="px-2.5 py-1.5 font-black uppercase border border-black bg-gray-50 align-middle">
-                            FECHA DE CONTRATO
+                            FECHA DE DESIGNACIÓN
                         </td>
                         <td colSpan={3} className="px-2.5 py-1 border border-black text-center align-middle">
                             <input
                                 type="date"
-                                value={contractDate}
-                                onChange={(e) => onChangeContractDate(e.target.value)}
+                                value={formDate}
+                                onChange={(e) => onChangeFormDate(e.target.value)}
                                 disabled={isLocked}
                                 className="font-mono font-semibold text-center text-[11px] text-black bg-amber-50/70 border border-dashed border-gray-400 rounded px-3 py-1 focus:outline-none focus:border-[#003e65] print:hidden"
                             />
                             <span className="hidden print:block font-mono font-semibold text-center text-[11px]">
-                                {contractDate
-                                    ? contractDate.split('-').reverse().join('/')
+                                {formDate
+                                    ? formDate.split('-').reverse().join('/')
                                     : '—'}
                             </span>
                         </td>

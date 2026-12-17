@@ -4,6 +4,7 @@ import type { ServiceItem } from '@/lib/quote-services';
 interface DesignationSidebarProps {
     eligibleServicesCatalog: ServiceItem[];
     selectedServiceIds: number[];
+    lockedServiceIds?: number[];
     isLocked: boolean;
     errorMessage?: string;
     onToggleService: (serviceId: number) => void;
@@ -11,12 +12,13 @@ interface DesignationSidebarProps {
 }
 
 /**
- * Panel lateral derecho para seleccionar qué servicios formalizados de la cotización
+ * Panel lateral derecho para seleccionar qué servicios del Formulario Inicial
  * entran en esta Hoja de Designación de Proyectista.
  */
 export function DesignationSidebar({
     eligibleServicesCatalog,
     selectedServiceIds,
+    lockedServiceIds = [],
     isLocked,
     errorMessage,
     onToggleService,
@@ -53,15 +55,24 @@ export function DesignationSidebar({
 
                 <div className="border-t border-border pt-4">
                     {eligibleServicesCatalog.length > 0 ? (
-                        <QuoteServicesSelector
-                            servicesCatalog={eligibleServicesCatalog}
-                            selectedServiceIds={selectedServiceIds}
-                            onToggleService={onToggleService}
-                            errorMessage={errorMessage}
-                        />
+                        <div className="space-y-2">
+                            <QuoteServicesSelector
+                                servicesCatalog={eligibleServicesCatalog}
+                                selectedServiceIds={selectedServiceIds}
+                                lockedServiceIds={lockedServiceIds}
+                                onToggleService={onToggleService}
+                                errorMessage={errorMessage}
+                            />
+                            {lockedServiceIds.length > 0 && (
+                                <p className="text-[11px] text-muted-foreground leading-snug">
+                                    Los servicios con candado ya tienen Contrato emitido y no pueden
+                                    quitarse ni modificarse.
+                                </p>
+                            )}
+                        </div>
                     ) : (
                         <div className="rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
-                            No hay servicios pendientes de designación en esta cotización.
+                            No hay servicios pendientes de designación en este Formulario Inicial.
                         </div>
                     )}
                 </div>

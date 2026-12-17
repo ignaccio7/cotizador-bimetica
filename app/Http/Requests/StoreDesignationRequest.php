@@ -4,7 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\Designation;
 use App\Models\DesignationService;
-use App\Models\InitialFormService;
+use App\Models\InitialForm;
 use App\Models\Quote;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -26,6 +26,60 @@ class StoreDesignationRequest extends FormRequest
     }
 
     /**
+     * Resolve the parent Initial Form scoped to the current quote.
+     */
+    protected function resolveInitialForm(): ?InitialForm
+    {
+        /** @var Quote|null $quote */
+        $quote = $this->route('quote');
+        $initialFormId = (int) $this->input('initial_form_id');
+
+        if (! $quote || $initialFormId <= 0) {
+            return null;
+        }
+
+        return InitialForm::where('id', $initialFormId)
+            ->where('quote_id', $quote->id)
+            ->first();
+    }
+
+    /**
+     * Compute the service IDs eligible to be assigned inside the parent Initial Form.
+     *
+     * @return list<int>
+     */
+    protected function resolveEligibleServiceIds(?InitialForm $initialForm, ?Designation $excludeDesignation = null): array
+    {
+        if (! $initialForm) {
+            return [];
+        }
+
+        $formServiceIds = $initialForm->services()
+            ->pluck('service_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        // 1. Obtener los IDs de las otras Designaciones de este mismo Formulario Inicial
+        $designationsQuery = $initialForm->designations();
+        if ($excludeDesignation instanceof Designation) {
+            $designationsQuery->where('id', '!=', $excludeDesignation->id);
+        }
+        $otherDesignationIds = $designationsQuery->pluck('id');
+
+        // 2. Obtener qué servicios ya están ocupados en esas otras Designaciones
+        $alreadyDesignatedIds = DesignationService::whereIn('designation_id', $otherDesignationIds)
+            ->pluck('service_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        return array_values(array_diff($formServiceIds, $alreadyDesignatedIds));
+    }
+
+    /**
      * Get the validation rules that apply to the request.
      *
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
@@ -34,40 +88,16 @@ class StoreDesignationRequest extends FormRequest
     {
         /** @var Quote|null $quote */
         $quote = $this->route('quote');
-        /** @var Designation|null $currentDesignation */
-        $currentDesignation = $this->route('designation');
-
-        $eligibleServiceIds = [];
-        if ($quote) {
-            $formalizedServiceIds = InitialFormService::whereHas('initialForm', function ($query) use ($quote) {
-                $query->where('quote_id', $quote->id);
-            })
-                ->pluck('service_id')
-                ->map(fn ($id) => (int) $id)
-                ->unique()
-                ->values()
-                ->all();
-
-            $alreadyDesignatedIds = DesignationService::whereHas('designation', function ($query) use ($quote, $currentDesignation) {
-                $query->where('quote_id', $quote->id)
-                    ->when($currentDesignation instanceof Designation, fn ($inner) => $inner->where('id', '!=', $currentDesignation->id));
-            })
-                ->pluck('service_id')
-                ->map(fn ($id) => (int) $id)
-                ->unique()
-                ->values()
-                ->all();
-
-            $eligibleServiceIds = array_values(array_diff($formalizedServiceIds, $alreadyDesignatedIds));
-        }
+        $initialForm = $this->resolveInitialForm();
+        $eligibleServiceIds = $this->resolveEligibleServiceIds($initialForm);
 
         return [
             'initial_form_id' => [
-                'nullable',
+                'required',
                 'integer',
-                $quote ? Rule::exists('initial_forms', 'id')->where('quote_id', $quote->id) : 'nullable',
+                $quote ? Rule::exists('initial_forms', 'id')->where('quote_id', $quote->id) : 'required',
             ],
-            'contract_date' => ['required', 'date'],
+            'form_date' => ['required', 'date'],
             'services' => ['required', 'array', 'min:1'],
             'services.*.service_id' => ['required', 'integer', 'distinct', Rule::in($eligibleServiceIds)],
             'services.*.project_type' => ['required', 'string', 'max:255'],
@@ -82,8 +112,8 @@ class StoreDesignationRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'initial_form_id' => 'formulario inicial de origen',
-            'contract_date' => 'fecha de contrato',
+            'initial_form_id' => 'formulario inicial',
+            'form_date' => 'fecha de designación',
             'services' => 'servicios designados',
             'services.*.service_id' => 'servicio',
             'services.*.project_type' => 'tipo de proyecto',
@@ -98,12 +128,15 @@ class StoreDesignationRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'initial_form_id.required' => 'Debes indicar el Formulario Inicial de origen.',
+            'initial_form_id.exists' => 'El Formulario Inicial indicado no pertenece a esta cotización.',
             'services.required' => 'Debes seleccionar al menos un servicio para la Hoja de Designación.',
             'services.min' => 'Debes seleccionar al menos un servicio para la Hoja de Designación.',
-            'services.*.service_id.in' => 'Uno de los servicios no está formalizado en un Formulario Inicial o ya fue incluido en otra Hoja de Designación.',
+            'services.*.service_id.in' => 'Uno de los servicios no pertenece a este Formulario Inicial o ya está asignado a otra Hoja de Designación.',
             'services.*.service_id.distinct' => 'No puedes repetir el mismo servicio en la Hoja de Designación.',
             'services.*.project_type.required' => 'Debes indicar el tipo de proyecto para cada servicio designado.',
-            'contract_date.required' => 'La fecha de contrato es obligatoria.',
+            'form_date.required' => 'La fecha de designación es obligatoria.',
+            'form_date.date' => 'La fecha de designación no tiene un formato válido.',
         ];
     }
 }

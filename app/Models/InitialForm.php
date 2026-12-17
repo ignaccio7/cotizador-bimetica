@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 class InitialForm extends Model
 {
@@ -19,6 +20,7 @@ class InitialForm extends Model
     protected $fillable = [
         'quote_id',
         'project_address',
+        'form_date',
         'discount_applied',
         'agreed_amount',
         'extra_data',
@@ -32,6 +34,7 @@ class InitialForm extends Model
     protected function casts(): array
     {
         return [
+            'form_date' => 'date:Y-m-d',
             'discount_applied' => 'decimal:2',
             'agreed_amount' => 'decimal:2',
             'extra_data' => 'array',
@@ -63,10 +66,10 @@ class InitialForm extends Model
     }
 
     /**
-     * Get all contracts generated from this initial form.
+     * Get all contracts generated through the designations of this initial form.
      */
-    public function contracts(): HasMany
+    public function contracts(): HasManyThrough
     {
-        return $this->hasMany(Contract::class)->orderBy('id');
+        return $this->hasManyThrough(Contract::class, Designation::class)->orderBy('contracts.id');
     }
 }

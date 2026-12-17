@@ -18,7 +18,6 @@ class DesignationService extends Model
      */
     protected $fillable = [
         'designation_id',
-        'quote_service_id',
         'initial_form_service_id',
         'service_id',
         'project_type',
@@ -33,15 +32,7 @@ class DesignationService extends Model
     }
 
     /**
-     * Get the quoted service snapshot, if still present.
-     */
-    public function quoteService(): BelongsTo
-    {
-        return $this->belongsTo(QuoteService::class);
-    }
-
-    /**
-     * Get the matching initial form service record, if formalized.
+     * Get the formalized initial form service record.
      */
     public function initialFormService(): BelongsTo
     {

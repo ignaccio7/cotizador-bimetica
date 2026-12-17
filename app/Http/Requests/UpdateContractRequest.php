@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\Contract;
 use App\Models\Quote;
+use Illuminate\Validation\Rule;
 
 class UpdateContractRequest extends StoreContractRequest
 {
@@ -22,9 +23,27 @@ class UpdateContractRequest extends StoreContractRequest
             return false;
         }
 
-        $contract->loadMissing('initialForm:id,quote_id');
+        $contract->loadMissing('designation.initialForm:id,quote_id');
 
-        return (int) $contract->initialForm?->quote_id === (int) $quote->id
+        return (int) $contract->designation?->initialForm?->quote_id === (int) $quote->id
             && ($user->isAdmin() || $quote->seller_id === $user->id);
+    }
+
+    /**
+     * Get the validation rules for updating an existing Contract.
+     *
+     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     */
+    public function rules(): array
+    {
+        /** @var Contract|null $contract */
+        $contract = $this->route('contract');
+        $eligibleServiceIds = $this->resolveEligibleServiceIds($contract?->designation, $contract);
+
+        return array_merge([
+            'form_date' => ['required', 'date'],
+            'service_ids' => ['required', 'array', 'min:1'],
+            'service_ids.*' => ['required', 'integer', 'distinct', Rule::in($eligibleServiceIds)],
+        ], $this->contractDataRules());
     }
 }

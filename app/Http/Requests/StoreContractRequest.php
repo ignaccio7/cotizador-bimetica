@@ -4,7 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\Contract;
 use App\Models\ContractService;
-use App\Models\InitialFormService;
+use App\Models\Designation;
 use App\Models\Quote;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -12,7 +12,7 @@ use Illuminate\Validation\Rule;
 class StoreContractRequest extends FormRequest
 {
     /**
-     * Determine if the user is authorized to make this request.
+     * Determine if the user is authorized to create a contract for this quote.
      */
     public function authorize(): bool
     {
@@ -26,53 +26,71 @@ class StoreContractRequest extends FormRequest
     }
 
     /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * Resolve the parent Designation and verify it belongs to the current quote.
      */
-    public function rules(): array
+    protected function resolveDesignation(): ?Designation
     {
         /** @var Quote|null $quote */
         $quote = $this->route('quote');
-        /** @var Contract|null $currentContract */
-        $currentContract = $this->route('contract');
+        $designationId = (int) $this->input('designation_id');
 
-        $eligibleServiceIds = [];
-        if ($quote) {
-            $formalizedServiceIds = InitialFormService::whereHas('initialForm', function ($query) use ($quote) {
-                $query->where('quote_id', $quote->id);
-            })
-                ->pluck('service_id')
-                ->map(fn ($id) => (int) $id)
-                ->unique()
-                ->values()
-                ->all();
-
-            $alreadyContractedIds = ContractService::whereHas('contract', function ($query) use ($quote, $currentContract) {
-                $query->whereHas('initialForm', fn ($inner) => $inner->where('quote_id', $quote->id))
-                    ->when($currentContract instanceof Contract, fn ($inner) => $inner->where('id', '!=', $currentContract->id));
-            })
-                ->pluck('service_id')
-                ->map(fn ($id) => (int) $id)
-                ->unique()
-                ->values()
-                ->all();
-
-            $eligibleServiceIds = array_values(array_diff($formalizedServiceIds, $alreadyContractedIds));
+        if (! $quote || $designationId <= 0) {
+            return null;
         }
 
+        $designation = Designation::with('initialForm:id,quote_id')->find($designationId);
+
+        if (! $designation || (int) $designation->initialForm?->quote_id !== (int) $quote->id) {
+            return null;
+        }
+
+        return $designation;
+    }
+
+    /**
+     * Compute the service IDs eligible to be contracted inside the parent Designation.
+     *
+     * @return list<int>
+     */
+    protected function resolveEligibleServiceIds(?Designation $designation, ?Contract $excludeContract = null): array
+    {
+        if (! $designation) {
+            return [];
+        }
+
+        $designationServiceIds = $designation->services()
+            ->pluck('service_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        // 1. Obtener los IDs de los otros Contratos de esta misma Hoja de Designación
+        $contractsQuery = $designation->contracts();
+        if ($excludeContract instanceof Contract) {
+            $contractsQuery->where('id', '!=', $excludeContract->id);
+        }
+        $otherContractIds = $contractsQuery->pluck('id');
+
+        // 2. Obtener qué servicios ya están ocupados en esos otros Contratos
+        $alreadyContractedIds = ContractService::whereIn('contract_id', $otherContractIds)
+            ->pluck('service_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        return array_values(array_diff($designationServiceIds, $alreadyContractedIds));
+    }
+
+    /**
+     * Shared validation rules for editable legal contract fields.
+     *
+     * @return array<string, array<int, string>>
+     */
+    protected function contractDataRules(): array
+    {
         return [
-            'initial_form_id' => $currentContract instanceof Contract
-                ? ['sometimes', 'integer', $quote ? Rule::exists('initial_forms', 'id')->where('quote_id', $quote->id) : 'integer']
-                : ['required', 'integer', $quote ? Rule::exists('initial_forms', 'id')->where('quote_id', $quote->id) : 'required'],
-            'designation_id' => [
-                'nullable',
-                'integer',
-                $quote ? Rule::exists('designations', 'id')->where('quote_id', $quote->id) : 'nullable',
-            ],
-            'issue_date' => ['required', 'date'],
-            'service_ids' => ['required', 'array', 'min:1'],
-            'service_ids.*' => ['required', 'integer', 'distinct', Rule::in($eligibleServiceIds)],
             'contract_data' => ['required', 'array'],
             'contract_data.client_name' => ['required', 'string', 'max:255'],
             'contract_data.client_ci' => ['required', 'string', 'max:60'],
@@ -88,6 +106,24 @@ class StoreContractRequest extends FormRequest
     }
 
     /**
+     * Get the validation rules that apply to creating a new Contract.
+     *
+     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     */
+    public function rules(): array
+    {
+        $designation = $this->resolveDesignation();
+        $eligibleServiceIds = $this->resolveEligibleServiceIds($designation);
+
+        return array_merge([
+            'designation_id' => ['required', 'integer', Rule::in($designation ? [$designation->id] : [])],
+            'form_date' => ['required', 'date'],
+            'service_ids' => ['required', 'array', 'min:1'],
+            'service_ids.*' => ['required', 'integer', 'distinct', Rule::in($eligibleServiceIds)],
+        ], $this->contractDataRules());
+    }
+
+    /**
      * Get custom attributes for validator errors.
      *
      * @return array<string, string>
@@ -95,9 +131,8 @@ class StoreContractRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'initial_form_id' => 'formulario inicial',
             'designation_id' => 'hoja de designación',
-            'issue_date' => 'fecha de emisión',
+            'form_date' => 'fecha del contrato',
             'service_ids' => 'servicios del contrato',
             'service_ids.*' => 'servicio',
             'contract_data.client_name' => 'nombre del cliente',
@@ -119,11 +154,14 @@ class StoreContractRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'designation_id.required' => 'Debes indicar la Hoja de Designación de origen.',
+            'designation_id.in' => 'La Hoja de Designación indicada no pertenece a esta cotización.',
             'service_ids.required' => 'Debes seleccionar al menos un servicio para el contrato.',
             'service_ids.min' => 'Debes seleccionar al menos un servicio para el contrato.',
-            'service_ids.*.in' => 'Uno de los servicios no está formalizado en esta cotización o ya fue incluido en otro contrato.',
+            'service_ids.*.in' => 'Uno de los servicios no pertenece a esta Hoja de Designación o ya fue incluido en otro contrato.',
             'service_ids.*.distinct' => 'No puedes repetir el mismo servicio en el contrato.',
-            'issue_date.required' => 'La fecha de emisión/firma del contrato es obligatoria.',
+            'form_date.required' => 'La fecha del contrato es obligatoria.',
+            'form_date.date' => 'La fecha del contrato no tiene un formato válido.',
         ];
     }
 }
