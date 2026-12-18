@@ -30,6 +30,11 @@ interface EditableQuotePayload {
         ci?: string | null;
         phone?: string | null;
         address?: string | null;
+        additional_clients?: Array<{
+            full_name: string;
+            phone?: string | null;
+            ci?: string | null;
+        }> | null;
     } | null;
     floor_groups?: Array<{
         id: number;
@@ -169,6 +174,11 @@ function buildEditSnapshot(
                 phone: quote.client?.phone ?? '',
                 ci: quote.client?.ci ?? '',
                 address: quote.client?.address ?? '',
+                additionalClients: (quote.client?.additional_clients ?? []).map((extra) => ({
+                    fullName: extra.full_name ?? '',
+                    phone: extra.phone ?? '',
+                    ci: extra.ci ?? '',
+                })),
             },
             designParameters,
             floorGroups,

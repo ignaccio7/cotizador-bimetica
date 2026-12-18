@@ -1,11 +1,19 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { AlertCircle, CheckCircle2, Eye, FileSpreadsheet, Pencil, Plus, Search, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Eye, FileSpreadsheet, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { QuoteContractsMenu } from '@/components/quotes/quote-contracts-menu';
 import { QuoteDesignationsMenu } from '@/components/quotes/quote-designations-menu';
 import { QuoteInitialFormsMenu } from '@/components/quotes/quote-initial-forms-menu';
 import type { QuoteInitialFormSummary } from '@/components/quotes/quote-initial-forms-menu';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import quotesRoute from '@/routes/quotes';
 import type { Auth, BreadcrumbItem } from '@/types';
@@ -23,6 +31,11 @@ interface ClientSummary {
     full_name: string;
     ci?: string | null;
     phone?: string | null;
+    additional_clients?: Array<{
+        full_name: string;
+        ci?: string | null;
+        phone?: string | null;
+    }> | null;
 }
 
 interface SellerSummary {
@@ -105,6 +118,20 @@ export default function QuotesIndex({ quotes, filters }: Props) {
     const isAdmin = auth?.user?.role === 'admin';
 
     const [searchTerm, setSearchTerm] = useState(filters?.search || '');
+    const [quoteToDelete, setQuoteToDelete] = useState<QuoteListItem | null>(null);
+    const [deleting, setDeleting] = useState(false);
+
+    const handleConfirmDelete = () => {
+        if (!quoteToDelete || deleting) return;
+        router.delete(quotesRoute.destroy.url({ quote: quoteToDelete.id }), {
+            preserveScroll: true,
+            onStart: () => setDeleting(true),
+            onFinish: () => {
+                setDeleting(false);
+                setQuoteToDelete(null);
+            },
+        });
+    };
 
     const handleSearch = (e: React.FormEvent) => {
         e.preventDefault();
@@ -277,12 +304,32 @@ export default function QuotesIndex({ quotes, filters }: Props) {
 
                                                 {/* Cliente */}
                                                 <td className="py-3.5 px-4">
-                                                    <div className="font-semibold text-foreground">
-                                                        {quote.client?.full_name || 'Sin nombre'}
-                                                    </div>
-                                                    <div className="text-[11px] text-muted-foreground flex items-center gap-2">
-                                                        {quote.client?.ci && <span>CI: {quote.client.ci}</span>}
-                                                        {quote.client?.phone && <span>Tel: {quote.client.phone}</span>}
+                                                    <div className="space-y-1.5">
+                                                        <div>
+                                                            <div className="font-semibold text-foreground">
+                                                                {quote.client?.full_name || 'Sin nombre'}
+                                                            </div>
+                                                            <div className="text-[11px] text-muted-foreground flex items-center gap-2">
+                                                                {quote.client?.ci && <span>CI: {quote.client.ci}</span>}
+                                                                {quote.client?.phone && <span>Tel: {quote.client.phone}</span>}
+                                                            </div>
+                                                        </div>
+                                                        {(quote.client?.additional_clients ?? []).map(
+                                                            (extra, idx) => (
+                                                                <div
+                                                                    key={idx}
+                                                                    className="border-t border-border/50 pt-1.5"
+                                                                >
+                                                                    <div className="font-semibold text-foreground">
+                                                                        {extra.full_name}
+                                                                    </div>
+                                                                    <div className="text-[11px] text-muted-foreground flex items-center gap-2">
+                                                                        {extra.ci && <span>CI: {extra.ci}</span>}
+                                                                        {extra.phone && <span>Tel: {extra.phone}</span>}
+                                                                    </div>
+                                                                </div>
+                                                            )
+                                                        )}
                                                     </div>
                                                 </td>
 
@@ -345,13 +392,23 @@ export default function QuotesIndex({ quotes, filters }: Props) {
 
                                                         {quote.status === 'draft' &&
                                                             (quote.initial_forms?.length ?? 0) === 0 && (
-                                                                <Link
-                                                                    href={quotesRoute.edit({ quote: quote.id })}
-                                                                    className="inline-flex items-center justify-center size-7 rounded-md text-muted-foreground hover:text-amber-600 hover:bg-amber-500/10 transition-colors"
-                                                                    title="Editar cotización en borrador"
-                                                                >
-                                                                    <Pencil className="size-4" />
-                                                                </Link>
+                                                                <>
+                                                                    <Link
+                                                                        href={quotesRoute.edit({ quote: quote.id })}
+                                                                        className="inline-flex items-center justify-center size-7 rounded-md text-muted-foreground hover:text-amber-600 hover:bg-amber-500/10 transition-colors"
+                                                                        title="Editar cotización en borrador"
+                                                                    >
+                                                                        <Pencil className="size-4" />
+                                                                    </Link>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => setQuoteToDelete(quote)}
+                                                                        className="inline-flex items-center justify-center size-7 rounded-md text-muted-foreground hover:text-rose-600 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                                                                        title="Eliminar cotización en borrador"
+                                                                    >
+                                                                        <Trash2 className="size-4" />
+                                                                    </button>
+                                                                </>
                                                             )}
 
                                                         <QuoteInitialFormsMenu
@@ -434,6 +491,46 @@ export default function QuotesIndex({ quotes, filters }: Props) {
                     )}
                 </div>
             </div>
+
+            <Dialog
+                open={Boolean(quoteToDelete)}
+                onOpenChange={(open) => {
+                    if (!open && !deleting) setQuoteToDelete(null);
+                }}
+            >
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Eliminar Cotización</DialogTitle>
+                        <DialogDescription>
+                            ¿Estás seguro de que deseas eliminar la cotización{' '}
+                            <strong>{quoteToDelete?.code}</strong>
+                            {quoteToDelete?.client?.full_name
+                                ? ` de ${quoteToDelete.client.full_name}`
+                                : ''}
+                            ? Se eliminarán sus pisos y servicios cotizados y esta acción no se
+                            puede deshacer.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="gap-2 pt-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={deleting}
+                            onClick={() => setQuoteToDelete(null)}
+                        >
+                            Cancelar
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            disabled={deleting}
+                            onClick={handleConfirmDelete}
+                        >
+                            {deleting ? 'Eliminando...' : 'Eliminar Cotización'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </>
     );
 }

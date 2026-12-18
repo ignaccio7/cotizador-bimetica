@@ -6,6 +6,7 @@ use App\Http\Requests\StoreDesignationRequest;
 use App\Http\Requests\UpdateDesignationRequest;
 use App\Models\Designation;
 use App\Models\InitialForm;
+use App\Models\Parameter;
 use App\Models\Quote;
 use App\Models\Setting;
 use Illuminate\Http\RedirectResponse;
@@ -42,11 +43,15 @@ class DesignationController extends Controller
             ])->with('error', 'Todos los servicios de este Formulario Inicial ya cuentan con Hoja de Designación.');
         }
 
+        $projectTypeConfig = $this->resolveProjectTypeConfig($quote);
+
         return Inertia::render('designations/create', [
             'quote' => $quote,
             'sourceInitialForm' => $initialForm,
             'eligibleServiceIds' => $eligibleServiceIds,
             'clientParameterGroup' => $this->resolveClientParameterGroup($quote),
+            'projectTypeOptions' => $projectTypeConfig['options'],
+            'defaultProjectType' => $projectTypeConfig['default'],
         ]);
     }
 
@@ -106,6 +111,8 @@ class DesignationController extends Controller
         $eligibleServiceIds = array_values(array_diff($formServiceIds, $designatedInOther));
         $pendingServiceIds = array_values(array_diff($formServiceIds, $allDesignatedInForm));
 
+        $projectTypeConfig = $this->resolveProjectTypeConfig($quote);
+
         return Inertia::render('designations/show', [
             'quote' => $quote,
             'sourceInitialForm' => $sourceInitialForm,
@@ -113,6 +120,8 @@ class DesignationController extends Controller
             'eligibleServiceIds' => $eligibleServiceIds,
             'pendingServiceIds' => $pendingServiceIds,
             'clientParameterGroup' => $this->resolveClientParameterGroup($quote),
+            'projectTypeOptions' => $projectTypeConfig['options'],
+            'defaultProjectType' => $projectTypeConfig['default'],
         ]);
     }
 
@@ -143,6 +152,45 @@ class DesignationController extends Controller
             'quote' => $quote->id,
             'designation' => $designation->id,
         ])->with('success', "Hoja de Designación de {$quote->code} actualizada correctamente.");
+    }
+
+    /**
+     * Remove a Designation sheet when it has no child Contracts.
+     */
+    public function destroy(Quote $quote, Designation $designation, Request $request): RedirectResponse
+    {
+        $this->authorizeQuoteAccess($quote, $request);
+        $designation->loadMissing('initialForm');
+        abort_if((int) $designation->initialForm?->quote_id !== (int) $quote->id, 404);
+
+        if ($quote->status === 'cancelled') {
+            return back()->with('error', 'No se puede eliminar esta Hoja de Designación porque la cotización está anulada.');
+        }
+
+        if ($designation->contracts()->exists()) {
+            return back()->with('error', 'No se puede eliminar esta Hoja de Designación porque ya tiene Contratos asociados.');
+        }
+
+        $sourceInitialForm = $designation->initialForm;
+
+        DB::transaction(function () use ($quote, $designation) {
+            $designation->delete();
+            $quote->syncWorkflowStatus();
+        });
+
+        $remainingDesignation = $sourceInitialForm->designations()->orderBy('id', 'asc')->first();
+
+        if ($remainingDesignation) {
+            return to_route('quotes.designations.show', [
+                'quote' => $quote->id,
+                'designation' => $remainingDesignation->id,
+            ])->with('success', "Hoja de Designación de {$quote->code} eliminada correctamente.");
+        }
+
+        return to_route('quotes.initial-forms.show', [
+            'quote' => $quote->id,
+            'initialForm' => $sourceInitialForm->id,
+        ])->with('success', "Hoja de Designación de {$quote->code} eliminada correctamente.");
     }
 
     /**
@@ -199,6 +247,35 @@ class DesignationController extends Controller
         return array_key_exists('client_parameter_group', $filledSettings)
             ? ($filledSettings['client_parameter_group'] ?? '')
             : Setting::get('quote_client_parameter_group', '');
+    }
+
+    /**
+     * Resolve active options and quote-inherited default for the Designation project type selector.
+     *
+     * @return array{options: list<string>, default: string}
+     */
+    protected function resolveProjectTypeConfig(Quote $quote): array
+    {
+        $group = (string) Setting::get('quote_project_type_parameter_group', '');
+
+        if ($group === '') {
+            return ['options' => [], 'default' => ''];
+        }
+
+        $options = Parameter::active()
+            ->where('group', $group)
+            ->orderBy('id', 'asc')
+            ->pluck('name')
+            ->values()
+            ->all();
+
+        $filledParams = $quote->filled_parameters ?? [];
+        $default = trim((string) ($filledParams["{$group}_label"] ?? ''));
+
+        return [
+            'options' => $options,
+            'default' => $default,
+        ];
     }
 
     /**

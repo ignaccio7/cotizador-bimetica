@@ -41,6 +41,8 @@ export interface DesignationPageProps {
     activeDesignation?: DesignationRecord | null;
     pendingServiceIds?: number[];
     clientParameterGroup?: string;
+    projectTypeOptions?: string[];
+    defaultProjectType?: string;
 }
 
 export interface DesignationMetricItem {

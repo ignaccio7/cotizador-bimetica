@@ -41,6 +41,16 @@ class SettingSeeder extends Seeder
                 'description' => 'Grupo de parámetro de servicio mostrado como columna comercial al final de cada servicio sin alterar su subtotal (ej. Modalidad de Pago).',
             ]
         );
+
+        Setting::updateOrCreate(
+            ['key' => 'quote_project_type_parameter_group'],
+            [
+                'value' => 'project_category',
+                'type' => 'string',
+                'label' => 'Parámetro de Tipo / Categoría del Proyecto',
+                'description' => 'Grupo de parámetro global usado para prellenar y listar las opciones de Tipo de Proyecto en la Hoja de Designación (ej. Categoría del Proyecto).',
+            ]
+        );
     }
 }
 

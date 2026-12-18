@@ -144,8 +144,13 @@ class Quote extends Model
     public static function generateNextCode(): string
     {
         $year = date('Y');
-        $count = static::whereYear('created_at', $year)->count() + 1;
+        $prefix = 'COT-'.$year.'-';
 
-        return sprintf('COT-%s-%05d', $year, $count);
+        $lastSequence = static::where('code', 'like', $prefix.'%')
+            ->pluck('code')
+            ->map(fn (string $code) => (int) substr($code, strlen($prefix)))
+            ->max() ?? 0;
+
+        return sprintf('%s%05d', $prefix, $lastSequence + 1);
     }
 }

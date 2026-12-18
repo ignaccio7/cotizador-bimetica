@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreQuoteRequest;
+use App\Http\Requests\UpdateQuoteClientsRequest;
 use App\Http\Requests\UpdateQuoteRequest;
 use App\Models\Client;
 use App\Models\Parameter;
@@ -26,7 +27,7 @@ class QuoteController extends Controller
         $user = $request->user();
 
         $query = Quote::with([
-            'client:id,code,full_name,ci,phone',
+            'client:id,code,full_name,ci,phone,additional_clients',
             'seller:id,name',
             'quoteServices.service:id,name',
         ])
@@ -38,16 +39,24 @@ class QuoteController extends Controller
             $query->where('seller_id', $user->id);
         }
 
-        // Búsqueda por código de cotización, nombre del cliente, CI o código del cliente
+        // Búsqueda por código de cotización, nombre del cliente, CI, código o copropietarios
         if ($search = $request->input('search')) {
-            $like = DB::connection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+            $driver = DB::connection()->getDriverName();
+            $like = $driver === 'pgsql' ? 'ilike' : 'like';
 
-            $query->where(function ($q) use ($search, $like) {
+            $query->where(function ($q) use ($search, $like, $driver) {
                 $q->where('code', $like, "%{$search}%")
-                    ->orWhereHas('client', function ($clientQ) use ($search, $like) {
+                    ->orWhereHas('client', function ($clientQ) use ($search, $like, $driver) {
                         $clientQ->where('full_name', $like, "%{$search}%")
                             ->orWhere('ci', $like, "%{$search}%")
-                            ->orWhere('code', $like, "%{$search}%");
+                            ->orWhere('code', $like, "%{$search}%")
+                            ->orWhere('phone', $like, "%{$search}%")
+                            ->orWhereRaw(
+                                $driver === 'pgsql'
+                                    ? 'CAST(additional_clients AS TEXT) ILIKE ?'
+                                    : 'additional_clients LIKE ?',
+                                ["%{$search}%"]
+                            );
                     });
             });
         }
@@ -94,6 +103,7 @@ class QuoteController extends Controller
                     'ci' => $clientData['ci'] ?? null,
                     'phone' => $clientData['phone'] ?? null,
                     'address' => $clientData['address'] ?? null,
+                    'additional_clients' => Client::sanitizeAdditionalClients($clientData['additional_clients'] ?? []),
                 ]);
                 $clientId = $client->id;
             }
@@ -227,6 +237,7 @@ class QuoteController extends Controller
                     'ci' => $clientData['ci'] ?? null,
                     'phone' => $clientData['phone'] ?? null,
                     'address' => $clientData['address'] ?? null,
+                    'additional_clients' => Client::sanitizeAdditionalClients($clientData['additional_clients'] ?? []),
                 ]);
             }
 
@@ -245,6 +256,58 @@ class QuoteController extends Controller
 
         return to_route('quotes.show', ['quote' => $quote->id])
             ->with('success', "Cotización {$quote->code} actualizada correctamente.");
+    }
+
+    /**
+     * Update the primary client and co-owners of a quote without unlocking services or prices.
+     */
+    public function updateClients(UpdateQuoteClientsRequest $request, Quote $quote): RedirectResponse
+    {
+        if ($quote->status === 'cancelled') {
+            return back()->with('error', 'No se pueden modificar los clientes porque la cotización está anulada.');
+        }
+
+        $validated = $request->validated();
+
+        if ($quote->client) {
+            $phone = trim((string) ($validated['phone'] ?? ''));
+            $ci = trim((string) ($validated['ci'] ?? ''));
+
+            $quote->client->update([
+                'full_name' => trim((string) $validated['full_name']),
+                'phone' => $phone !== '' ? $phone : null,
+                'ci' => $ci !== '' ? $ci : null,
+                'additional_clients' => Client::sanitizeAdditionalClients($validated['additional_clients'] ?? []),
+            ]);
+        }
+
+        return back()->with('success', "Clientes de {$quote->code} actualizados correctamente.");
+    }
+
+    /**
+     * Remove a draft quote when it has no Initial Forms attached.
+     */
+    public function destroy(Quote $quote, Request $request): RedirectResponse
+    {
+        $this->authorizeQuoteAccess($quote, $request);
+
+        if ($quote->status !== 'draft' || $quote->initialForms()->exists()) {
+            return back()->with('error', 'Solo se pueden eliminar cotizaciones en borrador que no tengan Formularios Iniciales.');
+        }
+
+        $quoteCode = $quote->code;
+        $client = $quote->client;
+
+        DB::transaction(function () use ($quote, $client) {
+            $quote->delete();
+
+            if ($client && $client->quotes()->doesntExist()) {
+                $client->delete();
+            }
+        });
+
+        return to_route('quotes.index')
+            ->with('success', "Cotización {$quoteCode} eliminada correctamente.");
     }
 
     /**

@@ -24,14 +24,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('quotes/{quote}', [QuoteController::class, 'show'])->name('quotes.show');
     Route::get('quotes/{quote}/edit', [QuoteController::class, 'edit'])->name('quotes.edit');
     Route::put('quotes/{quote}', [QuoteController::class, 'update'])->name('quotes.update');
+    Route::patch('quotes/{quote}/clients', [QuoteController::class, 'updateClients'])->name('quotes.clients.update');
+    Route::delete('quotes/{quote}', [QuoteController::class, 'destroy'])->name('quotes.destroy');
     Route::get('quotes/{quote}/initial-forms/create', [InitialFormController::class, 'create'])->name('quotes.initial-forms.create');
     Route::post('quotes/{quote}/initial-forms', [InitialFormController::class, 'store'])->name('quotes.initial-forms.store');
     Route::get('quotes/{quote}/initial-forms/{initialForm}', [InitialFormController::class, 'show'])->name('quotes.initial-forms.show');
     Route::put('quotes/{quote}/initial-forms/{initialForm}', [InitialFormController::class, 'update'])->name('quotes.initial-forms.update');
+    Route::delete('quotes/{quote}/initial-forms/{initialForm}', [InitialFormController::class, 'destroy'])->name('quotes.initial-forms.destroy');
     Route::get('quotes/{quote}/initial-forms/{initialForm}/designations/create', [DesignationController::class, 'create'])->name('quotes.initial-forms.designations.create');
     Route::post('quotes/{quote}/designations', [DesignationController::class, 'store'])->name('quotes.designations.store');
     Route::get('quotes/{quote}/designations/{designation}', [DesignationController::class, 'show'])->name('quotes.designations.show');
     Route::put('quotes/{quote}/designations/{designation}', [DesignationController::class, 'update'])->name('quotes.designations.update');
+    Route::delete('quotes/{quote}/designations/{designation}', [DesignationController::class, 'destroy'])->name('quotes.designations.destroy');
     Route::get('quotes/{quote}/designations/{designation}/contracts/create', [ContractController::class, 'create'])->name('quotes.designations.contracts.create');
     Route::post('quotes/{quote}/contracts', [ContractController::class, 'store'])->name('quotes.contracts.store');
     Route::get('quotes/{quote}/contracts/{contract}', [ContractController::class, 'show'])->name('quotes.contracts.show');
@@ -39,6 +43,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Rutas exclusivas para Administradores
     Route::middleware(['role:admin'])->group(function () {
+        Route::delete('quotes/{quote}/contracts/{contract}', [ContractController::class, 'destroy'])->name('quotes.contracts.destroy');
         Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::resource('services', ServiceController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::resource('services.formulas', FormulaController::class)->only(['store', 'update', 'destroy']);

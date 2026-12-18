@@ -7,11 +7,22 @@ import {
     Plus,
     Printer,
     Save,
+    Trash2,
 } from 'lucide-react';
 import { useState } from 'react';
+import { DesignationPrintSheet } from '@/components/designations/designation-print-sheet';
 import { DesignationSheet } from '@/components/designations/designation-sheet';
 import { DesignationSidebar } from '@/components/designations/designation-sidebar';
 import { QuoteContractsMenu } from '@/components/quotes/quote-contracts-menu';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import {
     buildDesignationBlocks,
     type DesignationPageProps,
@@ -40,6 +51,8 @@ export function DesignationEditor({
     eligibleServiceIds = [],
     pendingServiceIds = [],
     clientParameterGroup = '',
+    projectTypeOptions = [],
+    defaultProjectType = '',
 }: DesignationEditorProps) {
     const { props } = usePage<{
         flash?: { success?: string; error?: string };
@@ -50,6 +63,27 @@ export function DesignationEditor({
 
     const isEditing = mode === 'edit' && Boolean(activeDesignation);
     const isLocked = quote.status === 'cancelled';
+    const canDeleteDesignation =
+        isEditing && !isLocked && (activeDesignation?.contracts?.length ?? 0) === 0;
+    const [deleteOpen, setDeleteOpen] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+
+    const handleConfirmDelete = () => {
+        if (!activeDesignation || !canDeleteDesignation || deleting) return;
+        router.delete(
+            quotesRoute.designations.destroy.url({
+                quote: quote.id,
+                designation: activeDesignation.id,
+            }),
+            {
+                onStart: () => setDeleting(true),
+                onFinish: () => {
+                    setDeleting(false);
+                    setDeleteOpen(false);
+                },
+            }
+        );
+    };
 
     const eligibleServicesCatalog: ServiceItem[] = (quote.quote_services || [])
         .filter((qs) => eligibleServiceIds.includes(qs.service_id))
@@ -82,13 +116,17 @@ export function DesignationEditor({
 
     const [projectTypesByService, setProjectTypesByService] = useState<Record<number, string>>(
         () => {
-            if (!isEditing || !activeDesignation?.services) {
-                return {};
-            }
             const map: Record<number, string> = {};
-            activeDesignation.services.forEach((s) => {
-                map[Number(s.service_id)] = s.project_type ?? '';
+            eligibleServiceIds.forEach((id) => {
+                map[id] = defaultProjectType;
             });
+
+            if (isEditing && activeDesignation?.services) {
+                activeDesignation.services.forEach((s) => {
+                    map[Number(s.service_id)] = s.project_type ?? '';
+                });
+            }
+
             return map;
         }
     );
@@ -240,6 +278,19 @@ export function DesignationEditor({
                         />
                     )}
 
+                    {canDeleteDesignation && (
+                        <button
+                            type="button"
+                            onClick={() => setDeleteOpen(true)}
+                            disabled={deleting}
+                            className="border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70 font-bold h-9 px-3.5 text-xs rounded-lg shadow-2xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                            title="Eliminar esta Hoja de Designación"
+                        >
+                            <Trash2 className="size-4" />
+                            <span>Eliminar</span>
+                        </button>
+                    )}
+
                     {!isLocked && (
                         <button
                             type="submit"
@@ -347,7 +398,7 @@ export function DesignationEditor({
                 </div>
             )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start w-full print:block">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start w-full print:hidden">
                 <DesignationSheet
                     quote={quote}
                     clientLocationLabel={clientLocationLabel}
@@ -356,6 +407,7 @@ export function DesignationEditor({
                     formDate={formDate}
                     selectedBlocks={selectedBlocks}
                     lockedServiceIds={lockedServiceIds}
+                    projectTypeOptions={projectTypeOptions}
                     isLocked={isLocked}
                     onChangeFormDate={setFormDate}
                     onChangeProjectType={handleChangeProjectType}
@@ -371,6 +423,52 @@ export function DesignationEditor({
                     onSelectAllServices={() => setSelectedServiceIds(eligibleServiceIds)}
                 />
             </div>
+
+            {/* Hoja corporativa dedicada a impresión / PDF con membrete y ajuste multipágina */}
+            <div className="hidden print:block">
+                <DesignationPrintSheet
+                    quote={quote}
+                    clientLocationLabel={clientLocationLabel}
+                    projectAddress={projectAddress}
+                    projectCondition={projectCondition}
+                    formDate={formDate}
+                    selectedBlocks={selectedBlocks}
+                />
+            </div>
+
+            {canDeleteDesignation && (
+                <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+                    <DialogContent className="sm:max-w-md">
+                        <DialogHeader>
+                            <DialogTitle>Eliminar Hoja de Designación</DialogTitle>
+                            <DialogDescription>
+                                ¿Estás seguro de que deseas eliminar esta Hoja de Designación de la
+                                cotización <strong>{quote.code}</strong>? Los servicios incluidos
+                                volverán a quedar disponibles para designar y esta acción no se
+                                puede deshacer.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <DialogFooter className="gap-2 pt-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                disabled={deleting}
+                                onClick={() => setDeleteOpen(false)}
+                            >
+                                Cancelar
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="destructive"
+                                disabled={deleting}
+                                onClick={handleConfirmDelete}
+                            >
+                                {deleting ? 'Eliminando...' : 'Eliminar Designación'}
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+            )}
         </form>
     );
 }

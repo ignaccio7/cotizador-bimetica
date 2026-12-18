@@ -7,11 +7,22 @@ import {
     Plus,
     Printer,
     Save,
+    Trash2,
 } from 'lucide-react';
 import { useState } from 'react';
+import { InitialFormPrintSheet } from '@/components/initial-forms/initial-form-print-sheet';
 import { InitialFormSheet } from '@/components/initial-forms/initial-form-sheet';
 import { InitialFormSidebar } from '@/components/initial-forms/initial-form-sidebar';
 import { QuoteDesignationsMenu } from '@/components/quotes/quote-designations-menu';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import {
     buildServiceBlocks,
     type InitialFormPageProps,
@@ -58,6 +69,27 @@ function InitialFormEditor({
 
     const isEditing = !isCreatingNew && Boolean(activeInitialForm);
     const isLocked = quote.status === 'cancelled';
+    const canDeleteForm =
+        isEditing && !isLocked && (activeInitialForm?.designations?.length ?? 0) === 0;
+    const [deleteOpen, setDeleteOpen] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+
+    const handleConfirmDelete = () => {
+        if (!activeInitialForm || !canDeleteForm || deleting) return;
+        router.delete(
+            quotesRoute.initialForms.destroy.url({
+                quote: quote.id,
+                initialForm: activeInitialForm.id,
+            }),
+            {
+                onStart: () => setDeleting(true),
+                onFinish: () => {
+                    setDeleting(false);
+                    setDeleteOpen(false);
+                },
+            }
+        );
+    };
 
     const eligibleServices: ServiceItem[] = (quote.quote_services || [])
         .map((qs) => qs.service)
@@ -85,7 +117,7 @@ function InitialFormEditor({
     );
     const defaultQuoteDiscount =
         quoteServicesSum > 0 && Number(quote.total_amount) < quoteServicesSum
-            ? Math.round((1 - Number(quote.total_amount) / quoteServicesSum) * 10000) / 100
+            ? Math.round((1 - Number(quote.total_amount) / quoteServicesSum) * 100)
             : 0;
     const defaultQuoteDiscountStr = String(defaultQuoteDiscount);
     const defaultInvoiceType = fieldOptions.invoiceTypes[0] ?? 'FACTURA';
@@ -114,7 +146,7 @@ function InitialFormEditor({
             if (saved) {
                 map[qs.service_id] = {
                     serviceCode: saved.service_code,
-                    discountApplied: String(Number(saved.discount_applied) || 0),
+                    discountApplied: String(Math.round(Number(saved.discount_applied) || 0)),
                     paymentMethod: saved.payment_method,
                     invoiceType: saved.invoice_type,
                 };
@@ -143,6 +175,9 @@ function InitialFormEditor({
         projectCondition:
             activeInitialForm?.extra_data?.project_condition ?? fieldOptions.projectConditions[0] ?? '',
     });
+    const [additionalClientCis, setAdditionalClientCis] = useState<string[]>(() =>
+        (quote.client?.additional_clients ?? []).map((extra) => extra.ci ?? '')
+    );
     const [processing, setProcessing] = useState(false);
 
     const selectedServiceBlocks = buildServiceBlocks(
@@ -156,8 +191,7 @@ function InitialFormEditor({
 
     const realAmount =
         Math.round(selectedServiceBlocks.reduce((sum, b) => sum + b.serviceReal, 0) * 100) / 100;
-    const totalAgreedAmount =
-        Math.round(selectedServiceBlocks.reduce((sum, b) => sum + b.serviceAgreed, 0) * 100) / 100;
+    const totalAgreedAmount = selectedServiceBlocks.reduce((sum, b) => sum + b.serviceAgreed, 0);
     const discountApplied =
         realAmount > 0 && totalAgreedAmount < realAmount
             ? Math.round((1 - totalAgreedAmount / realAmount) * 10000) / 100
@@ -165,6 +199,10 @@ function InitialFormEditor({
 
     const handleFieldChange = (field: keyof typeof values, value: string) => {
         setValues((prev) => ({ ...prev, [field]: value }));
+    };
+
+    const handleChangeAdditionalClientCi = (index: number, value: string) => {
+        setAdditionalClientCis((prev) => prev.map((ci, idx) => (idx === index ? value : ci)));
     };
 
     const handleToggleService = (serviceId: number) => {
@@ -207,6 +245,7 @@ function InitialFormEditor({
                 invoice_type: block.invoiceType,
             })),
             client_ci: values.clientCi,
+            additional_client_cis: additionalClientCis,
             project_address: values.projectAddress,
             advertising_channel: values.advertisingChannel,
             attention_type: values.attentionType,
@@ -294,6 +333,19 @@ function InitialFormEditor({
                             currentInitialFormId={activeInitialForm.id}
                             variant="button"
                         />
+                    )}
+
+                    {canDeleteForm && (
+                        <button
+                            type="button"
+                            onClick={() => setDeleteOpen(true)}
+                            disabled={deleting}
+                            className="border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70 font-bold h-9 px-3.5 text-xs rounded-lg shadow-2xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                            title="Eliminar este Formulario Inicial"
+                        >
+                            <Trash2 className="size-4" />
+                            <span>Eliminar</span>
+                        </button>
                     )}
 
                     {!isLocked && (
@@ -400,7 +452,7 @@ function InitialFormEditor({
                 </div>
             )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start w-full print:block">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start w-full print:hidden">
                 <InitialFormSheet
                     quote={quote}
                     clientLocationLabel={clientLocationLabel}
@@ -410,7 +462,9 @@ function InitialFormEditor({
                     fieldOptions={fieldOptions}
                     serviceInfoNames={serviceInfoNames}
                     values={values}
+                    additionalClientCis={additionalClientCis}
                     onChangeField={handleFieldChange}
+                    onChangeAdditionalClientCi={handleChangeAdditionalClientCi}
                     onChangeServiceEntry={handleChangeServiceEntry}
                 />
 
@@ -430,6 +484,50 @@ function InitialFormEditor({
                     onSelectAllServices={() => setSelectedServiceIds(eligibleServiceIds)}
                 />
             </div>
+
+            {/* Hoja corporativa dedicada a impresión / PDF con membrete y ajuste multipágina */}
+            <div className="hidden print:block">
+                <InitialFormPrintSheet
+                    quote={quote}
+                    clientLocationLabel={clientLocationLabel}
+                    selectedServiceBlocks={selectedServiceBlocks}
+                    values={values}
+                    additionalClientCis={additionalClientCis}
+                />
+            </div>
+
+            {canDeleteForm && (
+                <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+                    <DialogContent className="sm:max-w-md">
+                        <DialogHeader>
+                            <DialogTitle>Eliminar Formulario Inicial</DialogTitle>
+                            <DialogDescription>
+                                ¿Estás seguro de que deseas eliminar este Formulario Inicial de la
+                                cotización <strong>{quote.code}</strong>? Los servicios incluidos
+                                volverán a quedar disponibles y esta acción no se puede deshacer.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <DialogFooter className="gap-2 pt-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                disabled={deleting}
+                                onClick={() => setDeleteOpen(false)}
+                            >
+                                Cancelar
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="destructive"
+                                disabled={deleting}
+                                onClick={handleConfirmDelete}
+                            >
+                                {deleting ? 'Eliminando...' : 'Eliminar Formulario'}
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+            )}
         </form>
     );
 }

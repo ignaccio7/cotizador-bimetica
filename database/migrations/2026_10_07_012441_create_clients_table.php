@@ -18,6 +18,7 @@ return new class extends Migration
             $table->string('ci', 20)->nullable();
             $table->string('phone', 20)->nullable();
             $table->string('address')->nullable();
+            $table->jsonb('additional_clients')->nullable();
             $table->timestamps();
         });
     }

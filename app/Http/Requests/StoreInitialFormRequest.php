@@ -83,10 +83,12 @@ class StoreInitialFormRequest extends FormRequest
             'services' => ['required', 'array', 'min:1'],
             'services.*.service_id' => ['required', 'integer', 'distinct', Rule::in($eligibleServiceIds)],
             'services.*.service_code' => ['required', 'string', 'max:30'],
-            'services.*.discount_applied' => ['required', 'numeric', 'min:0', 'max:100'],
+            'services.*.discount_applied' => ['required', 'integer', 'min:0', 'max:100'],
             'services.*.payment_method' => ['required', 'string', 'max:100'],
             'services.*.invoice_type' => ['required', 'string', Rule::in(self::INVOICE_TYPES)],
             'client_ci' => ['nullable', 'string', 'max:20'],
+            'additional_client_cis' => ['nullable', 'array', 'max:10'],
+            'additional_client_cis.*' => ['nullable', 'string', 'max:20'],
             'project_address' => ['required', 'string', 'max:500'],
             'advertising_channel' => ['required', 'string', Rule::in(self::ADVERTISING_CHANNELS)],
             'attention_type' => ['required', 'string', Rule::in(self::ATTENTION_TYPES)],
@@ -143,7 +145,7 @@ class StoreInitialFormRequest extends FormRequest
                 if ($row->designationService?->contractService !== null) {
                     $hasModifiedContractedRow =
                         trim((string) ($submitted['service_code'] ?? '')) !== (string) $row->service_code
-                        || round((float) ($submitted['discount_applied'] ?? 0), 2) !== round((float) $row->discount_applied, 2)
+                        || (int) ($submitted['discount_applied'] ?? 0) !== (int) round((float) $row->discount_applied)
                         || trim((string) ($submitted['payment_method'] ?? '')) !== (string) $row->payment_method
                         || (string) ($submitted['invoice_type'] ?? '') !== (string) $row->invoice_type;
 
@@ -173,6 +175,7 @@ class StoreInitialFormRequest extends FormRequest
             'services.*.payment_method' => 'modalidad de pago',
             'services.*.invoice_type' => 'tipo de emisión',
             'client_ci' => 'carnet de identidad',
+            'additional_client_cis.*' => 'carnet de identidad del cliente',
             'project_address' => 'ubicación del proyecto',
             'advertising_channel' => 'canal de publicidad',
             'attention_type' => 'tipo de atención',
@@ -196,7 +199,7 @@ class StoreInitialFormRequest extends FormRequest
             'services.*.service_code.required' => 'Cada servicio tomado debe tener un código asignado.',
             'services.*.service_code.max' => 'El código del servicio no debe superar los 30 caracteres.',
             'services.*.discount_applied.required' => 'Debe indicar el porcentaje de descuento del servicio.',
-            'services.*.discount_applied.numeric' => 'El descuento debe ser un valor numérico válido.',
+            'services.*.discount_applied.integer' => 'El descuento debe ser un número entero sin decimales (0 a 100%).',
             'services.*.discount_applied.min' => 'El descuento no puede ser menor a 0%.',
             'services.*.discount_applied.max' => 'El descuento no puede superar el 100%.',
             'services.*.payment_method.required' => 'Debe indicar la modalidad de pago en cada servicio.',

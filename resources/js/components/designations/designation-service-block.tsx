@@ -7,19 +7,21 @@ interface DesignationServiceBlockProps {
     index: number;
     isLocked: boolean;
     isRowLocked?: boolean;
+    projectTypeOptions?: string[];
     onChangeProjectType: (serviceId: number, value: string) => void;
 }
 
 /**
  * Bloque repetible por cada servicio asignado en la Hoja de Designación:
  * código del servicio (COD), entregables, tipo de proyecto editable,
- * pisos sin metraje, M2 iniciales y emisión (sin montos ni aranceles).
+ * pisos con metraje (m²), M2 iniciales y emisión (sin montos ni aranceles).
  */
 export function DesignationServiceBlock({
     block,
     index,
     isLocked,
     isRowLocked = false,
+    projectTypeOptions = [],
     onChangeProjectType,
 }: DesignationServiceBlockProps) {
     const rowDisabled = isLocked || isRowLocked;
@@ -31,6 +33,11 @@ export function DesignationServiceBlock({
         linkedFloorGroup,
         variableMetrics,
     } = block;
+
+    const resolvedProjectTypeOptions =
+        projectType && !projectTypeOptions.includes(projectType)
+            ? [projectType, ...projectTypeOptions]
+            : projectTypeOptions;
 
     return (
         <Fragment>
@@ -94,15 +101,31 @@ export function DesignationServiceBlock({
                     TIPO DE PROYECTO
                 </td>
                 <td colSpan={3} className="px-2.5 py-1 border border-black align-middle">
-                    <input
-                        type="text"
-                        maxLength={255}
-                        value={projectType}
-                        onChange={(e) => onChangeProjectType(qs.service_id, e.target.value)}
-                        disabled={rowDisabled}
-                        placeholder="Ej. SPA Y ESCRITORIO"
-                        className="w-full text-center font-semibold italic uppercase text-[11px] text-black bg-amber-50/70 disabled:bg-gray-100 disabled:text-gray-600 border border-dashed border-gray-400 rounded px-2 py-1 focus:outline-none focus:border-[#003e65] print:hidden"
-                    />
+                    {resolvedProjectTypeOptions.length > 0 ? (
+                        <select
+                            value={projectType}
+                            onChange={(e) => onChangeProjectType(qs.service_id, e.target.value)}
+                            disabled={rowDisabled}
+                            className="w-full text-center font-semibold italic uppercase text-[11px] text-black bg-amber-50/70 disabled:bg-gray-100 disabled:text-gray-600 border border-dashed border-gray-400 rounded px-2 py-1 focus:outline-none focus:border-[#003e65] cursor-pointer disabled:cursor-not-allowed print:hidden"
+                        >
+                            <option value="">— SELECCIONAR CATEGORÍA —</option>
+                            {resolvedProjectTypeOptions.map((opt) => (
+                                <option key={opt} value={opt}>
+                                    {opt.toUpperCase()}
+                                </option>
+                            ))}
+                        </select>
+                    ) : (
+                        <input
+                            type="text"
+                            maxLength={255}
+                            value={projectType}
+                            onChange={(e) => onChangeProjectType(qs.service_id, e.target.value)}
+                            disabled={rowDisabled}
+                            placeholder="Ej. RESIDENCIAL"
+                            className="w-full text-center font-semibold italic uppercase text-[11px] text-black bg-amber-50/70 disabled:bg-gray-100 disabled:text-gray-600 border border-dashed border-gray-400 rounded px-2 py-1 focus:outline-none focus:border-[#003e65] print:hidden"
+                        />
+                    )}
                     <span className="hidden print:block text-center font-semibold italic uppercase text-[11px]">
                         {projectType ? projectType.toUpperCase() : '—'}
                     </span>
@@ -116,10 +139,15 @@ export function DesignationServiceBlock({
                             {floor.name}
                         </td>
                         <td
-                            colSpan={3}
+                            colSpan={2}
                             className="px-2.5 py-1 text-[10.5px] uppercase text-center border border-black align-middle"
                         >
                             {floor.description || '—'}
+                        </td>
+                        <td className="px-2 py-1 font-mono font-semibold text-center border border-black align-middle">
+                            {(Number(floor.area) || 0) > 0
+                                ? `${Number(floor.area).toFixed(2)} m²`
+                                : '—'}
                         </td>
                     </tr>
                 ))}

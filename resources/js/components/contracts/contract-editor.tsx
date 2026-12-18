@@ -10,17 +10,30 @@ import {
     Plus,
     Printer,
     Save,
+    Trash2,
 } from 'lucide-react';
 import { useState } from 'react';
 import { ContractSheet } from '@/components/contracts/contract-sheet';
 import { ContractSidebar } from '@/components/contracts/contract-sidebar';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import {
     computeContractMetrics,
     type CompanyServiceItem,
+    type ContractClientEntry,
     type ContractFormData,
     type ContractPageProps,
 } from '@/lib/contracts';
+import { getAllQuoteClients } from '@/lib/initial-forms';
 import quotesRoute from '@/routes/quotes';
+import type { Auth } from '@/types/auth';
 
 interface ContractEditorProps extends ContractPageProps {
     mode: 'create' | 'edit';
@@ -47,9 +60,9 @@ export function ContractEditor({
     eligibleServiceIds = [],
     pendingServiceIds = [],
     nextContractNumber = '',
-    clientParameterGroup = '',
 }: ContractEditorProps) {
     const { props } = usePage<{
+        auth?: Auth;
         flash?: { success?: string; error?: string };
         errors?: Record<string, string>;
     }>();
@@ -58,25 +71,35 @@ export function ContractEditor({
 
     const isEditing = mode === 'edit' && Boolean(activeContract);
     const isLocked = quote.status === 'cancelled';
-    const contractNumber = isEditing ? activeContract!.contract_number : nextContractNumber;
+    const isAdmin = props.auth?.user?.role === 'admin';
+    const canDeleteContract = isAdmin && isEditing && !isLocked;
+    const [deleteOpen, setDeleteOpen] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+
+    const handleConfirmDelete = () => {
+        if (!activeContract || !canDeleteContract || deleting) return;
+        router.delete(
+            quotesRoute.contracts.destroy.url({
+                quote: quote.id,
+                contract: activeContract.id,
+            }),
+            {
+                onStart: () => setDeleting(true),
+                onFinish: () => {
+                    setDeleting(false);
+                    setDeleteOpen(false);
+                },
+            }
+        );
+    };
+    const [contractNumber, setContractNumber] = useState<string>(() =>
+        isEditing ? activeContract!.contract_number : nextContractNumber
+    );
+    const allClients = getAllQuoteClients(quote.client);
 
     const eligibleServices: CompanyServiceItem[] = companyServices.filter((srv) =>
         eligibleServiceIds.includes(srv.id)
     );
-
-    const clientLocationLabel = clientParameterGroup
-        ? String(
-              quote.filled_parameters?.[`${clientParameterGroup}_label`] ??
-                  quote.filled_parameters?.[clientParameterGroup] ??
-                  ''
-          )
-        : '';
-
-    const inheritedAddress =
-        sourceInitialForm.project_address ||
-        quote.client?.address ||
-        clientLocationLabel ||
-        '';
 
     const [selectedServiceIds, setSelectedServiceIds] = useState<number[]>(() => {
         if (isEditing && activeContract?.services) {
@@ -104,7 +127,14 @@ export function ContractEditor({
             return {
                 client_name: saved.client_name ?? '',
                 client_ci: saved.client_ci ?? '',
-                client_address: saved.client_address ?? inheritedAddress,
+                client_address: saved.client_address ?? '',
+                additional_clients: Array.isArray(saved.additional_clients)
+                    ? saved.additional_clients.map((item) => ({
+                          name: item?.name ?? '',
+                          ci: item?.ci ?? '',
+                          address: item?.address ?? '',
+                      }))
+                    : [],
                 client_email: saved.client_email ?? '',
                 client_whatsapp: saved.client_whatsapp ?? '',
                 project_focus: Array.isArray(saved.project_focus) ? saved.project_focus : [],
@@ -121,12 +151,21 @@ export function ContractEditor({
             parameters
         );
 
+        const primaryClient = allClients[0];
+        const extraClients: ContractClientEntry[] = allClients.slice(1).map((c) => ({
+            name: c.full_name.trim(),
+            ci: c.ci ? `No ${c.ci.trim()}` : '',
+            address: '',
+        }));
+        const phones = allClients.map((c) => (c.phone ? c.phone.trim() : '')).filter(Boolean);
+
         return {
-            client_name: quote.client?.full_name || '',
-            client_ci: quote.client?.ci ? `No ${quote.client.ci}` : '',
-            client_address: inheritedAddress,
+            client_name: primaryClient?.full_name.trim() || '',
+            client_ci: primaryClient?.ci ? `No ${primaryClient.ci.trim()}` : '',
+            client_address: '',
+            additional_clients: extraClients,
             client_email: '',
-            client_whatsapp: quote.client?.phone || '',
+            client_whatsapp: phones.join(' - '),
             project_focus: [],
             price_text: initialMetrics.priceText,
             area_text: initialMetrics.areaText,
@@ -175,6 +214,19 @@ export function ContractEditor({
         }));
     };
 
+    const handleChangeAdditionalClient = (
+        index: number,
+        field: keyof ContractClientEntry,
+        value: string
+    ) => {
+        setFormData((prev) => ({
+            ...prev,
+            additional_clients: (prev.additional_clients ?? []).map((item, idx) =>
+                idx === index ? { ...item, [field]: value } : item
+            ),
+        }));
+    };
+
     const handleToggleProjectFocus = (option: string) => {
         setFormData((prev) => {
             const exists = prev.project_focus.includes(option);
@@ -204,6 +256,7 @@ export function ContractEditor({
                     contract: activeContract.id,
                 }),
                 {
+                    contract_number: contractNumber.trim(),
                     form_date: formDate,
                     service_ids: selectedServiceIds,
                     contract_data: formData,
@@ -215,6 +268,7 @@ export function ContractEditor({
                 quotesRoute.contracts.store.url({ quote: quote.id }),
                 {
                     designation_id: sourceDesignation.id,
+                    contract_number: contractNumber.trim(),
                     form_date: formDate,
                     service_ids: selectedServiceIds,
                     contract_data: formData,
@@ -307,6 +361,19 @@ export function ContractEditor({
                         <Printer className="size-4 text-secondary" />
                         <span>Imprimir / PDF</span>
                     </button>
+
+                    {canDeleteContract && (
+                        <button
+                            type="button"
+                            onClick={() => setDeleteOpen(true)}
+                            disabled={deleting}
+                            className="border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70 font-bold h-9 px-3.5 text-xs rounded-lg shadow-2xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                            title="Eliminar este Contrato (solo Administrador)"
+                        >
+                            <Trash2 className="size-4" />
+                            <span>Eliminar</span>
+                        </button>
+                    )}
 
                     {!isLocked && (
                         <button
@@ -425,16 +492,17 @@ export function ContractEditor({
                 <ContractSheet
                     contractNumber={contractNumber}
                     formDate={formDate}
+                    clientCount={1 + (formData.additional_clients?.length ?? 0)}
                     headerData={template.header_data}
                     clauses={template.clauses}
                     companyServices={companyServices}
-                    eligibleServices={eligibleServices}
                     selectedServiceIds={selectedServiceIds}
                     formData={formData}
                     previewMode={previewMode}
                     isLocked={isLocked}
+                    onChangeContractNumber={setContractNumber}
                     onChangeField={handleChangeField}
-                    onToggleService={handleToggleService}
+                    onChangeAdditionalClient={handleChangeAdditionalClient}
                     onToggleProjectFocus={handleToggleProjectFocus}
                 />
 
@@ -448,6 +516,41 @@ export function ContractEditor({
                     onChangeFormDate={setFormDate}
                 />
             </div>
+
+            {canDeleteContract && (
+                <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+                    <DialogContent className="sm:max-w-md">
+                        <DialogHeader>
+                            <DialogTitle>Eliminar Contrato</DialogTitle>
+                            <DialogDescription>
+                                ¿Estás seguro de que deseas eliminar el Contrato{' '}
+                                <strong>N° {contractNumber}</strong> de la cotización{' '}
+                                <strong>{quote.code}</strong>? Los servicios asociados se
+                                desbloquearán en su Hoja de Designación y esta acción no se puede
+                                deshacer.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <DialogFooter className="gap-2 pt-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                disabled={deleting}
+                                onClick={() => setDeleteOpen(false)}
+                            >
+                                Cancelar
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="destructive"
+                                disabled={deleting}
+                                onClick={handleConfirmDelete}
+                            >
+                                {deleting ? 'Eliminando...' : 'Eliminar Contrato'}
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+            )}
         </form>
     );
 }

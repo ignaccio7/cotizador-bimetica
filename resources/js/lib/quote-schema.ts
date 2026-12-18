@@ -5,6 +5,15 @@ import { z } from 'zod';
  * Proporciona validación instantánea en el frontend sin depender de la latencia del servidor.
  */
 
+export const additionalClientSchema = z.object({
+    full_name: z
+        .string()
+        .trim()
+        .min(1, 'El nombre del cliente adicional es obligatorio.'),
+    phone: z.string().trim().nullable().optional(),
+    ci: z.string().trim().nullable().optional(),
+});
+
 export const quoteClientSchema = z.object({
     full_name: z
         .string()
@@ -13,6 +22,7 @@ export const quoteClientSchema = z.object({
     phone: z.string().trim().nullable().optional(),
     address: z.string().trim().nullable().optional(),
     ci: z.string().trim().nullable().optional(),
+    additional_clients: z.array(additionalClientSchema).max(10).optional(),
 });
 
 export const quoteFloorItemSchema = z.object({

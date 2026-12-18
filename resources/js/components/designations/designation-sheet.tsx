@@ -1,6 +1,7 @@
+import { Fragment } from 'react';
 import { DesignationServiceBlock } from '@/components/designations/designation-service-block';
 import type { DesignationBlockData } from '@/lib/designations';
-import type { QuotePayload } from '@/lib/initial-forms';
+import { getAllQuoteClients, type QuotePayload } from '@/lib/initial-forms';
 
 interface DesignationSheetProps {
     quote: QuotePayload;
@@ -10,6 +11,7 @@ interface DesignationSheetProps {
     formDate: string;
     selectedBlocks: DesignationBlockData[];
     lockedServiceIds?: number[];
+    projectTypeOptions?: string[];
     isLocked: boolean;
     onChangeFormDate: (value: string) => void;
     onChangeProjectType: (serviceId: number, value: string) => void;
@@ -26,10 +28,14 @@ export function DesignationSheet({
     formDate,
     selectedBlocks,
     lockedServiceIds = [],
+    projectTypeOptions = [],
     isLocked,
     onChangeFormDate,
     onChangeProjectType,
 }: DesignationSheetProps) {
+    const allClients = getAllQuoteClients(quote.client);
+    const hasMultipleClients = allClients.length > 1;
+
     return (
         <div className="order-2 lg:order-1 lg:col-span-8 bg-white text-black rounded-xl border border-border shadow-sm p-5 sm:p-7 print:w-full print:border-none print:shadow-none print:p-0 print:rounded-none">
             <div className="mb-3">
@@ -56,41 +62,50 @@ export function DesignationSheet({
                         </td>
                     </tr>
 
-                    <tr>
-                        <td className="px-2.5 py-1.5 font-black uppercase border border-black bg-gray-50 align-middle">
-                            NOMBRE DEL CLIENTE
-                        </td>
-                        <td
-                            colSpan={3}
-                            className="px-3 py-1.5 font-semibold italic text-center uppercase border border-black align-middle"
-                        >
-                            {quote.client?.full_name || 'Sin nombre'}
-                        </td>
-                    </tr>
+                    {(allClients.length > 0
+                        ? allClients
+                        : [{ full_name: 'Sin nombre', ci: null, phone: null }]
+                    ).map((clientItem, idx) => (
+                        <Fragment key={`des-client-${idx}`}>
+                            <tr>
+                                <td className="px-2.5 py-1.5 font-black uppercase border border-black bg-gray-50 align-middle">
+                                    {hasMultipleClients
+                                        ? `NOMBRE DEL CLIENTE ${idx + 1}`
+                                        : 'NOMBRE DEL CLIENTE'}
+                                </td>
+                                <td
+                                    colSpan={3}
+                                    className="px-3 py-1.5 font-semibold italic text-center uppercase border border-black align-middle"
+                                >
+                                    {clientItem.full_name || 'Sin nombre'}
+                                </td>
+                            </tr>
 
-                    <tr>
-                        <td className="px-2.5 py-1.5 font-black uppercase border border-black bg-gray-50 align-middle">
-                            CARNET DE IDENTIDAD
-                        </td>
-                        <td
-                            colSpan={3}
-                            className="px-3 py-1.5 font-mono text-center border border-black align-middle"
-                        >
-                            {quote.client?.ci || '—'}
-                        </td>
-                    </tr>
+                            <tr>
+                                <td className="px-2.5 py-1.5 font-black uppercase border border-black bg-gray-50 align-middle">
+                                    CARNET DE IDENTIDAD
+                                </td>
+                                <td
+                                    colSpan={3}
+                                    className="px-3 py-1.5 font-mono text-center border border-black align-middle"
+                                >
+                                    {clientItem.ci || '—'}
+                                </td>
+                            </tr>
 
-                    <tr>
-                        <td className="px-2.5 py-1.5 font-black uppercase border border-black bg-gray-50 align-middle">
-                            NRO. DE CELULAR
-                        </td>
-                        <td
-                            colSpan={3}
-                            className="px-3 py-1.5 font-mono text-center border border-black align-middle"
-                        >
-                            {quote.client?.phone || '—'}
-                        </td>
-                    </tr>
+                            <tr>
+                                <td className="px-2.5 py-1.5 font-black uppercase border border-black bg-gray-50 align-middle">
+                                    NRO. DE CELULAR
+                                </td>
+                                <td
+                                    colSpan={3}
+                                    className="px-3 py-1.5 font-mono text-center border border-black align-middle"
+                                >
+                                    {clientItem.phone || '—'}
+                                </td>
+                            </tr>
+                        </Fragment>
+                    ))}
 
                     {selectedBlocks.length === 0 ? (
                         <tr>
@@ -112,6 +127,7 @@ export function DesignationSheet({
                                 index={idx}
                                 isLocked={isLocked}
                                 isRowLocked={lockedServiceIds.includes(block.qs.service_id)}
+                                projectTypeOptions={projectTypeOptions}
                                 onChangeProjectType={onChangeProjectType}
                             />
                         ))

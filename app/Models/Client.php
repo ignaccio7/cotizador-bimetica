@@ -21,7 +21,52 @@ class Client extends Model
         'ci',
         'phone',
         'address',
+        'additional_clients',
     ];
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'additional_clients' => 'array',
+        ];
+    }
+
+    /**
+     * Normalize and filter additional co-owner entries before persisting.
+     *
+     * @return list<array{full_name: string, phone: string|null, ci: string|null}>
+     */
+    public static function sanitizeAdditionalClients(mixed $items): array
+    {
+        if (! is_array($items)) {
+            return [];
+        }
+
+        $clean = [];
+        foreach ($items as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $name = trim((string) ($item['full_name'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+            $phone = trim((string) ($item['phone'] ?? ''));
+            $ci = trim((string) ($item['ci'] ?? ''));
+            $clean[] = [
+                'full_name' => $name,
+                'phone' => $phone !== '' ? $phone : null,
+                'ci' => $ci !== '' ? $ci : null,
+            ];
+        }
+
+        return $clean;
+    }
 
     /**
      * Get the quotes for this client.
@@ -37,8 +82,13 @@ class Client extends Model
     public static function generateNextCode(): string
     {
         $year = date('Y');
-        $count = static::whereYear('created_at', $year)->count() + 1;
+        $suffix = '/'.$year;
 
-        return sprintf('%03d/%s', $count, $year);
+        $lastSequence = static::where('code', 'like', '%'.$suffix)
+            ->pluck('code')
+            ->map(fn (string $code) => (int) explode('/', $code)[0])
+            ->max() ?? 0;
+
+        return sprintf('%03d/%s', $lastSequence + 1, $year);
     }
 }

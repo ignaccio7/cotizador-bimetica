@@ -1,5 +1,5 @@
+import { CalendarDays, Globe, MapPin, Phone } from 'lucide-react';
 import { BimeticaPaymentQr } from '@/components/quotes/bimetica-payment-qr';
-import { BimeticaSocialLinks } from '@/components/quotes/bimetica-social-links';
 import type { ClientData } from '@/components/quotes/quote-client-card';
 import { calculateQuoteBreakdown } from '@/components/quotes/quote-financial-panel';
 import type { FloorGroupItem } from '@/components/quotes/quote-floor-table';
@@ -34,28 +34,115 @@ interface QuotePrintSheetProps {
     showTotalAmount?: boolean;
 }
 
-type BlockColumn =
-    | {
-        kind: 'variable';
-        variable: VariableItem;
-    }
-    | {
-        kind: 'parameter';
-        group: string;
-        label: string;
-        items: ParameterItem[];
-    }
-    | {
-        kind: 'formula';
-        formula: FormulaItem;
-    }
-    | {
-        kind: 'info';
-        data: ServiceInfoColumnData;
-    };
+type MetricColumn =
+    | { kind: 'variable'; variable: VariableItem }
+    | { kind: 'parameter'; group: string; label: string; items: ParameterItem[] }
+    | { kind: 'formula'; formula: FormulaItem };
 
-// ── COMPONENTE AUXILIAR: BLOQUE DE SERVICIO IMPRESO ──
-function PrintServiceBlock({
+/**
+ * Pestaña corporativa azul marino con remate diagonal dorado (identidad Bimetica).
+ */
+function SectionTabHeader({ title }: { title: string }) {
+    return (
+        <div className="flex items-stretch">
+            <div className="bg-[#002845] text-white font-black uppercase text-[11px] tracking-wider px-4 py-1.5 rounded-br-md">
+                {title}
+            </div>
+            <div
+                className="w-3 bg-[#fbad03] -ml-1"
+                style={{ clipPath: 'polygon(35% 0, 100% 100%, 0 100%)' }}
+                aria-hidden="true"
+            />
+        </div>
+    );
+}
+
+/**
+ * Tarjeta independiente de tabla de plantas/niveles con pestaña corporativa azul/dorado.
+ */
+function FloorTablePrintCard({ group }: { group: FloorGroupItem }) {
+    const activeFloors = group.floors.filter((f) => f.isActive);
+    const totalArea = activeFloors.reduce(
+        (sum, f) => sum + (parseFloat(String(f.area)) || 0),
+        0
+    );
+
+    const isLargeTable = activeFloors.length > 10;
+
+    return (
+        <div
+            className={`rounded-xl border border-[#003e65]/45 bg-white shadow-2xs overflow-hidden ${
+                isLargeTable ? 'print:overflow-visible' : 'break-inside-avoid'
+            }`}
+        >
+            <div className="bg-white border-b border-slate-200 break-after-avoid">
+                <SectionTabHeader title={group.table_name} />
+            </div>
+
+            <table className="w-full border-collapse text-[10.5px]">
+                <thead className="print:table-header-group">
+                    <tr className="bg-slate-100/90 text-[#002845] border-b border-slate-300">
+                        <th className="px-3.5 py-1.5 font-black text-left uppercase tracking-wider w-36 border-r border-slate-200">
+                            NIVEL / PLANTA
+                        </th>
+                        <th className="px-3.5 py-1.5 font-black text-left uppercase tracking-wider border-r border-slate-200">
+                            DESCRIPCIÓN
+                        </th>
+                        <th className="px-3.5 py-1.5 font-black text-center uppercase tracking-wider w-20">
+                            M2
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {activeFloors.length > 0 ? (
+                        activeFloors.map((floor) => (
+                            <tr
+                                key={floor.id}
+                                className="border-b border-slate-200 break-inside-avoid"
+                            >
+                                <td className="px-3.5 py-1.5 font-bold text-slate-800 uppercase whitespace-nowrap border-r border-slate-200">
+                                    {floor.name}
+                                </td>
+                                <td className="px-3.5 py-1.5 text-slate-700 uppercase border-r border-slate-200">
+                                    {floor.description || '—'}
+                                </td>
+                                <td className="px-3.5 py-1.5 text-center font-mono font-bold text-slate-900">
+                                    {floor.area ? Number(floor.area).toLocaleString('es-BO') : '0'}
+                                </td>
+                            </tr>
+                        ))
+                    ) : (
+                        <tr className="border-b border-slate-200">
+                            <td
+                                colSpan={3}
+                                className="px-3.5 py-1.5 text-center text-slate-500 italic"
+                            >
+                                Sin niveles configurados
+                            </td>
+                        </tr>
+                    )}
+                    <tr className="bg-[#fdf6e2] break-inside-avoid">
+                        <td
+                            colSpan={2}
+                            className="px-3.5 py-1.5 font-black uppercase tracking-wider text-[#002845] border-r border-slate-200"
+                        >
+                            TOTAL M2 ({group.table_name})
+                        </td>
+                        <td className="px-3.5 py-1.5 text-center font-mono font-black text-[#002845]">
+                            {totalArea.toLocaleString('es-BO')}
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    );
+}
+
+/**
+ * Tarjeta arquitectónica por servicio:
+ * cabecera azul/dorado + barra de métricas/modalidad + descripción de entregables.
+ */
+function ServicePrintCard({
     service,
     serviceVariables,
     designParameters = {},
@@ -78,27 +165,25 @@ function PrintServiceBlock({
             serviceInfoParameterGroup
         );
 
-    const columns: BlockColumn[] = [];
+    const metricColumns: MetricColumn[] = [];
     const seenVarNames = new Set<string>();
     const seenParamGroups = new Set<string>();
 
     service.formulas?.forEach((formula) => {
-        // 1. Variables dinámicas
         formula.variables
             ?.filter((v) => v.type === 'dynamic')
             .forEach((v) => {
                 if (!seenVarNames.has(v.name)) {
                     seenVarNames.add(v.name);
-                    columns.push({ kind: 'variable', variable: v });
+                    metricColumns.push({ kind: 'variable', variable: v });
                 }
             });
 
-        // 2. Parámetros de servicio
         referencedServiceParamGroups.forEach((pg) => {
             const regex = new RegExp(`\\b${pg.group}\\b`, 'i');
             if (regex.test(formula.expression) && !seenParamGroups.has(pg.group)) {
                 seenParamGroups.add(pg.group);
-                columns.push({
+                metricColumns.push({
                     kind: 'parameter',
                     group: pg.group,
                     label: pg.label,
@@ -107,13 +192,13 @@ function PrintServiceBlock({
             }
         });
 
-        // 3. Fórmula
         if (formula.is_visible !== false) {
-            columns.push({ kind: 'formula', formula });
+            metricColumns.push({ kind: 'formula', formula });
         }
     });
 
-    if (columns.length > 0 && serviceInfoParameterGroup) {
+    let infoColumn: ServiceInfoColumnData | null = null;
+    if (metricColumns.length > 0 && serviceInfoParameterGroup) {
         const formulasList = service.formulas || [];
         const subtotalFormula =
             formulasList.find((f) => f.is_subtotal) ??
@@ -128,174 +213,73 @@ function PrintServiceBlock({
                 : 0;
         const subtotalReady = Boolean(subtotalEval?.success && subtotalEval.isNumeric);
 
-        const infoColumn = evaluateServiceInfoOptions(
+        infoColumn = evaluateServiceInfoOptions(
             serviceInfoParameterGroup,
             availableParameters,
             values,
             serviceSubtotal,
             subtotalReady
         );
-        if (infoColumn) {
-            columns.push({ kind: 'info', data: infoColumn });
-        }
     }
 
-    const printGridTemplate =
-        columns.length === 0
-            ? 'minmax(0, 1fr)'
-            : columns.map((c) => (c.kind === 'info' ? 'minmax(0, 1.55fr)' : 'minmax(0, 1fr)')).join(' ');
-
     return (
-        <div className="border border-gray-400 overflow-hidden break-inside-avoid mb-2.5">
-            {/* Cabecera del Servicio */}
-            <div className="grid grid-cols-12 border-b border-gray-400">
-                {/* Título Dorado del Servicio (Mitad Izquierda) */}
-                <div className="col-span-6 bg-[#fbad03] text-black px-3 py-1.5 font-black text-[11px] uppercase tracking-wider flex items-center">
-                    {service.name}
-                </div>
-
-                {/* Columnas de Variables y Fórmulas (Mitad Derecha) */}
-                <div
-                    className="col-span-6 grid divide-x divide-gray-400"
-                    style={{
-                        gridTemplateColumns: printGridTemplate,
-                    }}
-                >
-                    {columns.map((col) => {
-                        if (col.kind === 'variable') {
-                            return (
-                                <div
-                                    key={`prt-hdr-var-${col.variable.name}`}
-                                    className="bg-gray-200 text-black px-1 py-1.5 text-center font-black text-[10px] uppercase tracking-wide flex items-center justify-center"
-                                >
-                                    {col.variable.name}
-                                </div>
-                            );
-                        }
-
-                        if (col.kind === 'parameter') {
-                            return (
-                                <div
-                                    key={`prt-hdr-param-${col.group}`}
-                                    className="bg-[#2684a8]/20 text-[#003e65] px-1 py-1.5 text-center font-black text-[10px] uppercase tracking-wide flex items-center justify-center"
-                                    title={col.label.toUpperCase()}
-                                >
-                                    <span className="line-clamp-2">{col.label}</span>
-                                </div>
-                            );
-                        }
-
-                        if (col.kind === 'info') {
-                            return (
-                                <div
-                                    key={`prt-hdr-info-${col.data.group}`}
-                                    className="bg-[#2684a8]/20 text-[#003e65] px-1 py-1.5 text-center font-black text-[10px] uppercase tracking-wide flex items-center justify-center"
-                                    title={col.data.label.toUpperCase()}
-                                >
-                                    <span className="line-clamp-2">{col.data.label}</span>
-                                </div>
-                            );
-                        }
-
-                        return (
-                            <div
-                                key={`prt-hdr-form-${col.formula.name}`}
-                                className="bg-[#003e65] text-white px-1 py-1.5 text-center font-black text-[10px] uppercase tracking-tight flex items-center justify-center"
-                            >
-                                <span className="line-clamp-2">
-                                    {col.formula.name}
-                                </span>
-                            </div>
-                        );
-                    })}
-                </div>
+        <div className="rounded-xl border border-[#003e65]/45 bg-white shadow-2xs overflow-hidden break-inside-avoid">
+            {/* Cabecera del servicio */}
+            <div className="bg-white border-b border-slate-200">
+                <SectionTabHeader title={service.name} />
             </div>
 
-            {/* Fila de Datos del Servicio */}
-            <div className="grid grid-cols-12 divide-x divide-gray-400 min-h-[46px] text-[10.5px]">
-                {/* Descripción Técnica */}
-                <div className="col-span-6 p-2 text-gray-700 leading-tight flex items-center text-[10px]">
-                    {service.description || 'Sin descripción.'}
-                </div>
-
-                {/* Valores de Variables y Fórmulas */}
-                <div
-                    className="col-span-6 grid divide-x divide-gray-400"
-                    style={{
-                        gridTemplateColumns: printGridTemplate,
-                    }}
-                >
-                    {columns.map((col) => {
+            {/* Franja horizontal de métricas técnicas + Modalidad de Pago */}
+            {(metricColumns.length > 0 || infoColumn) && (
+                <div className="bg-slate-100/80 border-b border-slate-300 flex flex-wrap sm:flex-nowrap items-stretch divide-y sm:divide-y-0 sm:divide-x divide-slate-300 text-[10.5px]">
+                    {metricColumns.map((col) => {
                         if (col.kind === 'variable') {
                             const v = col.variable;
-                            const val = varValues[v.name] ?? v.default_value ?? (v.value_type === 'string' ? '' : '0');
+                            const val =
+                                varValues[v.name] ??
+                                v.default_value ??
+                                (v.value_type === 'string' ? '' : '0');
 
                             return (
                                 <div
-                                    key={`prt-cell-var-${v.name}`}
-                                    className="p-2 flex items-center justify-center font-mono font-bold text-black text-center"
+                                    key={`card-var-${v.name}`}
+                                    className="px-3.5 py-2 flex-1 min-w-[76px] flex flex-col items-center justify-center text-center"
                                 >
-                                    {val || (v.value_type === 'string' ? '-' : '0')}
+                                    <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-600">
+                                        {v.name}:
+                                    </span>
+                                    <span className="font-mono font-black text-xs text-slate-900 mt-0.5">
+                                        {val || (v.value_type === 'string' ? '—' : '0')}
+                                    </span>
                                 </div>
                             );
                         }
 
                         if (col.kind === 'parameter') {
-                            const selectedVal = varValues[col.group] !== undefined && varValues[col.group] !== ''
-                                ? String(varValues[col.group])
-                                : String(col.items[0]?.value ?? '0');
-                            const selectedOpt = col.items.find((item) => String(item.value) === String(selectedVal)) ?? col.items[0];
+                            const selectedVal =
+                                varValues[col.group] !== undefined && varValues[col.group] !== ''
+                                    ? String(varValues[col.group])
+                                    : String(col.items[0]?.value ?? '0');
+                            const selectedOpt =
+                                col.items.find((item) => String(item.value) === String(selectedVal)) ??
+                                col.items[0];
 
                             return (
                                 <div
-                                    key={`prt-cell-param-${col.group}`}
-                                    className="p-1.5 flex flex-col items-center justify-center text-black text-center leading-tight"
+                                    key={`card-param-${col.group}`}
+                                    className="px-3.5 py-2 flex-1 min-w-[100px] flex flex-col items-center justify-center text-center"
                                 >
-                                    <span className="font-mono font-bold text-[9.5px]">
+                                    <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-600">
+                                        {col.label}:
+                                    </span>
+                                    <span className="font-bold text-[11px] text-slate-900 mt-0.5">
                                         {selectedOpt ? selectedOpt.name : '—'}
                                     </span>
                                     {selectedOpt?.description && (
-                                        <span className="mt-0.5 text-[8.5px] font-normal text-gray-600 whitespace-pre-line leading-tight">
+                                        <span className="text-[8.5px] text-slate-600 leading-tight mt-0.5">
                                             {selectedOpt.description}
                                         </span>
                                     )}
-                                </div>
-                            );
-                        }
-
-                        if (col.kind === 'info') {
-                            return (
-                                <div
-                                    key={`prt-cell-info-${col.data.group}`}
-                                    className="p-1.5 flex flex-col items-center justify-center gap-1 text-black text-center leading-tight"
-                                >
-                                    {col.data.options.map((opt) => (
-                                        <div key={opt.id} className="w-full">
-                                            <div className="text-[9px] font-bold">
-                                                <span className="text-[#003e65]">
-                                                    {opt.isText ? opt.name : `${opt.name}:`}
-                                                </span>
-                                                {!opt.isText && (
-                                                    <>
-                                                        {' '}
-                                                        <span className="font-mono whitespace-nowrap">
-                                                            {opt.amount !== null
-                                                                ? `Bs. ${opt.amount.toLocaleString('en-US', {
-                                                                    minimumFractionDigits: 2,
-                                                                    maximumFractionDigits: 2,
-                                                                })}`
-                                                                : '—'}
-                                                        </span>
-                                                    </>
-                                                )}
-                                            </div>
-                                            {opt.description && (
-                                                <span className="block text-[8px] font-normal text-gray-600 whitespace-pre-line leading-tight">
-                                                    {opt.description}
-                                                </span>
-                                            )}
-                                        </div>
-                                    ))}
                                 </div>
                             );
                         }
@@ -308,95 +292,80 @@ function PrintServiceBlock({
                             formattedResult: '0',
                             intermediateResults: {},
                         };
+                        const displayResult = evaluation.success
+                            ? evaluation.isNumeric !== false && typeof evaluation.result === 'number'
+                                ? `Bs. ${evaluation.result.toLocaleString('en-US', {
+                                      minimumFractionDigits: f.is_subtotal ? 2 : 0,
+                                      maximumFractionDigits: 2,
+                                  })}`
+                                : String(evaluation.result)
+                            : 'Bs. —';
 
                         return (
                             <div
-                                key={`prt-cell-form-${f.name}`}
-                                className="p-2 flex items-center justify-center font-mono font-bold text-black text-center"
+                                key={`card-form-${f.name}`}
+                                className="px-3.5 py-2 flex-1 min-w-[105px] flex flex-col items-center justify-center text-center"
                             >
-                                {evaluation.success
-                                    ? evaluation.isNumeric !== false && typeof evaluation.result === 'number'
-                                        ? `Bs. ${evaluation.result.toLocaleString('en-US', {
-                                            minimumFractionDigits: f.is_subtotal ? 2 : 0,
-                                            maximumFractionDigits: 2,
-                                        })}`
-                                        : String(evaluation.result)
-                                    : 'Bs. —'}
+                                <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-600">
+                                    {f.name}:
+                                </span>
+                                <span
+                                    className={`font-mono font-black mt-0.5 whitespace-nowrap ${
+                                        f.is_subtotal
+                                            ? 'text-[13px] text-[#002845]'
+                                            : 'text-xs text-slate-900'
+                                    }`}
+                                >
+                                    {displayResult}
+                                </span>
                             </div>
                         );
                     })}
-                </div>
-            </div>
-        </div>
-    );
-}
 
-// ── COMPONENTE AUXILIAR: TABLA DE PLANTAS ASOCIADA A UN GRUPO ──
-function PrintFloorTable({ group }: { group: FloorGroupItem }) {
-    const activeFloors = group.floors.filter((f) => f.isActive);
-    const totalArea = activeFloors.reduce(
-        (sum, f) => sum + (parseFloat(String(f.area)) || 0),
-        0
-    );
-
-    return (
-        <div className="mb-3.5 border border-gray-400 overflow-hidden break-inside-avoid">
-            <table className="w-full border-collapse text-[10.5px]">
-                <thead>
-                    <tr className="bg-[#fbad03] text-black border-b border-gray-400">
-                        <th className="px-3 py-1 font-black text-left uppercase w-32 tracking-wider">
-                            PLANTAS: {group.table_name}
-                        </th>
-                        <th className="px-3 py-1 font-black text-left uppercase tracking-wider">
-                            DESCRIPCIÓN
-                        </th>
-                        <th className="px-3 py-1 font-black text-center uppercase w-20 tracking-wider">
-                            M2
-                        </th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {activeFloors.length > 0 ? (
-                        activeFloors.map((floor) => (
-                            <tr
-                                key={floor.id}
-                                className="border-b border-gray-300 hover:bg-gray-50/50"
-                            >
-                                <td className="border-r border-gray-300 px-3 py-1 font-bold text-gray-800 uppercase whitespace-nowrap">
-                                    {floor.name}
-                                </td>
-                                <td className="border-r border-gray-300 px-3 py-1 text-gray-700 uppercase">
-                                    {floor.description || '—'}
-                                </td>
-                                <td className="px-3 py-1 text-center font-bold font-mono text-black">
-                                    {floor.area ? Number(floor.area).toLocaleString('es-BO') : '0'}
-                                </td>
-                            </tr>
-                        ))
-                    ) : (
-                        <tr className="border-b border-gray-300">
-                            <td
-                                colSpan={3}
-                                className="px-3 py-1.5 text-center text-gray-500 italic"
-                            >
-                                Sin niveles configurados
-                            </td>
-                        </tr>
+                    {infoColumn && (
+                        <div className="px-3.5 py-2 flex-[2.4] min-w-[200px] flex flex-col justify-center">
+                            <span className="text-[9.5px] font-bold uppercase tracking-wider text-[#002845]">
+                                {infoColumn.label}:
+                            </span>
+                            <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[10px] leading-snug text-slate-800">
+                                {infoColumn.options.map((opt, idx) => (
+                                    <span key={opt.id} className="inline-flex items-baseline gap-1">
+                                        {idx > 0 && (
+                                            <span className="text-slate-400 font-normal mr-1">|</span>
+                                        )}
+                                        <span className="font-semibold text-slate-900">
+                                            {opt.isText ? opt.name : `${opt.name}:`}
+                                        </span>
+                                        {!opt.isText && (
+                                            <span className="font-mono font-black text-[#002845] whitespace-nowrap">
+                                                {opt.amount !== null
+                                                    ? `Bs. ${opt.amount.toLocaleString('en-US', {
+                                                          minimumFractionDigits: 2,
+                                                          maximumFractionDigits: 2,
+                                                      })}`
+                                                    : '—'}
+                                            </span>
+                                        )}
+                                        {opt.description && (
+                                            <span className="text-[9.5px] text-slate-600">
+                                                ({opt.description.replace(/\n+/g, ', ')})
+                                            </span>
+                                        )}
+                                    </span>
+                                ))}
+                            </div>
+                        </div>
                     )}
-                    {/* Fila Total M2 */}
-                    <tr className="bg-gray-100 font-bold border-t border-gray-400">
-                        <td
-                            colSpan={2}
-                            className="px-3 py-1 text-right font-black uppercase tracking-wider text-gray-900 border-r border-gray-400"
-                        >
-                            TOTAL M2 ({group.table_name})
-                        </td>
-                        <td className="px-3 py-1 text-center font-black font-mono text-black">
-                            {totalArea.toLocaleString('es-BO')}
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                </div>
+            )}
+
+            {/* Descripción de entregables */}
+            <div className="px-4 py-2.5 bg-white text-[10px] leading-relaxed text-slate-800">
+                <div className="font-black uppercase tracking-wide text-[#002845] mb-0.5 text-[9.5px]">
+                    DESCRIPCIÓN DE ENTREGABLES:
+                </div>
+                <p className="whitespace-pre-line">{service.description || 'Sin descripción.'}</p>
+            </div>
         </div>
     );
 }
@@ -409,7 +378,7 @@ export function QuotePrintSheet({
     serviceVariables = {},
     designParameters = {},
     availableParameters = [],
-    advisorName = 'Ing. Mariela Vasquez',
+    advisorName = 'Asesor Bimetica',
     advisorPhone = '71212168',
     quoteDate,
     savedTotalAmount,
@@ -427,7 +396,6 @@ export function QuotePrintSheet({
             year: 'numeric',
         });
 
-    // ── PARÁMETROS DE DISEÑO DINÁMICOS MEDIANTE MAP (EXCLUYENDO EL PARÁMETRO ASIGNADO A LA CABECERA DEL CLIENTE) ──
     const clientHeaderParam = clientParameterGroup
         ? (availableParameters || []).find(
               (p) => p.scope === 'global' && p.group === clientParameterGroup
@@ -438,8 +406,11 @@ export function QuotePrintSheet({
 
     const groupsMap = new Map<string, { group: string; group_label: string }>();
     (availableParameters || []).forEach((param) => {
-        // En la tabla de Parámetros de Diseño solo se muestran parámetros de ámbito global que no estén ya en la ficha del cliente
-        if (param.scope === 'global' && param.group !== clientParameterGroup && !groupsMap.has(param.group)) {
+        if (
+            param.scope === 'global' &&
+            param.group !== clientParameterGroup &&
+            !groupsMap.has(param.group)
+        ) {
             groupsMap.set(param.group, {
                 group: param.group,
                 group_label: param.group_label ?? param.group,
@@ -461,10 +432,9 @@ export function QuotePrintSheet({
     );
     const totalAmount = savedTotalAmount !== undefined ? savedTotalAmount : calculatedTotalAmount;
 
-    // ── SECUENCIA RELACIONAL: ASOCIAR CADA TABLA A SUS SERVICIOS CORRESPONDIENTES ──
+    // Secuencia relacional: primero cada tabla de plantas y debajo sus servicios asignados
     const printedServiceIds = new Set<number>();
 
-    // Mapear cada grupo de plantas con sus servicios activos asociados
     const groupBlocks = floorGroups.map((group) => {
         const associatedServices = activeServices.filter(
             (s) => (group.assigned_service_ids || []).includes(s.id) && !printedServiceIds.has(s.id)
@@ -479,274 +449,377 @@ export function QuotePrintSheet({
 
     const groupsWithServices = groupBlocks.filter((b) => b.services.length > 0);
     const groupsWithoutServices = groupBlocks.filter((b) => b.services.length === 0);
-
-    // Servicios activos restantes (que no tienen tabla de pisos asignada, ej. Estudio de Suelos)
     const unassignedServices = activeServices.filter((s) => !printedServiceIds.has(s.id));
 
-    return (
-        <div className="quote-print-sheet w-full print:max-w-[215mm] mx-auto bg-white text-black font-sans text-xs leading-normal">
-            {/* ── 1. CABECERA INSTITUCIONAL: LOGO A LA IZQUIERDA Y EXPEDIENTE A LA DERECHA (IDÉNTICO AL COTIZADOR) ── */}
-            <div className="flex items-start justify-between gap-4 border-b border-gray-300 pb-3 mb-2">
-                {/* Logo Oficial Bimetica a la Izquierda */}
+    const extraClients = (clientData.additionalClients ?? []).filter(
+        (extra) => extra.fullName.trim() !== ''
+    );
+
+    const designParamsSummary = printParamGroups
+        .map((group) => {
+            const val = designParameters[`${group.group}_label`] || designParameters[group.group] || '—';
+            return `${group.group_label.toUpperCase()}: ${val.toUpperCase()}`;
+        })
+        .join('  |  ');
+
+    const headerBanner = (
+        <div className="bg-gradient-to-r from-[#071526] via-[#002845] to-[#003e65] text-white px-7 py-4 print:py-0 print:h-[96px] print:flex print:items-center border-b-4 border-[#fbad03]">
+            <div className="w-full flex items-center justify-between gap-4">
                 <div className="flex items-center">
                     <img
-                        src="/bimetica_logo.png"
+                        src="/bimetica_logo_blanco.png"
                         alt="Bimetica — Diseño y Construcción"
                         className="h-12 w-auto object-contain"
                     />
                 </div>
-
-                {/* Metadatos de Expediente y Cotización a la Derecha */}
-                <div className="text-right">
-                    <div className="text-sm font-black uppercase tracking-wider text-[#003e65] font-mono">
+                <div className="text-right leading-tight">
+                    <h1 className="text-2xl font-black tracking-wider uppercase text-white">
+                        COTIZACIÓN
+                    </h1>
+                    <div className="text-xs font-bold uppercase tracking-wider text-white/95 font-mono mt-0.5">
                         EXPEDIENTE Nº {quoteCode}
                     </div>
-                    <div className="text-[11px] text-gray-700 font-bold">
-                        La Paz, Bolivia · Fecha: {displayDate}
-                    </div>
-                    <div className="text-[10px] text-gray-500 font-medium">
-                        Vigencia: 7 días calendario
+                    <div className="text-[10px] text-white/80 font-medium mt-0.5">
+                        La Paz, Bolivia - Fecha: {displayDate} | Vigencia: 7 días calendario
                     </div>
                 </div>
             </div>
+        </div>
+    );
 
-            {/* Título Central de la Hoja */}
-            <div className="text-center py-1 mb-3">
-                <h1 className="text-2xl font-black tracking-widest text-[#003e65] uppercase">
-                    COTIZACIÓN
-                </h1>
-            </div>
-
-            {/* ── 2. DATOS DEL CLIENTE (FORMATO 2x2 CON LÍNEAS SUBRAYADAS) ── */}
-            <div className="grid grid-cols-12 gap-x-6 gap-y-2 mb-4 text-[11px]">
-                {/* Fila 1: Propietario (Izq) + Celular (Der) */}
-                <div className="col-span-7 flex items-end">
-                    <span className="font-bold text-gray-800 shrink-0 mr-2 uppercase tracking-tight">
-                        PROPIETARIO/S:
-                    </span>
-                    <span className="flex-1 font-bold border-b border-gray-600 pb-0.5 px-1 truncate uppercase">
-                        {clientData.fullName || '—'}
-                    </span>
-                </div>
-                <div className="col-span-5 flex items-end">
-                    <span className="font-bold text-gray-800 shrink-0 mr-2 uppercase tracking-tight">
-                        Nº CELULAR:
-                    </span>
-                    <span className="flex-1 font-bold border-b border-gray-600 pb-0.5 px-1 truncate">
-                        {clientData.phone || '—'}
-                    </span>
-                </div>
-
-                {/* Fila 2: Dirección (Izq) + Parámetro de cabecera si existe (Der) */}
-                <div className={`${hasClientHeaderParam ? 'col-span-7' : 'col-span-12'} flex items-end`}>
-                    <span className="font-bold text-gray-800 shrink-0 mr-2 uppercase tracking-tight">
-                        DIRECCIÓN:
-                    </span>
-                    <span className="flex-1 font-bold border-b border-gray-600 pb-0.5 px-1 truncate uppercase">
-                        {clientData.address || '—'}
-                    </span>
-                </div>
-                {hasClientHeaderParam && (
-                    <div className="col-span-5 flex items-end">
-                        <span className="font-bold text-gray-800 shrink-0 mr-2 uppercase tracking-tight">
-                            {clientParamHeaderLabel}:
-                        </span>
-                        <span className="flex-1 font-bold border-b border-gray-600 pb-0.5 px-1 truncate uppercase">
-                            {designParameters[`${clientParameterGroup}_label`] || designParameters[clientParameterGroup] || '—'}
-                        </span>
-                    </div>
-                )}
-            </div>
-
-            {/* ── 3. PARÁMETROS DE DISEÑO (DINÁMICOS DESDE LA BD) ── */}
-            {printParamGroups.length > 0 && (
-                <div className="mb-4">
-                    <div className="text-[10.5px] font-bold uppercase tracking-wider text-gray-900 mb-1">
-                        PARAMETROS DE DISEÑO
-                    </div>
-                    <table className="w-full max-w-2xl print:max-w-md border-collapse border border-gray-400 text-center text-[10.5px]">
-                        <tbody>
-                            {printParamGroups.map((group, idx) => {
-                                const isLast = idx === printParamGroups.length - 1;
-                                const label = designParameters[`${group.group}_label`];
-                                const rawVal = designParameters[group.group];
-                                const displayVal = label || rawVal || '—';
-
-                                return (
-                                    <tr
-                                        key={group.group}
-                                        className={!isLast ? 'border-b border-gray-300' : ''}
-                                    >
-                                        <td className="border-r border-gray-400 px-3 py-1 font-bold text-gray-800 bg-gray-50/50 w-2/3 uppercase text-center">
-                                            {group.group_label}
-                                        </td>
-                                        <td className="px-3 py-1 font-bold text-black font-mono w-1/3">
-                                            {displayVal}
-                                        </td>
-                                    </tr>
-                                );
-                            })}
-                        </tbody>
-                    </table>
-                </div>
-            )}
-
-            {/* ── 4. SEPARADOR INSTITUCIONAL EN CURSIVA ── */}
-            <div className="text-center text-[10px] italic text-gray-600 font-serif my-3 px-2 leading-relaxed">
-                La empresa BIMETICA, ofrece sus servicios en:{' '}
-                {activeServices.map((s) => s.name).join(' - ')}.
-            </div>
-
-            {/* ── 5. SECUENCIA RELACIONAL: TABLAS PRIMERO, LUEGO SUS SERVICIOS ASIGNADOS ── */}
-            <div className="space-y-4 mb-4">
-                {/* A. Bloques completos: Tabla de plantas + Servicios asignados debajo */}
-                {groupsWithServices.map(({ group, services }) => (
-                    <div key={group.id} className="space-y-2">
-                        <PrintFloorTable group={group} />
-
-                        {services.map((service) => (
-                            <PrintServiceBlock
-                                key={service.id}
-                                service={service}
-                                serviceVariables={serviceVariables}
-                                designParameters={designParameters}
-                                availableParameters={availableParameters}
-                                serviceInfoParameterGroup={serviceInfoParameterGroup}
-                            />
-                        ))}
-                    </div>
-                ))}
-
-                {/* B. Tablas sin servicios asignados (si existen) */}
-                {groupsWithoutServices.length > 0 && (
-                    <div className="space-y-2 pt-1">
-                        {groupsWithoutServices.map(({ group }) => (
-                            <PrintFloorTable key={group.id} group={group} />
-                        ))}
-                    </div>
-                )}
-
-                {/* C. Servicios activos independientes (no tienen tabla asignada) */}
-                {unassignedServices.length > 0 && (
-                    <div className="space-y-2 pt-1">
-                        {unassignedServices.map((service) => (
-                            <PrintServiceBlock
-                                key={service.id}
-                                service={service}
-                                serviceVariables={serviceVariables}
-                                designParameters={designParameters}
-                                availableParameters={availableParameters}
-                                serviceInfoParameterGroup={serviceInfoParameterGroup}
-                            />
-                        ))}
-                    </div>
-                )}
-            </div>
-
-            {/* ── 5.1 MONTO TOTAL EN IMPRESIÓN (CON DESGLOSE DE AJUSTES CUANDO APLICA) ── */}
-            {showTotalAmount && totalAmount > 0 && (
-                <div className="flex justify-end mb-3 break-inside-avoid">
-                    <div className="border border-black bg-gray-50/70 px-4 py-2 text-right rounded min-w-[220px]">
-                        {(servicesSubtotal !== totalAmount || appliedTotalParameters.length > 0) && (
-                            <div className="space-y-1 mb-1.5 pb-1.5 border-b border-gray-300 text-[10px]">
-                                <div className="flex justify-between gap-4 text-gray-700">
-                                    <span>Subtotal Servicios:</span>
-                                    <span className="font-mono font-semibold">
-                                        Bs.{' '}
-                                        {servicesSubtotal.toLocaleString('en-US', {
-                                            minimumFractionDigits: 2,
-                                            maximumFractionDigits: 2,
-                                        })}
-                                    </span>
-                                </div>
-                                {appliedTotalParameters.map((param) => (
-                                    <div key={param.group} className="flex justify-between gap-4 text-gray-800 font-semibold">
-                                        <span>{param.label}:</span>
-                                        <span className="font-mono">{param.name}</span>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                        <div className="flex justify-between items-center gap-4">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-800">
-                                Monto Total:
-                            </span>
-                            <span className="font-mono font-black text-black text-xs">
-                                Bs.{' '}
-                                {totalAmount.toLocaleString('en-US', {
-                                    minimumFractionDigits: 2,
-                                    maximumFractionDigits: 2,
-                                })}
-                            </span>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* Slot opcional para Desglose de la Propuesta justo encima del Footer */}
-            {beforeFooterSlot}
-
-            {/* ── 6. PIE DE PÁGINA INSTITUCIONAL ── */}
-            <div className="mt-4 pt-3 border-t border-gray-400 text-[10px] break-inside-avoid">
-                <div className="grid grid-cols-12 gap-3 items-start mb-3">
-                    {/* Validez y Redes Sociales (5 cols) */}
-                    <div className="col-span-5 space-y-1">
-                        <p className="italic text-gray-600 font-serif">
-                            Esta cotización tiene una validez de 7 días calendario.
-                        </p>
-                        <BimeticaSocialLinks compact />
-                    </div>
-
-                    {/* Cuentas Habilitadas (4 cols - Texto limpio sin tarjeta) */}
-                    <div className="col-span-4 space-y-0.5">
-                        <p className="font-bold text-[#003e65] text-[10.5px]">
-                            Cuentas Habilitadas:
-                        </p>
-                        <div className="text-gray-700 space-y-0.5 leading-snug text-[9.5px]">
-                            <p>
-                                <span className="font-semibold text-black">Banco Unión (Bs.):</span>{' '}
-                                <span className="font-mono">100000458921</span> (Cta. Cte.)
-                            </p>
-                            <p>
-                                <span className="font-semibold text-black">Banco BCP (Bs.):</span>{' '}
-                                <span className="font-mono">201-5098234-3-12</span> (Cta. Ahorros)
-                            </p>
-                            <p className="text-[9px]">
-                                Titular: <span className="font-bold text-black">BIMETICA S.R.L.</span>
-                            </p>
-                        </div>
-                    </div>
-
-                    {/* QR Simple y Asesor Comercial (3 cols) */}
-                    <div className="col-span-3 flex flex-col items-end gap-1.5 text-right">
-                        <div className="flex items-center gap-1.5 border border-gray-300 rounded p-1 bg-white">
-                            <BimeticaPaymentQr size={44} />
-                            <div className="text-left text-[8.5px] leading-tight">
-                                <span className="font-bold text-[#003e65] block">QR SIMPLE</span>
-                                <span className="text-gray-600 block">Bimetica S.R.L.</span>
-                            </div>
-                        </div>
-
-                        <div className="space-y-0.5">
-                            <p className="font-bold text-black text-[10px] uppercase">
-                                Asesor Comercial
-                            </p>
-                            <p className="italic text-gray-700 text-[9.5px]">
-                                {advisorName} - Cel: {advisorPhone}
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Cintillo con Emojis y Contacto */}
-                <div className="pt-2 border-t border-gray-300 flex items-center justify-between text-[10px] text-gray-700">
-                    <span>{displayDate}</span>
+    const footerBanner = (
+        <div className="bg-[#071526] text-white/90 border-t-[3px] border-[#fbad03] px-6 py-2.5 print:py-0 print:h-[52px] print:flex print:flex-col print:justify-center text-[9.5px] text-center space-y-1">
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-0.5">
+                <span className="inline-flex items-center gap-1">
+                    <MapPin className="size-3 text-[#fbad03]" />
                     <span>
-                        📌 Av. 16 de Julio (el prado), Edicio San Pablo # 1479, piso 5, Of. 506 -
-                        La Paz , 📱 +591-{advisorPhone}
+                        Dirección: Av. 16 de Julio, Edif. San Pablo, Piso 5, Of. 506, La Paz, Bolivia
                     </span>
-                </div>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                    <Globe className="size-3 text-[#fbad03]" />
+                    <span>bimetica.com.bo</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                    <Phone className="size-3 text-[#fbad03]" />
+                    <span>+591 {advisorPhone}</span>
+                </span>
             </div>
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-0.5 text-white/75 text-[9px]">
+                <span>TikTok: @bimetica.srl</span>
+                <span>·</span>
+                <span>Facebook: Bimetica S.R.L.</span>
+                <span>·</span>
+                <span>Instagram: @bimetica_bol</span>
+            </div>
+        </div>
+    );
+
+    return (
+        <div className="quote-print-sheet w-full bg-white text-slate-900 font-sans text-xs leading-normal">
+            {/* Membrete superior y pie de página fijos en TODAS las páginas al imprimir */}
+            <div className="hidden print:block print:fixed print:top-0 print:left-0 print:right-0 print:z-20">
+                {headerBanner}
+            </div>
+            <div className="hidden print:block print:fixed print:bottom-0 print:left-0 print:right-0 print:z-20">
+                {footerBanner}
+            </div>
+
+            {/* Estructura de tabla: en pantalla muestra membrete/pie normales; en impresión reserva espacio exacto en cada página */}
+            <table className="w-full border-collapse">
+                <thead>
+                    <tr>
+                        <th className="p-0 font-normal text-left">
+                            <div className="print:hidden">{headerBanner}</div>
+                            <div className="hidden print:block h-[116px]" aria-hidden="true" />
+                        </th>
+                    </tr>
+                </thead>
+
+                {/* ── CUERPO PRINCIPAL DE LA COTIZACIÓN ── */}
+                <tbody>
+                    <tr>
+                        <td className="px-7 py-5 print:py-1 align-top bg-gradient-to-b from-slate-50/70 via-white to-slate-50/50">
+                            <div className="space-y-4">
+                                {/* 1. TARJETA: DATOS DEL CLIENTE Y PROYECTO */}
+                                <div className="rounded-xl border border-[#003e65]/45 bg-white shadow-2xs overflow-hidden break-inside-avoid">
+                                    <div className="border-b border-slate-200">
+                                        <SectionTabHeader title="DATOS DEL CLIENTE Y PROYECTO" />
+                                    </div>
+
+                                    <div className="divide-y divide-slate-200 text-[11px]">
+                                        {/* Propietario principal */}
+                                        <div className="grid grid-cols-12">
+                                            <div className="col-span-7 px-3.5 py-1.5 flex items-baseline gap-2 border-r border-slate-200">
+                                                <span className="font-bold text-slate-700 uppercase shrink-0">
+                                                    {extraClients.length > 0
+                                                        ? 'PROPIETARIO 1:'
+                                                        : 'PROPIETARIO/S:'}
+                                                </span>
+                                                <span className="font-bold text-slate-950 uppercase">
+                                                    {clientData.fullName || '—'}
+                                                </span>
+                                            </div>
+                                            <div className="col-span-5 px-3.5 py-1.5 flex items-baseline gap-2">
+                                                <span className="font-bold text-slate-700 uppercase shrink-0">
+                                                    Nº CELULAR:
+                                                </span>
+                                                <span className="font-mono font-bold text-slate-950">
+                                                    {clientData.phone || '—'}
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        {/* Clientes adicionales al mismo nivel */}
+                                        {extraClients.map((extra, idx) => (
+                                            <div key={idx} className="grid grid-cols-12">
+                                                <div className="col-span-7 px-3.5 py-1.5 flex items-baseline gap-2 border-r border-slate-200">
+                                                    <span className="font-bold text-slate-700 uppercase shrink-0">
+                                                        PROPIETARIO {idx + 2}:
+                                                    </span>
+                                                    <span className="font-bold text-slate-950 uppercase">
+                                                        {extra.fullName}
+                                                    </span>
+                                                </div>
+                                                <div className="col-span-5 px-3.5 py-1.5 flex items-baseline gap-2">
+                                                    <span className="font-bold text-slate-700 uppercase shrink-0">
+                                                        Nº CELULAR:
+                                                    </span>
+                                                    <span className="font-mono font-bold text-slate-950">
+                                                        {extra.phone || '—'}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        ))}
+
+                                        {/* Dirección y Lugar del Proyecto */}
+                                        <div className="grid grid-cols-12">
+                                            <div
+                                                className={`${
+                                                    hasClientHeaderParam ? 'col-span-7 border-r border-slate-200' : 'col-span-12'
+                                                } px-3.5 py-1.5 flex items-baseline gap-2`}
+                                            >
+                                                <span className="font-bold text-slate-700 uppercase shrink-0">
+                                                    DIRECCIÓN:
+                                                </span>
+                                                <span className="font-bold text-slate-950 uppercase">
+                                                    {clientData.address || '—'}
+                                                </span>
+                                            </div>
+                                            {hasClientHeaderParam && (
+                                                <div className="col-span-5 px-3.5 py-1.5 flex items-baseline gap-2">
+                                                    <span className="font-bold text-slate-700 uppercase shrink-0">
+                                                        {clientParamHeaderLabel}:
+                                                    </span>
+                                                    <span className="font-bold text-slate-950 uppercase">
+                                                        {designParameters[`${clientParameterGroup}_label`] ||
+                                                            designParameters[clientParameterGroup] ||
+                                                            '—'}
+                                                    </span>
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        {/* Parámetros de Diseño dinámicos */}
+                                        {printParamGroups.length > 0 && (
+                                            <div className="px-3.5 py-1.5 flex flex-wrap items-baseline gap-2">
+                                                <span className="font-bold text-slate-700 uppercase shrink-0">
+                                                    PARÁMETROS DE DISEÑO:
+                                                </span>
+                                                <span className="font-semibold text-slate-900 uppercase">
+                                                    {designParamsSummary}
+                                                </span>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* Franja institucional dorada al pie de la tarjeta */}
+                                    {activeServices.length > 0 && (
+                                        <div className="bg-[#fdf6e2] border-t-2 border-[#fbad03] px-4 py-1.5 text-center text-[10.5px] font-medium text-slate-800">
+                                            La empresa <strong className="text-[#002845]">BIMETICA</strong>,
+                                            ofrece sus servicios en:{' '}
+                                            <span className="font-bold text-[#002845]">
+                                                {activeServices.map((s) => s.name).join(' - ')}.
+                                            </span>
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* 2. SECUENCIA: PRIMERO TARJETA DE TABLA DE PLANTAS, LUEGO SUS TARJETAS DE SERVICIOS */}
+                                <div className="space-y-4">
+                                    {groupsWithServices.map(({ group, services }) => (
+                                        <div key={group.id} className="space-y-3">
+                                            <FloorTablePrintCard group={group} />
+
+                                            {services.map((service) => (
+                                                <ServicePrintCard
+                                                    key={service.id}
+                                                    service={service}
+                                                    serviceVariables={serviceVariables}
+                                                    designParameters={designParameters}
+                                                    availableParameters={availableParameters}
+                                                    serviceInfoParameterGroup={
+                                                        serviceInfoParameterGroup
+                                                    }
+                                                />
+                                            ))}
+                                        </div>
+                                    ))}
+
+                                    {/* Tablas de plantas sin servicios asignados */}
+                                    {groupsWithoutServices.map(({ group }) => (
+                                        <FloorTablePrintCard key={group.id} group={group} />
+                                    ))}
+
+                                    {/* Servicios independientes (sin tabla de plantas asignada) */}
+                                    {unassignedServices.map((service) => (
+                                        <ServicePrintCard
+                                            key={service.id}
+                                            service={service}
+                                            serviceVariables={serviceVariables}
+                                            designParameters={designParameters}
+                                            availableParameters={availableParameters}
+                                            serviceInfoParameterGroup={serviceInfoParameterGroup}
+                                        />
+                                    ))}
+                                </div>
+
+                                {/* 3. MONTO TOTAL (PÍLDORA AZUL + DORADO) */}
+                                {showTotalAmount && totalAmount > 0 && (
+                                    <div className="flex flex-col items-end gap-1.5 break-inside-avoid pt-1">
+                                        {(servicesSubtotal !== totalAmount ||
+                                            appliedTotalParameters.length > 0) && (
+                                            <div className="text-[10px] text-slate-600 flex flex-wrap items-center justify-end gap-x-3 gap-y-0.5">
+                                                <span>
+                                                    Subtotal Servicios:{' '}
+                                                    <strong className="font-mono text-slate-800">
+                                                        Bs.{' '}
+                                                        {servicesSubtotal.toLocaleString('en-US', {
+                                                            minimumFractionDigits: 2,
+                                                            maximumFractionDigits: 2,
+                                                        })}
+                                                    </strong>
+                                                </span>
+                                                {appliedTotalParameters.map((param) => (
+                                                    <span key={param.group}>
+                                                        {param.label}:{' '}
+                                                        <strong className="font-mono text-slate-800">
+                                                            {param.name}
+                                                        </strong>
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        )}
+
+                                        <div className="inline-flex items-stretch rounded-lg overflow-hidden shadow-xs border border-[#002845]">
+                                            <div className="bg-[#002845] text-white font-black uppercase tracking-wider text-xs px-4 py-2 flex items-center">
+                                                MONTO TOTAL:
+                                            </div>
+                                            <div className="bg-gradient-to-r from-[#fbad03] to-[#eca000] text-[#071526] font-mono font-black text-sm px-4 py-2 flex items-center">
+                                                Bs.{' '}
+                                                {totalAmount.toLocaleString('en-US', {
+                                                    minimumFractionDigits: 2,
+                                                    maximumFractionDigits: 2,
+                                                })}
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Slot opcional para Desglose interactivo en pantalla (oculto al imprimir) */}
+                                {beforeFooterSlot}
+
+                                {/* 4. SECCIÓN DE CIERRE: VALIDEZ, CUENTAS, QR Y FIRMA */}
+                                <div className="pt-2 border-t border-slate-200 space-y-2.5 break-inside-avoid">
+                                    <div className="flex items-center gap-1.5 text-[10px] text-slate-600 font-medium">
+                                        <CalendarDays className="size-3.5 text-[#003e65]" />
+                                        <span>
+                                            Esta cotización tiene una validez de 7 días calendario.
+                                        </span>
+                                    </div>
+
+                                    <div className="grid grid-cols-12 gap-4 items-end">
+                                        {/* Cuentas Bancarias Habilitadas */}
+                                        <div className="col-span-5 rounded-lg border border-slate-300 bg-white overflow-hidden shadow-2xs">
+                                            <div className="bg-[#002845] text-white text-[9.5px] font-black uppercase tracking-wider px-3 py-1">
+                                                CUENTAS BANCARIAS HABILITADAS
+                                            </div>
+                                            <div className="px-3 py-2 text-[9.5px] space-y-0.5 text-slate-700 leading-snug">
+                                                <div className="flex justify-between gap-2">
+                                                    <span className="font-bold text-slate-900">
+                                                        Banco Unión (Bs.):
+                                                    </span>
+                                                    <span className="font-mono">
+                                                        100000458921 (Cta. Cte.)
+                                                    </span>
+                                                </div>
+                                                <div className="flex justify-between gap-2">
+                                                    <span className="font-bold text-slate-900">
+                                                        Banco BCP (Bs.):
+                                                    </span>
+                                                    <span className="font-mono">
+                                                        201-5098234-3-12 (Cta. Ahorros)
+                                                    </span>
+                                                </div>
+                                                <div className="flex justify-between gap-2 pt-0.5">
+                                                    <span className="font-bold text-slate-900">
+                                                        Titular:
+                                                    </span>
+                                                    <span className="font-bold text-[#002845]">
+                                                        BIMETICA S.R.L.
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* Pago QR / Transferencia */}
+                                        <div className="col-span-4 rounded-lg border border-slate-300 bg-white overflow-hidden shadow-2xs">
+                                            <div className="bg-[#002845] text-white text-[9.5px] font-black uppercase tracking-wider px-3 py-1">
+                                                PAGO QR / TRANSFERENCIA
+                                            </div>
+                                            <div className="px-3 py-1.5 flex items-center gap-2.5">
+                                                <BimeticaPaymentQr size={44} />
+                                                <div className="text-[9.5px] leading-tight">
+                                                    <div className="font-black text-[#002845]">
+                                                        QR SIMPLE
+                                                    </div>
+                                                    <div className="text-slate-600 font-medium">
+                                                        Bimetica S.R.L.
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* Firma Asesor Comercial */}
+                                        <div className="col-span-3 text-center px-2 pb-1">
+                                            <div className="border-t border-slate-500 pt-1.5 text-[9.5px] leading-tight">
+                                                <div className="font-black uppercase text-[#002845]">
+                                                    FIRMA ASESOR COMERCIAL
+                                                </div>
+                                                <div className="font-bold text-slate-900 mt-0.5">
+                                                    {advisorName}
+                                                </div>
+                                                <div className="text-slate-600 font-mono">
+                                                    Cel: {advisorPhone}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+
+                <tfoot>
+                    <tr>
+                        <td className="p-0">
+                            <div className="print:hidden">{footerBanner}</div>
+                            <div className="hidden print:block h-[68px]" aria-hidden="true" />
+                        </td>
+                    </tr>
+                </tfoot>
+            </table>
         </div>
     );
 }

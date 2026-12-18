@@ -1,6 +1,11 @@
 import { Lock } from 'lucide-react';
 import { Fragment } from 'react';
-import { formatCurrency, type ServiceBlockData, type ServiceFormEntry } from '@/lib/initial-forms';
+import {
+    formatCurrency,
+    formatIntegerCurrency,
+    type ServiceBlockData,
+    type ServiceFormEntry,
+} from '@/lib/initial-forms';
 
 export function SelectCell({
     value,
@@ -308,25 +313,29 @@ export function InitialFormServiceBlock({
                     </div>
                     <div className="flex items-center justify-center gap-1 print:hidden">
                         <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            max="100"
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={3}
                             value={rawDiscountStr}
-                            onChange={(e) =>
+                            onChange={(e) => {
+                                const digits = e.target.value.replace(/[^0-9]/g, '');
+                                const clamped =
+                                    digits === ''
+                                        ? ''
+                                        : String(Math.min(100, parseInt(digits, 10)));
                                 onChangeServiceEntry(
                                     qs.service_id,
                                     'discountApplied',
-                                    e.target.value
-                                )
-                            }
+                                    clamped
+                                );
+                            }}
                             disabled={rowDisabled}
                             className="w-full min-w-0 font-mono font-bold text-center text-[11px] text-black bg-amber-50/70 disabled:bg-gray-100 disabled:text-gray-600 border border-dashed border-gray-400 rounded px-1 py-0.5 focus:outline-none focus:border-[#003e65]"
                         />
                         <span className="font-bold text-[11px]">%</span>
                     </div>
                     <span className="hidden print:inline font-mono font-bold text-[11px]">
-                        {serviceDiscount.toFixed(2)}%
+                        {serviceDiscount}%
                     </span>
                 </td>
 
@@ -335,7 +344,7 @@ export function InitialFormServiceBlock({
                         MONTO ACORDADO (Bs)
                     </div>
                     <div className="font-mono font-black text-xs">
-                        Bs. {formatCurrency(serviceAgreed)}
+                        Bs. {formatIntegerCurrency(serviceAgreed)}
                     </div>
                 </td>
             </tr>

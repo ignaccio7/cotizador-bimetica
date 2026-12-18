@@ -1,4 +1,4 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     AlertCircle,
     ArrowLeft,
@@ -9,9 +9,14 @@ import {
     EyeOff,
     Pencil,
     Printer,
+    Trash2,
 } from 'lucide-react';
 import { useState } from 'react';
 import type { ClientData } from '@/components/quotes/quote-client-card';
+import {
+    QuoteClientsModal,
+    type ClientAdditionalRecord,
+} from '@/components/quotes/quote-clients-modal';
 import { QuoteContractsMenu } from '@/components/quotes/quote-contracts-menu';
 import { QuoteDesignationsMenu } from '@/components/quotes/quote-designations-menu';
 import { QuoteFinancialPanel } from '@/components/quotes/quote-financial-panel';
@@ -20,6 +25,15 @@ import { QuoteInitialFormsMenu } from '@/components/quotes/quote-initial-forms-m
 import type { QuoteInitialFormSummary } from '@/components/quotes/quote-initial-forms-menu';
 import { QuotePrintSheet } from '@/components/quotes/quote-print-sheet';
 import { QuoteShareWhatsappButton } from '@/components/quotes/quote-share-whatsapp-button';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import type { DesignParameters, ParameterItem, ServiceItem } from '@/lib/quote-services';
 import quotesRoute from '@/routes/quotes';
 
@@ -30,6 +44,7 @@ interface ClientPayload {
     ci?: string | null;
     phone?: string | null;
     address?: string | null;
+    additional_clients?: ClientAdditionalRecord[] | null;
 }
 
 interface SellerPayload {
@@ -144,12 +159,17 @@ export default function QuoteShow({
     const statusCfg = STATUS_CONFIG[quote.status] || STATUS_CONFIG.draft;
     const StatusIcon = statusCfg.icon;
 
-    // 1. Adaptar datos del cliente al formato del documento oficial
+    // 1. Adaptar datos del cliente (principal + copropietarios) al formato del documento oficial
     const clientData: ClientData = {
         fullName: quote.client?.full_name || '',
         phone: quote.client?.phone || '',
         ci: quote.client?.ci || '',
         address: quote.client?.address || '',
+        additionalClients: (quote.client?.additional_clients ?? []).map((extra) => ({
+            fullName: extra.full_name ?? '',
+            phone: extra.phone ?? '',
+            ci: extra.ci ?? '',
+        })),
     };
 
     // 2. Adaptar parámetros de diseño guardados en JSON
@@ -213,6 +233,19 @@ export default function QuoteShow({
     const advisorName = quote.seller?.name || 'Asesor Bimetica';
     const canEditQuote =
         quote.status === 'draft' && (quote.initial_forms?.length ?? 0) === 0;
+    const [deleteOpen, setDeleteOpen] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+
+    const handleConfirmDelete = () => {
+        if (!canEditQuote || deleting) return;
+        router.delete(quotesRoute.destroy.url({ quote: quote.id }), {
+            onStart: () => setDeleting(true),
+            onFinish: () => {
+                setDeleting(false);
+                setDeleteOpen(false);
+            },
+        });
+    };
 
     return (
         <>
@@ -263,14 +296,34 @@ export default function QuoteShow({
                     {/* Botones de Acción: Editar (si es borrador sin FI), Desglosar, Compartir por WhatsApp e Imprimir */}
                     <div className="flex flex-wrap items-center gap-2">
                         {canEditQuote && (
-                            <Link
-                                href={quotesRoute.edit({ quote: quote.id })}
-                                className="h-9 px-3 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:hover:bg-amber-950/60 dark:text-amber-200 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors shadow-2xs"
-                                title="Editar cotización en borrador"
-                            >
-                                <Pencil className="size-3.5" />
-                                <span>Editar</span>
-                            </Link>
+                            <>
+                                <Link
+                                    href={quotesRoute.edit({ quote: quote.id })}
+                                    className="h-9 px-3 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:hover:bg-amber-950/60 dark:text-amber-200 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors shadow-2xs"
+                                    title="Editar cotización en borrador"
+                                >
+                                    <Pencil className="size-3.5" />
+                                    <span>Editar</span>
+                                </Link>
+                                <button
+                                    type="button"
+                                    onClick={() => setDeleteOpen(true)}
+                                    disabled={deleting}
+                                    className="h-9 px-3 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+                                    title="Eliminar cotización en borrador"
+                                >
+                                    <Trash2 className="size-3.5" />
+                                    <span>Eliminar</span>
+                                </button>
+                            </>
+                        )}
+
+                        {quote.status !== 'cancelled' && (
+                            <QuoteClientsModal
+                                quoteId={quote.id}
+                                quoteCode={quote.code}
+                                client={quote.client}
+                            />
                         )}
 
                         <button
@@ -357,7 +410,7 @@ export default function QuoteShow({
                 </div>
 
                 {/* HOJA OFICIAL BIMETICA (ANCHO COMPLETO EN PANTALLA Y FORMATO CARTA EN IMPRESIÓN) */}
-                <div className="w-full bg-white rounded-xl border border-border shadow-sm p-6 sm:p-8 text-black print:border-none print:shadow-none print:p-0 print:rounded-none">
+                <div className="w-full bg-white rounded-xl border border-border shadow-sm overflow-hidden text-black print:overflow-visible print:border-none print:shadow-none print:rounded-none">
                     <QuotePrintSheet
                         quoteCode={quote.code}
                         clientData={clientData}
@@ -390,6 +443,39 @@ export default function QuoteShow({
                     />
                 </div>
             </div>
+
+            {canEditQuote && (
+                <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+                    <DialogContent className="sm:max-w-md">
+                        <DialogHeader>
+                            <DialogTitle>Eliminar Cotización</DialogTitle>
+                            <DialogDescription>
+                                ¿Estás seguro de que deseas eliminar la cotización{' '}
+                                <strong>{quote.code}</strong>? Se eliminarán sus pisos y servicios
+                                cotizados y esta acción no se puede deshacer.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <DialogFooter className="gap-2 pt-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                disabled={deleting}
+                                onClick={() => setDeleteOpen(false)}
+                            >
+                                Cancelar
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="destructive"
+                                disabled={deleting}
+                                onClick={handleConfirmDelete}
+                            >
+                                {deleting ? 'Eliminando...' : 'Eliminar Cotización'}
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+            )}
         </>
     );
 }

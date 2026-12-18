@@ -92,16 +92,20 @@ class StoreContractRequest extends FormRequest
     {
         return [
             'contract_data' => ['required', 'array'],
-            'contract_data.client_name' => ['required', 'string', 'max:255'],
-            'contract_data.client_ci' => ['required', 'string', 'max:60'],
+            'contract_data.client_name' => ['required', 'string', 'max:500'],
+            'contract_data.client_ci' => ['required', 'string', 'max:255'],
             'contract_data.client_address' => ['required', 'string', 'max:500'],
+            'contract_data.additional_clients' => ['nullable', 'array', 'max:10'],
+            'contract_data.additional_clients.*.name' => ['required', 'string', 'max:255'],
+            'contract_data.additional_clients.*.ci' => ['required', 'string', 'max:100'],
+            'contract_data.additional_clients.*.address' => ['required', 'string', 'max:500'],
             'contract_data.client_email' => ['nullable', 'email', 'max:150'],
-            'contract_data.client_whatsapp' => ['required', 'string', 'max:100'],
+            'contract_data.client_whatsapp' => ['required', 'string', 'max:255'],
             'contract_data.project_focus' => ['nullable', 'array'],
             'contract_data.project_focus.*' => ['string', 'max:80'],
-            'contract_data.price_text' => ['required', 'string', 'max:500'],
-            'contract_data.area_text' => ['nullable', 'string', 'max:255'],
-            'contract_data.tariff_text' => ['nullable', 'string', 'max:255'],
+            'contract_data.price_text' => ['required', 'string', 'max:1000'],
+            'contract_data.area_text' => ['nullable', 'string', 'max:1000'],
+            'contract_data.tariff_text' => ['nullable', 'string', 'max:1500'],
         ];
     }
 
@@ -117,6 +121,7 @@ class StoreContractRequest extends FormRequest
 
         return array_merge([
             'designation_id' => ['required', 'integer', Rule::in($designation ? [$designation->id] : [])],
+            'contract_number' => ['required', 'string', 'max:30', Rule::unique('contracts', 'contract_number')],
             'form_date' => ['required', 'date'],
             'service_ids' => ['required', 'array', 'min:1'],
             'service_ids.*' => ['required', 'integer', 'distinct', Rule::in($eligibleServiceIds)],
@@ -132,12 +137,16 @@ class StoreContractRequest extends FormRequest
     {
         return [
             'designation_id' => 'hoja de designación',
+            'contract_number' => 'número de contrato',
             'form_date' => 'fecha del contrato',
             'service_ids' => 'servicios del contrato',
             'service_ids.*' => 'servicio',
             'contract_data.client_name' => 'nombre del cliente',
             'contract_data.client_ci' => 'cédula de identidad',
             'contract_data.client_address' => 'domicilio del cliente',
+            'contract_data.additional_clients.*.name' => 'nombre del cliente adicional',
+            'contract_data.additional_clients.*.ci' => 'cédula de identidad del cliente adicional',
+            'contract_data.additional_clients.*.address' => 'domicilio del cliente adicional',
             'contract_data.client_email' => 'correo del cliente',
             'contract_data.client_whatsapp' => 'WhatsApp del cliente',
             'contract_data.price_text' => 'precio total del contrato',
@@ -156,6 +165,13 @@ class StoreContractRequest extends FormRequest
         return [
             'designation_id.required' => 'Debes indicar la Hoja de Designación de origen.',
             'designation_id.in' => 'La Hoja de Designación indicada no pertenece a esta cotización.',
+            'contract_number.required' => 'El número de contrato es obligatorio.',
+            'contract_number.unique' => 'Ya existe otro contrato registrado con ese número.',
+            'contract_number.max' => 'El número de contrato no debe superar los 30 caracteres.',
+            'contract_data.client_address.required' => 'El domicilio del cliente (según C.I.) es obligatorio.',
+            'contract_data.additional_clients.*.name.required' => 'El nombre de cada cliente en la Cláusula 1.1 es obligatorio.',
+            'contract_data.additional_clients.*.ci.required' => 'La Cédula de Identidad de cada cliente en la Cláusula 1.1 es obligatoria.',
+            'contract_data.additional_clients.*.address.required' => 'El domicilio personal (según C.I.) de cada cliente en la Cláusula 1.1 es obligatorio.',
             'service_ids.required' => 'Debes seleccionar al menos un servicio para el contrato.',
             'service_ids.min' => 'Debes seleccionar al menos un servicio para el contrato.',
             'service_ids.*.in' => 'Uno de los servicios no pertenece a esta Hoja de Designación o ya fue incluido en otro contrato.',

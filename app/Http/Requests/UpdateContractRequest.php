@@ -41,6 +41,12 @@ class UpdateContractRequest extends StoreContractRequest
         $eligibleServiceIds = $this->resolveEligibleServiceIds($contract?->designation, $contract);
 
         return array_merge([
+            'contract_number' => [
+                'required',
+                'string',
+                'max:30',
+                Rule::unique('contracts', 'contract_number')->ignore($contract?->id),
+            ],
             'form_date' => ['required', 'date'],
             'service_ids' => ['required', 'array', 'min:1'],
             'service_ids.*' => ['required', 'integer', 'distinct', Rule::in($eligibleServiceIds)],

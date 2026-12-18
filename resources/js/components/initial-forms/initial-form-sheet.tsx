@@ -1,9 +1,11 @@
+import { Fragment } from 'react';
 import { InitialFormServiceBlock, SelectCell } from '@/components/initial-forms/initial-form-service-block';
-import type {
-    InitialFormFieldOptions,
-    QuotePayload,
-    ServiceBlockData,
-    ServiceFormEntry,
+import {
+    getAllQuoteClients,
+    type InitialFormFieldOptions,
+    type QuotePayload,
+    type ServiceBlockData,
+    type ServiceFormEntry,
 } from '@/lib/initial-forms';
 
 interface InitialFormSheetProps {
@@ -22,7 +24,9 @@ interface InitialFormSheetProps {
         formDate: string;
         projectCondition: string;
     };
+    additionalClientCis?: string[];
     onChangeField: (field: keyof InitialFormSheetProps['values'], value: string) => void;
+    onChangeAdditionalClientCi?: (index: number, value: string) => void;
     onChangeServiceEntry: (
         serviceId: number,
         field: keyof ServiceFormEntry,
@@ -42,9 +46,14 @@ export function InitialFormSheet({
     fieldOptions,
     serviceInfoNames,
     values,
+    additionalClientCis = [],
     onChangeField,
+    onChangeAdditionalClientCi,
     onChangeServiceEntry,
 }: InitialFormSheetProps) {
+    const allClients = getAllQuoteClients(quote.client);
+    const hasMultipleClients = allClients.length > 1;
+
     return (
         <div className="order-2 lg:order-1 lg:col-span-8 bg-white text-black rounded-xl border border-border shadow-sm p-5 sm:p-7 print:w-full print:border-none print:shadow-none print:p-0 print:rounded-none">
             <div className="mb-3">
@@ -71,49 +80,75 @@ export function InitialFormSheet({
                         </td>
                     </tr>
 
-                    <tr>
-                        <td className="px-2.5 py-1.5 font-black uppercase border border-black bg-gray-50 align-middle">
-                            NOMBRE DEL CLIENTE
-                        </td>
-                        <td
-                            colSpan={3}
-                            className="px-3 py-1.5 font-semibold italic text-center uppercase border border-black align-middle"
-                        >
-                            {quote.client?.full_name || 'Sin nombre'}
-                        </td>
-                    </tr>
+                    {(allClients.length > 0
+                        ? allClients
+                        : [{ full_name: 'Sin nombre', ci: null, phone: null }]
+                    ).map((clientItem, idx) => {
+                        const isPrimary = idx === 0;
+                        const ciValue = isPrimary
+                            ? values.clientCi
+                            : (additionalClientCis[idx - 1] ?? clientItem.ci ?? '');
 
-                    <tr>
-                        <td className="px-2.5 py-1.5 font-black uppercase border border-black bg-gray-50 align-middle">
-                            CARNET DE IDENTIDAD
-                        </td>
-                        <td colSpan={3} className="px-2.5 py-1 font-mono text-center border border-black align-middle">
-                            <input
-                                type="text"
-                                maxLength={20}
-                                value={values.clientCi}
-                                onChange={(e) => onChangeField('clientCi', e.target.value)}
-                                disabled={isLocked}
-                                placeholder="Ej. 3410097 LP"
-                                className="w-full text-center font-mono font-semibold text-[11px] text-black bg-amber-50/70 border border-dashed border-gray-400 rounded px-2 py-1 focus:outline-none focus:border-[#003e65] print:hidden"
-                            />
-                            <span className="hidden print:block font-mono text-center">
-                                {values.clientCi || '—'}
-                            </span>
-                        </td>
-                    </tr>
+                        return (
+                            <Fragment key={`if-client-${idx}`}>
+                                <tr>
+                                    <td className="px-2.5 py-1.5 font-black uppercase border border-black bg-gray-50 align-middle">
+                                        {hasMultipleClients
+                                            ? `NOMBRE DEL CLIENTE ${idx + 1}`
+                                            : 'NOMBRE DEL CLIENTE'}
+                                    </td>
+                                    <td
+                                        colSpan={3}
+                                        className="px-3 py-1.5 font-semibold italic text-center uppercase border border-black align-middle"
+                                    >
+                                        {clientItem.full_name || 'Sin nombre'}
+                                    </td>
+                                </tr>
 
-                    <tr>
-                        <td className="px-2.5 py-1.5 font-black uppercase border border-black bg-gray-50 align-middle">
-                            NRO. DE CELULAR
-                        </td>
-                        <td
-                            colSpan={3}
-                            className="px-3 py-1.5 font-mono text-center border border-black align-middle"
-                        >
-                            {quote.client?.phone || '—'}
-                        </td>
-                    </tr>
+                                <tr>
+                                    <td className="px-2.5 py-1.5 font-black uppercase border border-black bg-gray-50 align-middle">
+                                        CARNET DE IDENTIDAD
+                                    </td>
+                                    <td
+                                        colSpan={3}
+                                        className="px-2.5 py-1 font-mono text-center border border-black align-middle"
+                                    >
+                                        <input
+                                            type="text"
+                                            maxLength={20}
+                                            value={ciValue}
+                                            onChange={(e) =>
+                                                isPrimary
+                                                    ? onChangeField('clientCi', e.target.value)
+                                                    : onChangeAdditionalClientCi?.(
+                                                          idx - 1,
+                                                          e.target.value
+                                                      )
+                                            }
+                                            disabled={isLocked}
+                                            placeholder="Ej. 3410097 LP"
+                                            className="w-full text-center font-mono font-semibold text-[11px] text-black bg-amber-50/70 border border-dashed border-gray-400 rounded px-2 py-1 focus:outline-none focus:border-[#003e65] print:hidden"
+                                        />
+                                        <span className="hidden print:block font-mono text-center">
+                                            {ciValue.trim() || '—'}
+                                        </span>
+                                    </td>
+                                </tr>
+
+                                <tr>
+                                    <td className="px-2.5 py-1.5 font-black uppercase border border-black bg-gray-50 align-middle">
+                                        NRO. DE CELULAR
+                                    </td>
+                                    <td
+                                        colSpan={3}
+                                        className="px-3 py-1.5 font-mono text-center border border-black align-middle"
+                                    >
+                                        {clientItem.phone || '—'}
+                                    </td>
+                                </tr>
+                            </Fragment>
+                        );
+                    })}
 
                     {selectedServiceBlocks.length === 0 ? (
                         <tr>

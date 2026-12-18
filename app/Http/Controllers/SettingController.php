@@ -19,6 +19,7 @@ class SettingController extends Controller
         $totalFormulaSetting = Setting::where('key', 'quote_total_formula')->first();
         $clientParameterSetting = Setting::where('key', 'quote_client_parameter_group')->first();
         $serviceInfoParameterSetting = Setting::where('key', 'quote_service_info_parameter_group')->first();
+        $projectTypeParameterSetting = Setting::where('key', 'quote_project_type_parameter_group')->first();
 
         $availableParameters = Parameter::active()
             ->whereIn('scope', ['total', 'global', 'service'])
@@ -30,6 +31,7 @@ class SettingController extends Controller
             'totalFormulaSetting' => $totalFormulaSetting,
             'clientParameterSetting' => $clientParameterSetting,
             'serviceInfoParameterSetting' => $serviceInfoParameterSetting,
+            'projectTypeParameterSetting' => $projectTypeParameterSetting,
             'availableParameters' => $availableParameters,
         ]);
     }

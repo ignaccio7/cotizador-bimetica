@@ -98,7 +98,7 @@ class ContractController extends Controller
         $contract = DB::transaction(function () use ($quote, $designation, $template, $validated, $serviceRows) {
             $created = $designation->contracts()->create([
                 'contract_template_id' => $template->id,
-                'contract_number' => Contract::generateNextNumber(),
+                'contract_number' => trim((string) $validated['contract_number']),
                 'form_date' => $validated['form_date'],
                 'contract_data' => $validated['contract_data'],
                 'template_snapshot' => [
@@ -182,6 +182,7 @@ class ContractController extends Controller
 
         DB::transaction(function () use ($quote, $contract, $validated, $serviceRows) {
             $contract->update([
+                'contract_number' => trim((string) $validated['contract_number']),
                 'form_date' => $validated['form_date'],
                 'contract_data' => $validated['contract_data'],
             ]);
@@ -195,6 +196,41 @@ class ContractController extends Controller
             'quote' => $quote->id,
             'contract' => $contract->id,
         ])->with('success', "Contrato {$contract->contract_number} de {$quote->code} actualizado correctamente.");
+    }
+
+    /**
+     * Remove a Contract (Admin only) and resynchronize the parent Quote workflow status.
+     */
+    public function destroy(Quote $quote, Contract $contract): RedirectResponse
+    {
+        $contract->loadMissing('designation.initialForm:id,quote_id');
+        abort_if((int) $contract->designation?->initialForm?->quote_id !== (int) $quote->id, 404);
+
+        if ($quote->status === 'cancelled') {
+            return back()->with('error', 'No se puede eliminar este Contrato porque la cotización está anulada.');
+        }
+
+        $sourceDesignation = $contract->designation;
+        $contractNumber = $contract->contract_number;
+
+        DB::transaction(function () use ($quote, $contract) {
+            $contract->delete();
+            $quote->syncWorkflowStatus();
+        });
+
+        $remainingContract = $sourceDesignation->contracts()->orderBy('id', 'asc')->first();
+
+        if ($remainingContract) {
+            return to_route('quotes.contracts.show', [
+                'quote' => $quote->id,
+                'contract' => $remainingContract->id,
+            ])->with('success', "Contrato {$contractNumber} de {$quote->code} eliminado correctamente.");
+        }
+
+        return to_route('quotes.designations.show', [
+            'quote' => $quote->id,
+            'designation' => $sourceDesignation->id,
+        ])->with('success', "Contrato {$contractNumber} de {$quote->code} eliminado correctamente.");
     }
 
     /**

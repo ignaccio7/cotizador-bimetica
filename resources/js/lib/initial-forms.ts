@@ -5,6 +5,12 @@ import {
     type ServiceTechnicalMetric,
 } from '@/lib/quote-services';
 
+export interface AdditionalClientPayload {
+    full_name: string;
+    ci?: string | null;
+    phone?: string | null;
+}
+
 export interface ClientPayload {
     id: number;
     code: string;
@@ -12,6 +18,26 @@ export interface ClientPayload {
     ci?: string | null;
     phone?: string | null;
     address?: string | null;
+    additional_clients?: AdditionalClientPayload[] | null;
+}
+
+/**
+ * Returns the unified list of all clients attached to a quote (primary + additional) at equal level.
+ */
+export function getAllQuoteClients(client?: ClientPayload | null): AdditionalClientPayload[] {
+    if (!client) return [];
+
+    const primary: AdditionalClientPayload = {
+        full_name: client.full_name,
+        ci: client.ci ?? null,
+        phone: client.phone ?? null,
+    };
+
+    const extras = (client.additional_clients ?? []).filter(
+        (item) => Boolean(item?.full_name?.trim())
+    );
+
+    return [primary, ...extras];
 }
 
 export interface SellerPayload {
@@ -168,6 +194,12 @@ export function formatCurrency(value: number): string {
     });
 }
 
+export function formatIntegerCurrency(value: number): string {
+    return Math.ceil(Math.round(value * 1e6) / 1e6).toLocaleString('en-US', {
+        maximumFractionDigits: 0,
+    });
+}
+
 /**
  * Builds renderable Initial Form service blocks computing each agreed amount
  * from its real subtotal and editable discount percentage.
@@ -201,11 +233,13 @@ export function buildServiceBlocks(
             const entry = serviceEntries[qs.service_id];
             const serviceReal = Math.round((Number(qs.subtotal) || 0) * 100) / 100;
             const rawDiscountStr = entry?.discountApplied ?? '0';
-            const parsedDiscount = parseFloat(rawDiscountStr);
+            const parsedDiscount = parseInt(rawDiscountStr, 10);
             const serviceDiscount = Number.isFinite(parsedDiscount)
-                ? Math.min(100, Math.max(0, Math.round(parsedDiscount * 100) / 100))
+                ? Math.min(100, Math.max(0, parsedDiscount))
                 : 0;
-            const serviceAgreed = Math.round(serviceReal * (1 - serviceDiscount / 100) * 100) / 100;
+            const serviceAgreed = Math.ceil(
+                Math.round(serviceReal * (1 - serviceDiscount / 100) * 1e6) / 1e6
+            );
 
             return {
                 qs,

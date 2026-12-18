@@ -80,8 +80,13 @@ class InitialFormService extends Model
     public static function generateNextCode(int $offset = 0): string
     {
         $year = date('Y');
-        $count = static::whereYear('created_at', $year)->count() + 1 + $offset;
+        $suffix = '/'.$year;
 
-        return sprintf('%04d/%s', $count, $year);
+        $lastSequence = static::where('service_code', 'like', '%'.$suffix)
+            ->pluck('service_code')
+            ->map(fn (string $code) => (int) explode('/', $code)[0])
+            ->max() ?? 0;
+
+        return sprintf('%04d/%s', $lastSequence + 1 + $offset, $year);
     }
 }

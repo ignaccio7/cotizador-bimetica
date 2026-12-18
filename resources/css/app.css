@@ -302,12 +302,25 @@
         background: transparent !important;
     }
 
-    /* Hoja de impresión con margen institucional elegante sin bordes de navegador */
+    /* Hoja de impresión de cotización con membrete y pie de borde a borde */
     .quote-print-sheet {
-        padding: 1.2cm 1.5cm !important;
-        margin: 0 auto !important;
+        padding: 0 !important;
+        margin: 0 !important;
         width: 100% !important;
         max-width: 100% !important;
+    }
+
+    .quote-print-sheet > table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+    }
+
+    .quote-print-sheet > table > thead {
+        display: table-header-group !important;
+    }
+
+    .quote-print-sheet > table > tfoot {
+        display: table-footer-group !important;
     }
 
     /* Evitar que tablas o bloques de servicio se corten entre páginas */

@@ -64,6 +64,9 @@ export function QuoteEditor({
     // ── Estado y Acciones desde Zustand (la página padre decide si resetea o hidrata) ──
     const clientData = useQuoteStore((state) => state.clientData);
     const updateClientField = useQuoteStore((state) => state.updateClientField);
+    const addAdditionalClient = useQuoteStore((state) => state.addAdditionalClient);
+    const updateAdditionalClient = useQuoteStore((state) => state.updateAdditionalClient);
+    const removeAdditionalClient = useQuoteStore((state) => state.removeAdditionalClient);
 
     const designParameters = useQuoteStore((state) => state.designParameters);
     const updateDesignParameter = useQuoteStore((state) => state.updateDesignParameter);
@@ -142,6 +145,11 @@ export function QuoteEditor({
                 phone: clientData.phone?.trim() || null,
                 address: clientData.address?.trim() || null,
                 ci: clientData.ci?.trim() || null,
+                additional_clients: (clientData.additionalClients ?? []).map((extra) => ({
+                    full_name: extra.fullName.trim(),
+                    phone: extra.phone?.trim() || null,
+                    ci: extra.ci?.trim() || null,
+                })),
             },
             total_amount: totalAmount,
             filled_parameters: {
@@ -254,6 +262,9 @@ export function QuoteEditor({
                         <QuoteClientCard
                             clientData={clientData}
                             onChange={updateClientField}
+                            onAddAdditionalClient={addAdditionalClient}
+                            onUpdateAdditionalClient={updateAdditionalClient}
+                            onRemoveAdditionalClient={removeAdditionalClient}
                             clientParameterGroup={clientParameterGroup}
                             clientParameters={clientHeaderParameters}
                             selectedClientParameterId={

@@ -44,10 +44,17 @@ export interface CompanyServiceItem {
     description?: string | null;
 }
 
+export type ContractClientEntry = {
+    name: string;
+    ci: string;
+    address: string;
+};
+
 export type ContractFormData = {
     client_name: string;
     client_ci: string;
     client_address: string;
+    additional_clients?: ContractClientEntry[];
     client_email: string;
     client_whatsapp: string;
     project_focus: string[];
@@ -268,8 +275,22 @@ export function formatLegalContractDate(isoDate: string): string {
 }
 
 /**
- * Computes default prefilled values for Clause 6.1 (price + literal, base variable, tariff)
+ * Formats a dynamic variable unit cleanly for legal contract text.
+ * Keeps `m2` as `m²` and uppercases any other dynamic variable unit (e.g. `pozos` -> `POZOS`).
+ */
+function formatVariableUnit(varName: string): string {
+    return varName.toLowerCase() === 'm2'
+        ? 'm²'
+        : varName.replace(/_/g, ' ').toUpperCase();
+}
+
+/**
+ * Computes default prefilled values for Clause 6.1 (price + literal, base variable, tariff / breakdown)
  * crossing the selected services against the parent InitialForm's services and QuoteServices.
+ *
+ * - 1 service: fills `areaText` (e.g. "230 m²") and `tariffText` (e.g. "15.05 Bs/m²", "AF (Arancel Fijo)" or "" if no tariff).
+ * - 2+ services: fills `priceText` with the grand total and `tariffText` with a per-service breakdown
+ *   (e.g. "PLANOS 2D con Bs. 3.462 con 230 m² y un arancel de 15.05 Bs/m²; TRÁMITES con Bs. 1.500").
  */
 export function computeContractMetrics(
     quote: QuotePayload,
@@ -289,38 +310,57 @@ export function computeContractMetrics(
         }
     });
 
-    let totalAgreedAmount = 0;
-    const areaParts: string[] = [];
-    const tariffParts: string[] = [];
-
     const selectedQuoteServices = (quote.quote_services || []).filter((qs) =>
         selectedServiceIds.includes(Number(qs.service_id))
     );
 
+    let totalAgreedAmount = 0;
+    const serviceSummaries: Array<{
+        name: string;
+        agreedInt: number;
+        units: string[];
+        tariffDisplay: string;
+    }> = [];
+
     selectedQuoteServices.forEach((qs) => {
         const ifs = ifsByServiceId.get(Number(qs.service_id));
-        const agreed = ifs ? Number(ifs.agreed_amount) : Number(qs.subtotal);
-        totalAgreedAmount += Number.isFinite(agreed) ? agreed : 0;
+        const rawAgreed = ifs ? Number(ifs.agreed_amount) : Number(qs.subtotal);
+        const agreedInt = Math.ceil(
+            Math.round((Number.isFinite(rawAgreed) ? rawAgreed : 0) * 1e6) / 1e6
+        );
+        totalAgreedAmount += agreedInt;
 
         const varsRecord: Record<string, string> = {};
         Object.entries(qs.filled_variables || {}).forEach(([k, v]) => {
             varsRecord[k] = v !== null && v !== undefined ? String(v) : '';
         });
 
-        // Base de cálculo 100% dinámica: recorre cualquier variable dinámica del servicio (m2, pozos, m3, costo, etc.)
+        // Base de cálculo dinámica: omite variables cuya única fórmula es entrada directa de monto (expresión === nombre de variable)
         const seenVars = new Set<string>();
+        const units: string[] = [];
+        let primaryUnit = '';
+
         qs.service?.formulas?.forEach((f) => {
             f.variables?.forEach((v) => {
                 if (v.type !== 'dynamic' || seenVars.has(v.name)) return;
                 seenVars.add(v.name);
+
+                const isDirectAmountInput =
+                    (qs.service?.formulas?.length ?? 0) === 1 &&
+                    f.expression.trim() === v.name;
+                if (isDirectAmountInput) return;
+
                 const raw = varsRecord[v.name];
                 if (raw !== undefined && raw !== '' && Number(raw) !== 0) {
-                    areaParts.push(`${raw} ${v.name.replace(/_/g, ' ').toUpperCase()}`);
+                    const unit = formatVariableUnit(v.name);
+                    if (!primaryUnit) primaryUnit = unit;
+                    units.push(`${raw} ${unit}`);
                 }
             });
         });
 
-        // Arancel 100% dinámico: toma la fórmula visible distinta del subtotal y su propia etiqueta desde la BD
+        // Arancel dinámico: toma la fórmula visible distinta del subtotal (si existe) sin repetir la palabra "ARANCEL"
+        let tariffDisplay = '';
         if (qs.service) {
             const metrics = evaluateServiceTechnicalMetrics(
                 qs.service,
@@ -330,25 +370,61 @@ export function computeContractMetrics(
             );
             const tariffMetric = metrics.find((m) => m.kind === 'formula');
             if (tariffMetric && tariffMetric.formattedValue !== '—') {
-                const numericVal = Number(tariffMetric.formattedValue.replace(/,/g, ''));
-                tariffParts.push(
-                    Number.isFinite(numericVal)
-                        ? `${tariffMetric.formattedValue} ${tariffMetric.label}`
-                        : tariffMetric.formattedValue
-                );
+                const rawVal = tariffMetric.formattedValue.trim();
+                const numericVal = Number(rawVal.replace(/,/g, ''));
+                if (Number.isFinite(numericVal) && numericVal > 0) {
+                    tariffDisplay = primaryUnit
+                        ? `${rawVal} Bs/${primaryUnit}`
+                        : `Bs. ${rawVal}`;
+                } else if (rawVal.toUpperCase() === 'AF') {
+                    tariffDisplay = 'AF (Arancel Fijo)';
+                } else if (rawVal !== '' && rawVal !== '0') {
+                    tariffDisplay = rawVal;
+                }
             }
         }
+
+        serviceSummaries.push({
+            name: (qs.service?.name || `SERVICIO #${qs.service_id}`).toUpperCase(),
+            agreedInt,
+            units,
+            tariffDisplay,
+        });
     });
 
-    totalAgreedAmount = Math.round(totalAgreedAmount * 100) / 100;
+    totalAgreedAmount = Math.ceil(Math.round(totalAgreedAmount * 1e6) / 1e6);
 
-    const uniqueAreas = Array.from(new Set(areaParts));
-    const uniqueTariffs = Array.from(new Set(tariffParts));
+    if (serviceSummaries.length <= 1) {
+        const single = serviceSummaries[0];
+        return {
+            totalAgreedAmount,
+            priceText: numberToBolivianosLiteral(totalAgreedAmount),
+            areaText: single ? single.units.join(' / ') : '',
+            tariffText: single ? single.tariffDisplay : '',
+        };
+    }
+
+    const breakdownParts = serviceSummaries.map((item) => {
+        const amountStr = `Bs. ${item.agreedInt.toLocaleString('es-BO')}`;
+        let line = `${item.name} con ${amountStr}`;
+
+        if (item.units.length > 0) {
+            line += ` con ${item.units.join(' / ')}`;
+        }
+
+        if (item.tariffDisplay) {
+            line += item.tariffDisplay.startsWith('AF')
+                ? ' y un arancel fijo AF'
+                : ` y un arancel de ${item.tariffDisplay}`;
+        }
+
+        return line;
+    });
 
     return {
         totalAgreedAmount,
         priceText: numberToBolivianosLiteral(totalAgreedAmount),
-        areaText: uniqueAreas.join(' / '),
-        tariffText: uniqueTariffs.join(' / '),
+        areaText: '',
+        tariffText: breakdownParts.join('; '),
     };
 }

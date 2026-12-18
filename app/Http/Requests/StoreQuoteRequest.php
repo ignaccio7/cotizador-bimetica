@@ -49,6 +49,10 @@ class StoreQuoteRequest extends FormRequest
             'client.phone' => ['nullable', 'string', 'max:50'],
             'client.address' => ['nullable', 'string', 'max:255'],
             'client.ci' => ['nullable', 'string', 'max:30'],
+            'client.additional_clients' => ['nullable', 'array', 'max:10'],
+            'client.additional_clients.*.full_name' => ['required', 'string', 'max:150'],
+            'client.additional_clients.*.phone' => ['nullable', 'string', 'max:30'],
+            'client.additional_clients.*.ci' => ['nullable', 'string', 'max:30'],
 
             // Datos generales de la cotización
             'status' => ['nullable', 'string', 'in:draft,formalized,designated,signed,cancelled'],
@@ -95,6 +99,10 @@ class StoreQuoteRequest extends FormRequest
             'client.phone' => 'teléfono del cliente',
             'client.address' => 'dirección del cliente',
             'client.ci' => 'cédula de identidad',
+            'client.additional_clients' => 'clientes adicionales',
+            'client.additional_clients.*.full_name' => 'nombre del cliente adicional',
+            'client.additional_clients.*.phone' => 'celular del cliente adicional',
+            'client.additional_clients.*.ci' => 'C.I. del cliente adicional',
             'total_amount' => 'monto total',
             'status' => 'estado',
             'filled_parameters' => 'parámetros de la cotización',

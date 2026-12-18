@@ -1,9 +1,10 @@
 import { Check } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import {
     formatLegalContractDate,
     type CompanyServiceItem,
     type ContractClause,
+    type ContractClientEntry,
     type ContractFormData,
     type ContractHeaderData,
 } from '@/lib/contracts';
@@ -11,16 +12,21 @@ import {
 interface ContractSheetProps {
     contractNumber: string;
     formDate: string;
+    clientCount?: number;
     headerData: ContractHeaderData;
     clauses: ContractClause[];
     companyServices: CompanyServiceItem[];
-    eligibleServices: CompanyServiceItem[];
     selectedServiceIds: number[];
     formData: ContractFormData;
     previewMode: boolean;
     isLocked?: boolean;
+    onChangeContractNumber: (value: string) => void;
     onChangeField: <K extends keyof ContractFormData>(field: K, value: ContractFormData[K]) => void;
-    onToggleService: (serviceId: number) => void;
+    onChangeAdditionalClient?: (
+        index: number,
+        field: keyof ContractClientEntry,
+        value: string
+    ) => void;
     onToggleProjectFocus: (option: string) => void;
 }
 
@@ -32,19 +38,22 @@ interface ContractSheetProps {
 export function ContractSheet({
     contractNumber,
     formDate,
+    clientCount = 1,
     headerData,
     clauses,
     companyServices,
-    eligibleServices,
     selectedServiceIds,
     formData,
     previewMode,
     isLocked = false,
+    onChangeContractNumber,
     onChangeField,
-    onToggleService,
+    onChangeAdditionalClient,
     onToggleProjectFocus,
 }: ContractSheetProps) {
     const readOnly = previewMode || isLocked;
+    const additionalClients = formData.additional_clients ?? [];
+    const isMultiClient = clientCount > 1 || additionalClients.length > 0;
 
     const orderedClauses = [...clauses]
         .filter((c) => c.is_active)
@@ -87,33 +96,7 @@ export function ContractSheet({
     };
 
     const renderServicesTableBlock = () => (
-        <div className="space-y-2.5 my-2">
-            {!readOnly && (
-                <div className="font-sans rounded-lg border border-[#2684a8]/40 bg-[#2684a8]/10 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs print:hidden">
-                    <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-bold text-[#003e65]">
-                            Seleccionar servicios del contrato:
-                        </span>
-                        <select
-                            value=""
-                            onChange={(e) => {
-                                const id = Number(e.target.value);
-                                if (id) onToggleService(id);
-                            }}
-                            className="rounded-md border border-[#2684a8]/50 bg-white text-black px-2.5 py-1 text-xs font-semibold cursor-pointer"
-                        >
-                            <option value="">+ Marcar / desmarcar servicio...</option>
-                            {eligibleServices.map((srv) => (
-                                <option key={srv.id} value={srv.id}>
-                                    {selectedServiceIds.includes(srv.id) ? '✓ ' : '☐ '}
-                                    {srv.name}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-                </div>
-            )}
-
+        <div className="my-2">
             <table className="w-full border-collapse border border-black text-[12px] leading-snug">
                 <tbody>
                     {companyServices.map((srv, idx) => {
@@ -186,31 +169,42 @@ export function ContractSheet({
         </span>
     );
 
-    const renderSignaturesBlock = () => (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-10 pt-14 pb-2 text-center text-[12px]">
-            <div className="space-y-0.5">
-                <div className="h-14 border-b border-black w-64 mx-auto mb-2" />
-                <p className="font-bold">{headerData.signer_name}</p>
-                <p>{headerData.signer_ci}</p>
-                <p>{headerData.signer_company}</p>
-                <p className="font-bold pt-0.5">{headerData.signer_role}</p>
+    const renderSignaturesBlock = () => {
+        const clientSlots = Array.from({ length: Math.max(1, clientCount) }, (_, idx) => idx);
+
+        return (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-10 pt-14 pb-2 text-center text-[12px]">
+                <div className="space-y-0.5">
+                    <div className="h-14 border-b border-black w-64 mx-auto mb-2" />
+                    <p className="font-bold">{headerData.signer_name}</p>
+                    <p>{headerData.signer_ci}</p>
+                    <p>{headerData.signer_company}</p>
+                    <p className="font-bold pt-0.5">{headerData.signer_role}</p>
+                </div>
+                {clientSlots.map((idx) => (
+                    <div key={idx} className="space-y-1 flex flex-col justify-end">
+                        <div className="h-14 border-b border-black w-64 mx-auto mb-2" />
+                        <p className="text-left w-64 mx-auto">NOMBRE: ___________________________</p>
+                        <p className="text-left w-64 mx-auto">C.I.: ________________________________</p>
+                        <p className="font-bold pt-1">
+                            {isMultiClient ? `CLIENTE ${idx + 1}` : 'CLIENTE'}
+                        </p>
+                    </div>
+                ))}
             </div>
-            <div className="space-y-1 flex flex-col justify-end">
-                <div className="h-14 border-b border-black w-64 mx-auto mb-2" />
-                <p className="text-left w-64 mx-auto">NOMBRE: ___________________________</p>
-                <p className="text-left w-64 mx-auto">C.I.: ________________________________</p>
-                <p className="font-bold pt-1">CLIENTE</p>
-            </div>
-        </div>
-    );
+        );
+    };
 
     const inlineSlots: Record<string, () => ReactNode> = {
         '{{cliente_nombre}}': () =>
             renderEditableInput('client_name', 'w-64 max-w-full', 'Nombre completo', 'uppercase'),
-        '{{cliente_ci}}': () => renderEditableInput('client_ci', 'w-32', 'No. C.I.'),
-        '{{cliente_domicilio}}': () => (
-            <span className={inheritedClass}>{formData.client_address || '—'}</span>
-        ),
+        '{{cliente_ci}}': () => renderEditableInput('client_ci', 'w-36', 'No. C.I.'),
+        '{{cliente_domicilio}}': () =>
+            renderEditableInput(
+                'client_address',
+                'w-72 max-w-full',
+                'Domicilio personal según C.I.'
+            ),
         '{{servicios_seleccionados}}': () => (
             <span className={serviceClass}>
                 {selectedServiceNames.length > 0
@@ -221,8 +215,8 @@ export function ContractSheet({
         '{{enfoque_proyecto}}': renderProjectFocusInline,
         '{{precio_total}}': () =>
             renderEditableInput('price_text', 'w-full sm:w-[440px] max-w-full my-0.5', 'Precio literal'),
-        '{{superficie}}': () => renderEditableInput('area_text', 'w-36', 'Base de cálculo'),
-        '{{arancel}}': () => renderEditableInput('tariff_text', 'w-36', 'Arancel'),
+        '{{superficie}}': () => renderEditableInput('area_text', 'w-36', 'Base de cálculo (opcional)'),
+        '{{arancel}}': () => renderEditableInput('tariff_text', 'w-40', 'Sin arancel (opcional)'),
         '{{cliente_correo}}': () =>
             renderEditableInput('client_email', 'w-44', 'Correo opcional', 'font-normal'),
         '{{cliente_whatsapp}}': () =>
@@ -243,6 +237,156 @@ export function ContractSheet({
             return slot ? <span key={idx}>{slot()}</span> : <span key={idx}>{part}</span>;
         });
 
+    /**
+     * Renderiza la cláusula de precio (6.1) adaptándose limpiamente a:
+     * - 1 servicio: muestra precio + base de cálculo (si aplica) + arancel (si aplica), omitiendo conectores vacíos en vista previa/impresión.
+     * - 2+ servicios: muestra el total general y el desglose editable servicio por servicio (sin mezclar aranceles con "/").
+     */
+    const renderPriceClauseLine = (line: string): ReactNode => {
+        const isMultiService = selectedServiceIds.length > 1;
+        const prefixMatch = line.match(/^(\d+\.\d+\s+)/);
+        const numeralPrefix = prefixMatch ? prefixMatch[1] : '';
+        const areaVal = formData.area_text.trim();
+        const tariffVal = formData.tariff_text.trim();
+
+        if (isMultiService) {
+            return (
+                <>
+                    {numeralPrefix}El precio total por la prestación de los servicios es de{' '}
+                    {inlineSlots['{{precio_total}}']()}, detallado de la siguiente manera:{' '}
+                    {readOnly ? (
+                        <strong>{tariffVal || '—'}</strong>
+                    ) : (
+                        <textarea
+                            rows={2}
+                            value={formData.tariff_text}
+                            onChange={(e) => onChangeField('tariff_text', e.target.value)}
+                            placeholder="Detalle de precios y aranceles por servicio..."
+                            className={`${editableClass} w-full my-1 text-[12.5px] leading-snug resize-y`}
+                        />
+                    )}
+                    , según la cotización aprobada por las PARTES.
+                </>
+            );
+        }
+
+        if (readOnly) {
+            const segments: ReactNode[] = [
+                <span key="base">
+                    {numeralPrefix}El precio total por la prestación del servicio es de{' '}
+                    <strong>{formData.price_text.trim() || '—'}</strong>
+                </span>,
+            ];
+
+            if (areaVal) {
+                segments.push(
+                    <span key="area">
+                        , en función a <strong>{areaVal}</strong>
+                    </span>
+                );
+            }
+
+            if (tariffVal) {
+                segments.push(
+                    <span key="tariff">
+                        {areaVal ? ' ' : ', '}con un arancel de <strong>{tariffVal}</strong>
+                    </span>
+                );
+            }
+
+            segments.push(
+                <span key="closing">, según la cotización aprobada por las PARTES.</span>
+            );
+
+            return segments;
+        }
+
+        return renderLineWithSlots(line);
+    };
+
+    /**
+     * Renderiza la Cláusula 1.1 con múltiples clientes individualizados:
+     * cada cliente con su propio nombre, C.I. y domicilio personal editables.
+     */
+    const renderMultiClientClauseLine = (line: string): ReactNode => {
+        const prefixMatch = line.match(/^(\d+\.\d+\s+)/);
+        const numeralPrefix = prefixMatch ? prefixMatch[1] : '';
+
+        const renderExtraInput = (
+            index: number,
+            field: keyof ContractClientEntry,
+            value: string,
+            widthClass: string,
+            placeholder: string,
+            extraClass = ''
+        ) => {
+            if (readOnly) {
+                return <strong className={extraClass}>{value || '—'}</strong>;
+            }
+            return (
+                <input
+                    type="text"
+                    value={value}
+                    onChange={(e) => onChangeAdditionalClient?.(index, field, e.target.value)}
+                    placeholder={placeholder}
+                    className={`${editableClass} ${widthClass} ${extraClass} text-[12.5px]`}
+                />
+            );
+        };
+
+        return (
+            <>
+                {numeralPrefix}El Sr. (a): {inlineSlots['{{cliente_nombre}}']()}, mayor de edad,
+                hábil por derecho, titular de la Cédula de Identidad {inlineSlots['{{cliente_ci}}']()}
+                , con domicilio {inlineSlots['{{cliente_domicilio}}']()}
+                {additionalClients.map((extra, idx) => (
+                    <Fragment key={idx}>
+                        ; y el Sr. (a):{' '}
+                        {renderExtraInput(
+                            idx,
+                            'name',
+                            extra.name,
+                            'w-64 max-w-full',
+                            'Nombre completo',
+                            'uppercase'
+                        )}
+                        , mayor de edad, hábil por derecho, titular de la Cédula de Identidad{' '}
+                        {renderExtraInput(idx, 'ci', extra.ci, 'w-36', 'No. C.I.')}, con domicilio{' '}
+                        {renderExtraInput(
+                            idx,
+                            'address',
+                            extra.address,
+                            'w-72 max-w-full',
+                            'Domicilio personal según C.I.'
+                        )}
+                    </Fragment>
+                ))}
+                ; quienes en adelante y para efectos del presente contrato se denominarán el{' '}
+                <strong>CLIENTE</strong>.
+            </>
+        );
+    };
+
+    const renderParagraphContent = (line: string): ReactNode => {
+        if (
+            line.includes('{{precio_total}}') &&
+            line.includes('{{superficie}}') &&
+            line.includes('{{arancel}}')
+        ) {
+            return renderPriceClauseLine(line);
+        }
+
+        if (
+            additionalClients.length > 0 &&
+            line.includes('{{cliente_nombre}}') &&
+            line.includes('{{cliente_ci}}')
+        ) {
+            return renderMultiClientClauseLine(line);
+        }
+
+        return renderLineWithSlots(line);
+    };
+
     return (
         <div className="order-2 lg:order-1 lg:col-span-8 bg-white text-black rounded-xl border border-border shadow-sm p-6 sm:p-10 font-serif text-[13px] leading-relaxed space-y-4 print:w-full print:border-none print:shadow-none print:p-0 print:rounded-none">
             {previewMode && (
@@ -256,10 +400,20 @@ export function ContractSheet({
                 <h2 className="text-center font-bold text-[15px] tracking-wide uppercase text-black">
                     {headerData.title}
                 </h2>
-                <div className="flex justify-end">
-                    <span className={`text-[13px] ${inheritedClass}`}>
-                        N° DE CONTRATO {contractNumber}
-                    </span>
+                <div className="flex justify-end items-center gap-1.5">
+                    <span className="text-[13px] font-bold text-black">N° DE CONTRATO</span>
+                    {readOnly ? (
+                        <strong className="text-[13px]">{contractNumber || '—'}</strong>
+                    ) : (
+                        <input
+                            type="text"
+                            maxLength={30}
+                            value={contractNumber}
+                            onChange={(e) => onChangeContractNumber(e.target.value)}
+                            placeholder="001/2026"
+                            className={`${editableClass} w-28 text-center text-[13px]`}
+                        />
+                    )}
                 </div>
             </div>
 
@@ -277,7 +431,7 @@ export function ContractSheet({
                         <section key={clause.key} className="space-y-1.5">
                             {lines.length === 1 ? (
                                 <p className="text-justify leading-relaxed">
-                                    <strong>{clause.heading}</strong> {renderLineWithSlots(lines[0])}
+                                    <strong>{clause.heading}</strong> {renderParagraphContent(lines[0])}
                                 </p>
                             ) : (
                                 <>
@@ -293,7 +447,7 @@ export function ContractSheet({
                                         }
                                         return (
                                             <p key={idx} className="text-justify leading-relaxed">
-                                                {renderLineWithSlots(line)}
+                                                {renderParagraphContent(line)}
                                             </p>
                                         );
                                     })}

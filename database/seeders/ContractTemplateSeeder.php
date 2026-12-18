@@ -65,7 +65,7 @@ class ContractTemplateSeeder extends Seeder
                 'order' => 6,
                 'key' => 'clausula_6',
                 'heading' => 'SEXTA. (PRECIO Y FORMA DE PAGO).-',
-                'body' => "6.1 El precio total por la prestación del servicio(s) es de {{precio_total}}, en función {{superficie}} con un arancel de {{arancel}} al diseño, según la cotización aprobada por las PARTES.\n6.2 El pago para el servicio (s) se realizará al contado o en cuotas, en este último caso en sujeción a los porcentajes, montos y plazos consignados en el PLAN DE PAGOS elaborado por la EMPRESA bajo acuerdo de PARTES.\n6.3 Para la totalidad de servicios. El pago al contado o en cuotas no será objeto de devolución por tratarse de una prestación de servicio inmediata. Tampoco serán objeto de devolución los pagos pre-contractuales.",
+                'body' => "6.1 El precio total por la prestación del servicio(s) es de {{precio_total}}, en función a {{superficie}} con un arancel de {{arancel}}, según la cotización aprobada por las PARTES.\n6.2 El pago para el servicio (s) se realizará al contado o en cuotas, en este último caso en sujeción a los porcentajes, montos y plazos consignados en el PLAN DE PAGOS elaborado por la EMPRESA bajo acuerdo de PARTES.\n6.3 Para la totalidad de servicios. El pago al contado o en cuotas no será objeto de devolución por tratarse de una prestación de servicio inmediata. Tampoco serán objeto de devolución los pagos pre-contractuales.",
                 'is_active' => true,
             ],
             [

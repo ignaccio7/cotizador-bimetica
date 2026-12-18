@@ -48,6 +48,7 @@ interface Props {
     totalFormulaSetting?: SettingItem | null;
     clientParameterSetting?: SettingItem | null;
     serviceInfoParameterSetting?: SettingItem | null;
+    projectTypeParameterSetting?: SettingItem | null;
     availableParameters?: AvailableParameterItem[];
 }
 
@@ -55,6 +56,7 @@ export default function ConfigurationsIndex({
     totalFormulaSetting,
     clientParameterSetting,
     serviceInfoParameterSetting,
+    projectTypeParameterSetting,
     availableParameters = [],
 }: Props) {
     const { flash } = usePage<{ flash?: { success?: string; error?: string } }>().props;
@@ -68,6 +70,9 @@ export default function ConfigurationsIndex({
     );
     const [serviceInfoParamValue, setServiceInfoParamValue] = useState<string>(
         serviceInfoParameterSetting?.value ?? ''
+    );
+    const [projectTypeParamValue, setProjectTypeParamValue] = useState<string>(
+        projectTypeParameterSetting?.value ?? ''
     );
     const inputRef = useRef<HTMLInputElement>(null);
 
@@ -481,6 +486,79 @@ export default function ConfigurationsIndex({
                                             className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-6 cursor-pointer"
                                         >
                                             {processing ? 'Guardando...' : 'Guardar Parámetro de Cliente'}
+                                        </Button>
+                                    </div>
+                                </>
+                            )}
+                        </Form>
+                    </CardContent>
+                </Card>
+
+                {/* Tarjeta del Parámetro de Tipo / Categoría del Proyecto en Designación */}
+                <Card className="border border-border shadow-xs overflow-hidden">
+                    <CardHeader className="bg-muted/30 border-b border-border/60 pb-4">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <SlidersHorizontal className="size-5 text-secondary" />
+                                <CardTitle className="text-base font-bold text-foreground">
+                                    Parámetro de Tipo / Categoría del Proyecto
+                                </CardTitle>
+                            </div>
+                            <Badge variant="outline" className="text-[10px] font-mono tracking-wider border-indigo-500/40 text-indigo-700 dark:text-indigo-300">
+                                Hoja de Designación
+                            </Badge>
+                        </div>
+                        <CardDescription className="text-xs text-muted-foreground mt-1">
+                            {projectTypeParameterSetting?.description ??
+                                'Selecciona qué grupo de parámetro global alimenta el selector «Tipo de Proyecto» en la Hoja de Designación y se hereda automáticamente si se eligió en la cotización.'}
+                        </CardDescription>
+                    </CardHeader>
+
+                    <CardContent className="pt-6">
+                        <Form
+                            {...configurations.update.form({
+                                key: projectTypeParameterSetting?.key ?? 'quote_project_type_parameter_group',
+                            })}
+                            className="space-y-4"
+                        >
+                            {({ processing, errors }) => (
+                                <>
+                                    <div className="space-y-2">
+                                        <div className="flex items-center justify-between">
+                                            <Label htmlFor="project-type-param-group" className="text-xs font-bold text-foreground">
+                                                Grupo de Parámetro para Tipo de Proyecto
+                                            </Label>
+                                            <span className="text-[11px] text-muted-foreground font-mono">
+                                                Clave: {projectTypeParameterSetting?.key ?? 'quote_project_type_parameter_group'}
+                                            </span>
+                                        </div>
+
+                                        <select
+                                            id="project-type-param-group"
+                                            name="value"
+                                            value={projectTypeParamValue}
+                                            onChange={(e) => setProjectTypeParamValue(e.target.value)}
+                                            className="w-full h-11 rounded-md border border-input bg-background px-3 text-xs sm:text-sm font-medium text-foreground shadow-xs focus:ring-1 focus:ring-primary focus:outline-hidden cursor-pointer"
+                                        >
+                                            <option value="">
+                                                Ninguno (Usar texto libre en Hoja de Designación)
+                                            </option>
+                                            {globalParameterGroups.map((pg) => (
+                                                <option key={pg.group} value={pg.group}>
+                                                    {pg.label} ({pg.group})
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <InputError message={errors.value} />
+                                    </div>
+
+                                    <div className="flex justify-end pt-2">
+                                        <Button
+                                            type="submit"
+                                            disabled={processing}
+                                            className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold px-6 cursor-pointer"
+                                        >
+                                            {processing ? 'Guardando...' : 'Guardar Parámetro de Tipo de Proyecto'}
                                         </Button>
                                     </div>
                                 </>

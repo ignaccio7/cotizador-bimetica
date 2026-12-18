@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { ClientData } from '@/components/quotes/quote-client-card';
+import type { AdditionalClientItem, ClientData } from '@/components/quotes/quote-client-card';
 import type { DesignParameters } from '@/lib/quote-services';
 import {
     createFloorName,
@@ -14,6 +14,7 @@ export const INITIAL_CLIENT_DATA: ClientData = {
     phone: '',
     ci: '',
     address: '',
+    additionalClients: [],
 };
 
 export const INITIAL_FLOOR_GROUPS: FloorGroupItem[] = [
@@ -52,8 +53,11 @@ export interface QuoteState {
     serviceVariables: Record<number, Record<string, string>>;
 
     // ── Acciones de Cliente ──
-    updateClientField: (field: keyof ClientData, value: string) => void;
+    updateClientField: (field: 'fullName' | 'phone' | 'ci' | 'address', value: string) => void;
     setClientData: (data: Partial<ClientData>) => void;
+    addAdditionalClient: () => void;
+    updateAdditionalClient: (index: number, field: keyof AdditionalClientItem, value: string) => void;
+    removeAdditionalClient: (index: number) => void;
 
     // ── Acciones de Parámetros de Diseño ──
     updateDesignParameter: (key: string, value: string) => void;
@@ -104,6 +108,37 @@ export const useQuoteStore = create<QuoteState>((set) => ({
     setClientData: (data) => {
         set((state) => ({
             clientData: { ...state.clientData, ...data },
+        }));
+    },
+    addAdditionalClient: () => {
+        set((state) => ({
+            clientData: {
+                ...state.clientData,
+                additionalClients: [
+                    ...(state.clientData.additionalClients ?? []),
+                    { fullName: '', phone: '', ci: '' },
+                ],
+            },
+        }));
+    },
+    updateAdditionalClient: (index, field, value) => {
+        set((state) => ({
+            clientData: {
+                ...state.clientData,
+                additionalClients: (state.clientData.additionalClients ?? []).map((item, idx) =>
+                    idx === index ? { ...item, [field]: value } : item
+                ),
+            },
+        }));
+    },
+    removeAdditionalClient: (index) => {
+        set((state) => ({
+            clientData: {
+                ...state.clientData,
+                additionalClients: (state.clientData.additionalClients ?? []).filter(
+                    (_, idx) => idx !== index
+                ),
+            },
         }));
     },
 
@@ -305,7 +340,13 @@ export const useQuoteStore = create<QuoteState>((set) => ({
         });
 
         set({
-            clientData: { ...INITIAL_CLIENT_DATA, ...snapshot.clientData },
+            clientData: {
+                ...INITIAL_CLIENT_DATA,
+                ...snapshot.clientData,
+                additionalClients: (snapshot.clientData.additionalClients ?? []).map((c) => ({
+                    ...c,
+                })),
+            },
             designParameters: { ...snapshot.designParameters },
             floorGroups: safeFloorGroups,
             activeGroupId: resolvedActiveGroupId,
@@ -317,7 +358,7 @@ export const useQuoteStore = create<QuoteState>((set) => ({
     // Reset completo
     resetQuoteStore: () => {
         set({
-            clientData: { ...INITIAL_CLIENT_DATA },
+            clientData: { ...INITIAL_CLIENT_DATA, additionalClients: [] },
             designParameters: {},
             floorGroups: JSON.parse(JSON.stringify(INITIAL_FLOOR_GROUPS)),
             activeGroupId: 'group-1',

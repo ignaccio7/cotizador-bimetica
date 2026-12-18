@@ -117,6 +117,40 @@ class InitialFormController extends Controller
     }
 
     /**
+     * Remove an Initial Form when it has no child Designation sheets.
+     */
+    public function destroy(Quote $quote, InitialForm $initialForm, Request $request): RedirectResponse
+    {
+        $this->authorizeQuoteAccess($quote, $request);
+        abort_if((int) $initialForm->quote_id !== (int) $quote->id, 404);
+
+        if ($quote->status === 'cancelled') {
+            return back()->with('error', 'No se puede eliminar este Formulario Inicial porque la cotización está anulada.');
+        }
+
+        if ($initialForm->designations()->exists()) {
+            return back()->with('error', 'No se puede eliminar este Formulario Inicial porque ya tiene Hojas de Designación asociadas.');
+        }
+
+        DB::transaction(function () use ($quote, $initialForm) {
+            $initialForm->delete();
+            $quote->syncWorkflowStatus();
+        });
+
+        $remainingForm = $quote->initialForms()->orderBy('id', 'asc')->first();
+
+        if ($remainingForm) {
+            return to_route('quotes.initial-forms.show', [
+                'quote' => $quote->id,
+                'initialForm' => $remainingForm->id,
+            ])->with('success', "Formulario Inicial de {$quote->code} eliminado correctamente.");
+        }
+
+        return to_route('quotes.show', ['quote' => $quote->id])
+            ->with('success', "Formulario Inicial de {$quote->code} eliminado correctamente.");
+    }
+
+    /**
      * Ensure the authenticated user is allowed to manage Initial Forms for the quote.
      */
     protected function authorizeQuoteAccess(Quote $quote, Request $request): void
@@ -280,20 +314,43 @@ class InitialFormController extends Controller
     }
 
     /**
-     * Update the client's CI from the Initial Form when provided.
+     * Update the primary and additional clients' CIs from the Initial Form when provided.
      *
      * @param  array<string, mixed>  $validated
      */
     protected function syncClientCi(Quote $quote, array $validated): void
     {
-        if (!$quote->client || !array_key_exists('client_ci', $validated)) {
+        if (! $quote->client) {
             return;
         }
 
-        $ci = trim((string) ($validated['client_ci'] ?? ''));
-        $quote->client->update([
-            'ci' => $ci !== '' ? $ci : null,
-        ]);
+        $updates = [];
+
+        if (array_key_exists('client_ci', $validated)) {
+            $ci = trim((string) ($validated['client_ci'] ?? ''));
+            $updates['ci'] = $ci !== '' ? $ci : null;
+        }
+
+        if (
+            array_key_exists('additional_client_cis', $validated)
+            && is_array($validated['additional_client_cis'])
+            && is_array($quote->client->additional_clients)
+            && count($quote->client->additional_clients) > 0
+        ) {
+            $extras = $quote->client->additional_clients;
+            foreach ($extras as $idx => $extra) {
+                if (! is_array($extra) || ! array_key_exists($idx, $validated['additional_client_cis'])) {
+                    continue;
+                }
+                $extraCi = trim((string) ($validated['additional_client_cis'][$idx] ?? ''));
+                $extras[$idx]['ci'] = $extraCi !== '' ? $extraCi : null;
+            }
+            $updates['additional_clients'] = $extras;
+        }
+
+        if ($updates !== []) {
+            $quote->client->update($updates);
+        }
     }
 
     /**
@@ -315,8 +372,8 @@ class InitialFormController extends Controller
             $qs = $quoteServicesByServiceId->get($serviceId);
 
             $serviceReal = round((float) ($qs?->subtotal ?? 0), 2);
-            $serviceDiscount = round((float) $item['discount_applied'], 2);
-            $serviceAgreed = round($serviceReal * (1 - ($serviceDiscount / 100)), 2);
+            $serviceDiscount = (int) $item['discount_applied'];
+            $serviceAgreed = (float) ceil(round($serviceReal * (1 - ($serviceDiscount / 100)), 6));
 
             $totalReal += $serviceReal;
             $totalAgreed += $serviceAgreed;

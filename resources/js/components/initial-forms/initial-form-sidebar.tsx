@@ -1,5 +1,9 @@
 import { QuoteServicesSelector } from '@/components/quotes/quote-services-selector';
-import { formatCurrency, type ServiceBlockData } from '@/lib/initial-forms';
+import {
+    formatCurrency,
+    formatIntegerCurrency,
+    type ServiceBlockData,
+} from '@/lib/initial-forms';
 import {
     evaluateServiceInfoOptions,
     type ParameterItem,
@@ -139,7 +143,7 @@ export function InitialFormSidebar({
                     <div className="flex items-center justify-between rounded-lg bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 px-3 py-2">
                         <span className="font-bold text-foreground">Monto Total Acordado:</span>
                         <span className="font-mono font-black text-sm text-primary">
-                            Bs. {formatCurrency(totalAgreedAmount)}
+                            Bs. {formatIntegerCurrency(totalAgreedAmount)}
                         </span>
                     </div>
 
