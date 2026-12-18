@@ -1,11 +1,13 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import {
+    AlertCircle,
     ArrowLeft,
     Building2,
     CheckCircle2,
     Clock,
     Eye,
     EyeOff,
+    Pencil,
     Printer,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -207,13 +209,29 @@ export default function QuoteShow({
         }
     })();
 
+    const { flash } = usePage<{ flash?: { success?: string; error?: string } }>().props;
     const advisorName = quote.seller?.name || 'Asesor Bimetica';
+    const canEditQuote =
+        quote.status === 'draft' && (quote.initial_forms?.length ?? 0) === 0;
 
     return (
         <>
             <Head title={`Cotización ${quote.code} — BIMETICA`} />
 
             <div className="flex flex-1 flex-col gap-5 p-4 md:p-6 transition-colors duration-200 print:p-0 print:gap-0">
+                {/* MENSAJES FLASH DE RETORNO */}
+                {flash?.success && (
+                    <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 shadow-2xs print:hidden">
+                        <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                        <span>{flash.success}</span>
+                    </div>
+                )}
+                {flash?.error && (
+                    <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300 shadow-2xs print:hidden">
+                        <AlertCircle className="size-4 shrink-0 text-red-600 dark:text-red-400" />
+                        <span>{flash.error}</span>
+                    </div>
+                )}
                 {/* BARRA DE ACCIONES SUPERIOR (SIN MOTOR DE CÁLCULO — OCULTA AL IMPRIMIR) */}
                 <div className="w-full flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between print:hidden">
                     <div className="flex items-center gap-2.5">
@@ -242,8 +260,19 @@ export default function QuoteShow({
                         </div>
                     </div>
 
-                    {/* Botones de Acción: Desglosar, Compartir por WhatsApp e Imprimir */}
+                    {/* Botones de Acción: Editar (si es borrador sin FI), Desglosar, Compartir por WhatsApp e Imprimir */}
                     <div className="flex flex-wrap items-center gap-2">
+                        {canEditQuote && (
+                            <Link
+                                href={quotesRoute.edit({ quote: quote.id })}
+                                className="h-9 px-3 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:hover:bg-amber-950/60 dark:text-amber-200 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors shadow-2xs"
+                                title="Editar cotización en borrador"
+                            >
+                                <Pencil className="size-3.5" />
+                                <span>Editar</span>
+                            </Link>
+                        )}
+
                         <button
                             type="button"
                             onClick={() => setShowBreakdown((prev) => !prev)}

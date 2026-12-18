@@ -33,6 +33,15 @@ export const INITIAL_FLOOR_GROUPS: FloorGroupItem[] = [
     },
 ];
 
+export interface QuoteStoreSnapshot {
+    clientData: ClientData;
+    designParameters: DesignParameters;
+    floorGroups: FloorGroupItem[];
+    activeGroupId?: string;
+    selectedServiceIds: number[];
+    serviceVariables: Record<number, Record<string, string>>;
+}
+
 export interface QuoteState {
     // ── Estado ──
     clientData: ClientData;
@@ -72,7 +81,8 @@ export interface QuoteState {
     setSelectedServiceIds: (ids: number[]) => void;
     setServiceVariable: (serviceId: number, varName: string, value: string) => void;
 
-    // ── Reset del Store al entrar/montar la página ──
+    // ── Hidratación / Reset del Store al entrar/montar la página ──
+    hydrateQuoteStore: (snapshot: QuoteStoreSnapshot) => void;
     resetQuoteStore: () => void;
 }
 
@@ -271,6 +281,37 @@ export const useQuoteStore = create<QuoteState>((set) => ({
                 },
             },
         }));
+    },
+
+    // Hidratación completa desde una cotización existente (para modo edición)
+    hydrateQuoteStore: (snapshot) => {
+        const safeFloorGroups: FloorGroupItem[] =
+            snapshot.floorGroups.length > 0
+                ? snapshot.floorGroups.map((group) => ({
+                      ...group,
+                      assigned_service_ids: [...group.assigned_service_ids],
+                      floors: group.floors.map((floor) => ({ ...floor })),
+                  }))
+                : JSON.parse(JSON.stringify(INITIAL_FLOOR_GROUPS));
+
+        const resolvedActiveGroupId =
+            snapshot.activeGroupId && safeFloorGroups.some((g) => g.id === snapshot.activeGroupId)
+                ? snapshot.activeGroupId
+                : safeFloorGroups[0].id;
+
+        const clonedServiceVariables: Record<number, Record<string, string>> = {};
+        Object.entries(snapshot.serviceVariables).forEach(([serviceId, vars]) => {
+            clonedServiceVariables[Number(serviceId)] = { ...vars };
+        });
+
+        set({
+            clientData: { ...INITIAL_CLIENT_DATA, ...snapshot.clientData },
+            designParameters: { ...snapshot.designParameters },
+            floorGroups: safeFloorGroups,
+            activeGroupId: resolvedActiveGroupId,
+            selectedServiceIds: [...snapshot.selectedServiceIds],
+            serviceVariables: clonedServiceVariables,
+        });
     },
 
     // Reset completo

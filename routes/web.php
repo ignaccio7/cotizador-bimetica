@@ -22,6 +22,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('quotes/create', [QuoteController::class, 'create'])->name('quotes.create');
     Route::post('quotes', [QuoteController::class, 'store'])->name('quotes.store');
     Route::get('quotes/{quote}', [QuoteController::class, 'show'])->name('quotes.show');
+    Route::get('quotes/{quote}/edit', [QuoteController::class, 'edit'])->name('quotes.edit');
+    Route::put('quotes/{quote}', [QuoteController::class, 'update'])->name('quotes.update');
     Route::get('quotes/{quote}/initial-forms/create', [InitialFormController::class, 'create'])->name('quotes.initial-forms.create');
     Route::post('quotes/{quote}/initial-forms', [InitialFormController::class, 'store'])->name('quotes.initial-forms.store');
     Route::get('quotes/{quote}/initial-forms/{initialForm}', [InitialFormController::class, 'show'])->name('quotes.initial-forms.show');

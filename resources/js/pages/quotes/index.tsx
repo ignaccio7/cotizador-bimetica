@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { AlertCircle, CheckCircle2, Eye, FileSpreadsheet, Plus, Search, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Eye, FileSpreadsheet, Pencil, Plus, Search, X } from 'lucide-react';
 import { useState } from 'react';
 import { QuoteContractsMenu } from '@/components/quotes/quote-contracts-menu';
 import { QuoteDesignationsMenu } from '@/components/quotes/quote-designations-menu';
@@ -342,6 +342,17 @@ export default function QuotesIndex({ quotes, filters }: Props) {
                                                         >
                                                             <Eye className="size-4" />
                                                         </Link>
+
+                                                        {quote.status === 'draft' &&
+                                                            (quote.initial_forms?.length ?? 0) === 0 && (
+                                                                <Link
+                                                                    href={quotesRoute.edit({ quote: quote.id })}
+                                                                    className="inline-flex items-center justify-center size-7 rounded-md text-muted-foreground hover:text-amber-600 hover:bg-amber-500/10 transition-colors"
+                                                                    title="Editar cotización en borrador"
+                                                                >
+                                                                    <Pencil className="size-4" />
+                                                                </Link>
+                                                            )}
 
                                                         <QuoteInitialFormsMenu
                                                             quoteId={quote.id}

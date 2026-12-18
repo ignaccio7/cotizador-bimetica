@@ -15,6 +15,7 @@ interface QuoteSaveButtonProps {
     hasAttemptedSubmit: boolean;
     setHasAttemptedSubmit: (val: boolean) => void;
     requiredClientParam?: RequiredClientParameter | null;
+    editingQuoteId?: number;
     onSuccess?: () => void;
 }
 
@@ -25,9 +26,11 @@ export function QuoteSaveButton({
     hasAttemptedSubmit,
     setHasAttemptedSubmit,
     requiredClientParam,
+    editingQuoteId,
     onSuccess,
 }: QuoteSaveButtonProps) {
     const [processing, setProcessing] = useState(false);
+    const isEditing = Boolean(editingQuoteId);
 
     const handleSave = () => {
         // 1. Activar el estado de intento de envío para que el feedback reactivo se active
@@ -49,10 +52,9 @@ export function QuoteSaveButton({
         setErrors({});
         setProcessing(true);
 
-        // Envío programático tipado con Wayfinder (como Ziggy pero 100% type-safe)
-        router.post(quotesRoute.store.url(), payload, {
+        const requestOptions = {
             onFinish: () => setProcessing(false),
-            onError: (backendErrors) => {
+            onError: (backendErrors: Record<string, string>) => {
                 // Si el FormRequest de Laravel detecta algo adicional
                 setErrors(backendErrors);
             },
@@ -61,7 +63,14 @@ export function QuoteSaveButton({
                 setErrors({});
                 if (onSuccess) onSuccess();
             },
-        });
+        };
+
+        // Envío programático tipado con Wayfinder (PUT al editar, POST al crear)
+        if (editingQuoteId) {
+            router.put(quotesRoute.update.url({ quote: editingQuoteId }), payload, requestOptions);
+        } else {
+            router.post(quotesRoute.store.url(), payload, requestOptions);
+        }
     };
 
     return (
@@ -71,17 +80,25 @@ export function QuoteSaveButton({
                 onClick={handleSave}
                 disabled={processing}
                 className="w-full bg-primary hover:bg-[#002b47] text-white font-bold h-10 text-xs rounded-lg shadow-sm flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
-                title="Guardar cotización como borrador oficial en la base de datos"
+                title={
+                    isEditing
+                        ? 'Guardar los cambios realizados en esta cotización'
+                        : 'Guardar cotización como borrador oficial en la base de datos'
+                }
             >
                 {processing ? (
                     <>
                         <Loader2 className="size-4 animate-spin text-secondary" />
-                        <span>Guardando Cotización...</span>
+                        <span>
+                            {isEditing ? 'Actualizando Cotización...' : 'Guardando Cotización...'}
+                        </span>
                     </>
                 ) : (
                     <>
                         <Save className="size-4 text-secondary" />
-                        <span>Guardar Cotización (Borrador)</span>
+                        <span>
+                            {isEditing ? 'Actualizar Cotización' : 'Guardar Cotización (Borrador)'}
+                        </span>
                     </>
                 )}
             </button>
