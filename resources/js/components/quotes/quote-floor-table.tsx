@@ -153,92 +153,81 @@ export function QuoteFloorTable({
     }, 0);
 
     return (
-        <div className="space-y-0 print-break-inside-avoid">
-            {/* Barra de Pestañas (Tabs) aislada en su propio componente */}
-            <QuoteFloorTabs
-                groups={groups}
-                activeGroupId={activeGroupId}
-                onSelectGroup={onSelectGroup}
-                onUpdateTableName={onUpdateTableName}
-            />
+        <div className="rounded-xl border border-[#003e65]/45 bg-white shadow-2xs overflow-hidden text-slate-900 print-break-inside-avoid">
+            {/* Franja superior interna: Pestañas (con triángulo dorado en la activa) + acciones */}
+            <div className="bg-white border-b border-slate-200 flex items-center justify-between gap-2 pr-3">
+                <QuoteFloorTabs
+                    groups={groups}
+                    activeGroupId={activeGroupId}
+                    onSelectGroup={onSelectGroup}
+                    onUpdateTableName={onUpdateTableName}
+                />
 
-            {/* Contenedor de la Tabla Activa */}
-            <div className="rounded-b-lg rounded-tr-lg overflow-hidden border border-border shadow-2xs">
-                {/* Cabecera Tri-color Arquitectónica (Google Sheets 1:1) */}
-                <div className="flex items-stretch text-xs uppercase tracking-wider overflow-hidden">
-                    {/* Bloque Dorado Izquierdo: PLANTAS */}
-                    <div className="bg-secondary text-secondary-foreground font-black px-4 py-2 flex items-center gap-2 shrink-0">
-                        <span className="font-black">
-                            {totalGroups > 1 ? `TABLA #${groupIndex + 1}:` : 'PLANTAS'}
+                <div className="flex items-center gap-2 shrink-0">
+                    {tableError && (
+                        <span className="text-[10px] text-red-700 bg-red-100 border border-red-200 px-1.5 py-0.5 rounded font-bold">
+                            Nombre requerido
                         </span>
-                        <input
-                            type="text"
-                            value={group.table_name}
-                            onChange={(e) => onUpdateTableName(group.id, e.target.value)}
-                            placeholder="Nombre de tabla"
-                            title={tableError || "Editar nombre de la tabla activa"}
-                            className={`bg-transparent text-secondary-foreground font-black text-xs uppercase focus:outline-hidden p-0 max-w-[140px] border-b-2 ${
-                                tableError
-                                    ? 'border-red-600 bg-red-600/30 px-1 rounded-xs'
-                                    : 'border-secondary-foreground/40 focus:border-secondary-foreground'
-                            }`}
-                        />
-                        {tableError && (
-                            <span className="text-[10px] text-red-900 bg-red-200 px-1.5 py-0.5 rounded font-bold normal-case tracking-normal shadow-xs">
-                                Nombre requerido
-                            </span>
-                        )}
-                    </div>
-
-                    {/* Franja Navy Central Corporativa */}
-                    <div className="bg-[#003e65] flex-1 flex items-center px-3" />
-
-                    {/* Bloque Dorado Derecho: M2 */}
-                    <div className="bg-secondary text-secondary-foreground font-black px-4 py-2 flex items-center gap-2 shrink-0">
-                        <span className="font-bold w-16 sm:w-20 text-right">M2</span>
-                        {totalGroups > 1 ? (
-                            <button
-                                type="button"
-                                onClick={() => onDeleteGroup(group.id)}
-                                className="w-5 text-secondary-foreground hover:text-destructive transition-colors cursor-pointer flex items-center justify-end"
-                                title={`Eliminar ${group.table_name}`}
-                            >
-                                <Trash2 className="size-3.5" />
-                            </button>
-                        ) : (
-                            <span className="w-5" aria-hidden="true" />
-                        )}
-                    </div>
+                    )}
+                    {totalGroups > 1 && (
+                        <button
+                            type="button"
+                            onClick={() => onDeleteGroup(group.id)}
+                            className="inline-flex items-center gap-1 text-[10.5px] font-bold text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-2 py-0.5 rounded transition-colors cursor-pointer"
+                            title={`Eliminar ${group.table_name}`}
+                        >
+                            <Trash2 className="size-3" />
+                            <span>Eliminar tabla</span>
+                        </button>
+                    )}
                 </div>
+            </div>
 
-                {/* Filas de Plantas de la Tabla */}
-                <div className="divide-y divide-border text-xs bg-card">
-                    {group.floors.length === 0 ? (
-                        <div className="py-8 px-4 text-center text-muted-foreground">
-                            <p className="font-bold text-foreground text-xs">
-                                Esta tabla aún no tiene niveles ni plantas registradas.
-                            </p>
-                            <p className="text-[11px] mt-1 text-muted-foreground">
-                                Usa los botones <span className="font-bold text-secondary-700 dark:text-secondary">+ Planta</span>, <span className="font-bold text-foreground">+ Subsuelo</span> o <span className="font-bold text-[#2684a8]">+ Terraza</span> en el panel derecho para agregar superficies.
-                            </p>
-                        </div>
-                    ) : (
-                        group.floors.map((floor) => (
-                            <div
-                                key={floor.id}
-                                className={`flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40 ${!floor.isActive ? 'opacity-50' : ''
-                                    }`}
-                            >
-                                {/* 1. Checkbox */}
+            {/* Encabezado de columnas idéntico a QuotePrintSheet */}
+            <div className="grid grid-cols-12 items-center bg-slate-100/90 text-[#002845] border-b border-slate-300 text-[10.5px] font-black uppercase tracking-wider">
+                <div className="col-span-4 sm:col-span-3 px-3.5 py-1.5 border-r border-slate-200">
+                    NIVEL / PLANTA
+                </div>
+                <div className="col-span-5 sm:col-span-7 px-3.5 py-1.5 border-r border-slate-200">
+                    DESCRIPCIÓN
+                </div>
+                <div className="col-span-3 sm:col-span-2 px-3 py-1.5 text-center">
+                    M2
+                </div>
+            </div>
+
+            {/* Filas editables de Plantas */}
+            <div className="divide-y divide-slate-200 text-[11px] bg-white">
+                {group.floors.length === 0 ? (
+                    <div className="py-7 px-4 text-center text-slate-500">
+                        <p className="font-bold text-slate-800 text-xs">
+                            Esta tabla aún no tiene niveles ni plantas registradas.
+                        </p>
+                        <p className="text-[11px] mt-1">
+                            Usa los botones{' '}
+                            <span className="font-bold text-[#c78600]">+ Planta</span>,{' '}
+                            <span className="font-bold text-[#002845]">+ Subsuelo</span> o{' '}
+                            <span className="font-bold text-[#2684a8]">+ Terraza</span> en el
+                            panel derecho para agregar superficies.
+                        </p>
+                    </div>
+                ) : (
+                    group.floors.map((floor) => (
+                        <div
+                            key={floor.id}
+                            className={`grid grid-cols-12 items-center transition-colors hover:bg-slate-50/80 ${
+                                !floor.isActive ? 'opacity-45 bg-slate-50/60' : ''
+                            }`}
+                        >
+                            {/* 1. Checkbox + Nombre del Nivel */}
+                            <div className="col-span-4 sm:col-span-3 px-3 py-1.5 flex items-center gap-2 border-r border-slate-200">
                                 <input
                                     type="checkbox"
                                     checked={floor.isActive}
                                     onChange={() => onToggleFloor(floor.id)}
-                                    className="size-4 shrink-0 rounded border-border text-primary focus:ring-primary cursor-pointer accent-primary"
+                                    className="size-3.5 shrink-0 rounded border-slate-300 cursor-pointer accent-[#003e65]"
                                     title={floor.isActive ? 'Desactivar nivel' : 'Activar nivel'}
                                 />
-
-                                {/* 2. Nombre del Nivel */}
                                 <input
                                     type="text"
                                     value={floor.name}
@@ -246,10 +235,12 @@ export function QuoteFloorTable({
                                         onUpdateFloor(floor.id, 'name', e.target.value)
                                     }
                                     placeholder="Nombre del nivel"
-                                    className="w-28 sm:w-36 shrink-0 font-black text-foreground text-sm uppercase bg-transparent border-none p-0 focus:outline-hidden"
+                                    className="w-full min-w-0 font-bold text-slate-800 text-[11px] uppercase bg-transparent border-none p-0 focus:outline-hidden focus:text-[#002845]"
                                 />
+                            </div>
 
-                                {/* 3. Descripción */}
+                            {/* 2. Descripción */}
+                            <div className="col-span-5 sm:col-span-7 px-3.5 py-1.5 border-r border-slate-200">
                                 <input
                                     type="text"
                                     value={floor.description}
@@ -257,93 +248,86 @@ export function QuoteFloorTable({
                                         onUpdateFloor(floor.id, 'description', e.target.value)
                                     }
                                     placeholder="Descripción del nivel (ej. Acceso peatonal, vehicular y ambientes sociales)"
-                                    className="flex-1 min-w-0 text-foreground text-sm bg-transparent border-none p-0 focus:outline-hidden"
+                                    className="w-full min-w-0 text-slate-700 text-[11px] uppercase placeholder:normal-case placeholder:text-slate-400 bg-transparent border-none p-0 focus:outline-hidden focus:text-slate-950"
                                 />
+                            </div>
 
-                                {/* 4. Input M2 */}
-                                <div className="w-16 sm:w-20 shrink-0 flex justify-end">
-                                    <input
-                                        type="number"
-                                        min="0"
-                                        step="any"
-                                        value={floor.area}
-                                        onChange={(e) =>
-                                            onUpdateFloor(floor.id, 'area', e.target.value)
-                                        }
-                                        placeholder="-"
-                                        className="w-full text-right font-bold text-foreground text-xs bg-transparent border-b border-border/50 focus:border-primary focus:outline-hidden p-0"
-                                    />
-                                </div>
-
-                                {/* 5. Botón Eliminar fila */}
+                            {/* 3. Input M2 + Botón Eliminar fila */}
+                            <div className="col-span-3 sm:col-span-2 px-2 py-1.5 flex items-center gap-1">
+                                <input
+                                    type="number"
+                                    min="0"
+                                    step="any"
+                                    value={floor.area}
+                                    onChange={(e) =>
+                                        onUpdateFloor(floor.id, 'area', e.target.value)
+                                    }
+                                    placeholder="0"
+                                    className="w-full min-w-0 text-center font-mono font-bold text-slate-900 text-[11.5px] bg-transparent border-b border-dashed border-slate-300 focus:border-[#003e65] focus:outline-hidden py-0.5"
+                                />
                                 <button
                                     type="button"
                                     onClick={() => onRemoveFloor(floor.id)}
-                                    className="w-6 shrink-0 flex items-center justify-center text-muted-foreground hover:text-destructive transition-colors p-1 cursor-pointer print:hidden"
+                                    className="size-5 shrink-0 flex items-center justify-center rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer print:hidden"
                                     title="Eliminar este nivel"
                                 >
                                     <Trash2 className="size-3.5" />
                                 </button>
                             </div>
-                        ))
-                    )}
+                        </div>
+                    ))
+                )}
+            </div>
+
+            {/* Pie de Tabla: Total M2 en crema dorado idéntico a QuotePrintSheet */}
+            <div className="grid grid-cols-12 items-center bg-[#fdf6e2] border-t border-slate-200 font-black text-[11px] uppercase tracking-wider text-[#002845]">
+                <div className="col-span-9 sm:col-span-10 px-3.5 py-1.5 border-r border-slate-200">
+                    TOTAL M2 ({group.table_name.toUpperCase()})
+                </div>
+                <div className="col-span-3 sm:col-span-2 px-3 py-1.5 text-center font-mono font-black">
+                    {totalGroupM2.toLocaleString('es-BO')}
+                </div>
+            </div>
+
+            {/* Asignación de Servicios que computan esta tabla */}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-slate-50/80 border-t border-slate-200 text-[10.5px]">
+                <div className="flex items-center gap-1.5 text-slate-600 font-semibold">
+                    <Layers className="size-3 text-[#fbad03] shrink-0" />
+                    <span>Computan esta tabla ({totalGroupM2} m²):</span>
                 </div>
 
-                {/* Pie de Tabla: Total M2 de la tabla activa */}
-                <div className="flex items-center justify-between px-4 py-2.5 bg-muted/20 border-t border-border font-black text-xs uppercase tracking-wider">
-                    <span className="text-foreground">
-                        {totalGroups > 1
-                            ? `TOTAL M2 (${group.table_name.toUpperCase()})`
-                            : 'TOTAL M2 EDIFICACIÓN'}
-                    </span>
-                    <div className="flex items-center gap-3">
-                        <span className="w-16 sm:w-20 text-right font-black text-foreground">
-                            {totalGroupM2} m²
-                        </span>
-                        <span className="w-6 shrink-0" aria-hidden="true" />
-                    </div>
-                </div>
-
-                {/* Asignación de Servicios que computan esta tabla */}
-                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 bg-muted/40 border-t border-border text-[11px]">
-                    <div className="flex items-center gap-1.5 text-muted-foreground font-semibold">
-                        <Layers className="size-3 text-secondary shrink-0" />
-                        <span>Computan esta tabla ({totalGroupM2} m²):</span>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5">
-                        {availableServicesForTable.map((service) => {
-                            const isAssigned = group.assigned_service_ids.includes(service.id);
-                            return (
-                                <button
-                                    key={service.id}
-                                    type="button"
-                                    onClick={() => onToggleServiceAssignment(service.id)}
-                                    className={`inline-flex items-center gap-1.5 h-6 rounded-md px-2 text-[10px] font-bold uppercase transition-all cursor-pointer select-none border ${
+                <div className="flex flex-wrap items-center gap-1.5">
+                    {availableServicesForTable.map((service) => {
+                        const isAssigned = group.assigned_service_ids.includes(service.id);
+                        return (
+                            <button
+                                key={service.id}
+                                type="button"
+                                onClick={() => onToggleServiceAssignment(service.id)}
+                                className={`inline-flex items-center gap-1.5 h-6 rounded-md px-2 text-[10px] font-bold uppercase transition-all cursor-pointer select-none border ${
+                                    isAssigned
+                                        ? 'border-[#002845] bg-[#002845] text-white shadow-2xs'
+                                        : 'border-slate-300 bg-white text-slate-600 hover:border-[#003e65]/60 hover:text-[#002845]'
+                                }`}
+                                title={
+                                    isAssigned
+                                        ? 'Quitar este servicio de esta tabla'
+                                        : 'Vincular este servicio a esta tabla'
+                                }
+                            >
+                                <div
+                                    className={`size-2.5 shrink-0 rounded-full flex items-center justify-center transition-colors ${
                                         isAssigned
-                                            ? 'border-primary-950 bg-primary-950 text-white shadow-2xs'
-                                            : 'border-border bg-card text-muted-foreground hover:border-border/80'
+                                            ? 'bg-[#fbad03] text-[#071526]'
+                                            : 'bg-slate-200'
                                     }`}
-                                    title={
-                                        isAssigned
-                                            ? 'Quitar este servicio de esta tabla'
-                                            : 'Vincular este servicio a esta tabla'
-                                    }
                                 >
-                                    <div
-                                        className={`size-2.5 shrink-0 rounded-full flex items-center justify-center transition-colors ${
-                                            isAssigned
-                                                ? 'bg-secondary text-primary-950'
-                                                : 'bg-muted-foreground/30'
-                                        }`}
-                                    >
-                                        {isAssigned && <Check className="size-2 stroke-[3]" />}
-                                    </div>
-                                    <span className="leading-none">{service.name}</span>
-                                </button>
-                            );
-                        })}
-                    </div>
+                                    {isAssigned && <Check className="size-2 stroke-[3]" />}
+                                </div>
+                                <span className="leading-none">{service.name}</span>
+                            </button>
+                        );
+                    })}
                 </div>
             </div>
         </div>

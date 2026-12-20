@@ -44,12 +44,45 @@ const SOCIAL_NETWORKS = [
 
 interface BimeticaSocialLinksProps {
     compact?: boolean;
+    variant?: 'default' | 'footer';
 }
 
 /**
  * Barra oficial de redes sociales y web de Bimetica para el pie de cotización e impresión PDF.
  */
-export function BimeticaSocialLinks({ compact = false }: BimeticaSocialLinksProps) {
+export function BimeticaSocialLinks({
+    compact = false,
+    variant = 'default',
+}: BimeticaSocialLinksProps) {
+    if (variant === 'footer') {
+        return (
+            <div className="flex flex-wrap items-center justify-center gap-2">
+                <span className="text-[9px] font-semibold text-white/80">
+                    Síguenos en nuestras redes:
+                </span>
+                <div className="flex items-center gap-1.5">
+                    {SOCIAL_NETWORKS.map((net) => (
+                        <a
+                            key={net.name}
+                            href={net.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={`Bimetica en ${net.name}`}
+                            aria-label={net.name}
+                            className={`inline-flex items-center justify-center size-4 rounded border shadow-2xs hover:opacity-90 transition-opacity ${net.boxClass}`}
+                        >
+                            {net.iconNode ? (
+                                <Icon iconNode={net.iconNode} className="size-2.5" />
+                            ) : (
+                                <TikTokIcon className="size-2.5" />
+                            )}
+                        </a>
+                    ))}
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className="space-y-1.5 pt-0.5">
             <p

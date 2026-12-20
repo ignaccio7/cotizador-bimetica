@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import {
     evaluateServiceInfoOptions,
     evaluateServiceScopeAndFormulas,
@@ -122,284 +123,252 @@ export function QuoteServiceSheetBlock({
         }
     }
 
-    const gridTemplateColumns = [
-        'clamp(230px, 38%, 400px)',
-        ...(columns.length === 0
-            ? ['minmax(220px, 1fr)']
-            : columns.map((col) => {
-                if (col.kind === 'info') return 'minmax(185px, 1.45fr)';
-                if (col.kind === 'parameter') return 'minmax(165px, 1.25fr)';
-                if (col.kind === 'variable') return 'minmax(100px, 0.85fr)';
-                return 'minmax(130px, 1fr)';
-            })),
-    ].join(' ');
-
     return (
-        <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden print-break-inside-avoid">
-            <div className="w-full overflow-x-auto">
-                <div
-                    className="grid w-full"
-                    style={{
-                        gridTemplateColumns,
-                        gridTemplateRows: 'auto minmax(72px, auto)',
-                    }}
-                >
-                    {/* FILA 1: CABECERA BICOLOR */}
-                    {/* Bloque Izquierdo Dorado */}
-                    <div className="sm:sticky sm:left-0 sm:z-10 bg-secondary text-secondary-foreground px-4 py-2.5 flex items-center justify-between border-b border-r border-border shadow-2xs">
-                        <span className="font-black text-xs tracking-wider uppercase truncate">
-                            {service.name}
-                        </span>
-                        <button
-                            type="button"
-                            onClick={() => onRemoveService(service.id)}
-                            className="text-[10px] font-bold tracking-wider uppercase text-secondary-foreground/80 hover:text-secondary-foreground hover:underline transition-colors shrink-0 ml-2 cursor-pointer"
-                            title="Quitar servicio de la cotización"
-                        >
-                            Quitar
-                        </button>
+        <div className="rounded-xl border border-[#003e65]/45 bg-white shadow-2xs overflow-hidden text-slate-900 print-break-inside-avoid">
+            {/* 1. Cabecera del servicio: pestaña navy + triángulo dorado y botón Quitar */}
+            <div className="bg-white border-b border-slate-200 flex items-center justify-between gap-2 pr-3">
+                <div className="flex items-stretch min-w-0">
+                    <div className="bg-[#002845] text-white font-black uppercase text-[11px] tracking-wider px-4 py-1.5 rounded-br-md truncate">
+                        {service.name}
                     </div>
+                    <div
+                        className="w-3 bg-[#fbad03] -ml-1 shrink-0"
+                        style={{ clipPath: 'polygon(35% 0, 100% 100%, 0 100%)' }}
+                        aria-hidden="true"
+                    />
+                </div>
 
-                    {/* Cabeceras Derechas (Variables en gris + Parámetros + Fórmulas en Navy) */}
-                    {columns.length === 0 ? (
-                        <div className="bg-muted px-3 py-2.5 text-center flex items-center justify-center font-medium text-[11px] text-muted-foreground italic border-b border-border">
-                            Sin fórmulas configuradas
-                        </div>
-                    ) : (
-                        columns.map((col, idx) => {
-                            const rightBorder = idx < columns.length - 1 ? 'border-r border-border' : '';
+                <button
+                    type="button"
+                    onClick={() => onRemoveService(service.id)}
+                    className="inline-flex items-center gap-1 text-[10.5px] font-bold text-slate-500 hover:text-rose-600 hover:bg-rose-50 px-2 py-0.5 rounded transition-colors shrink-0 cursor-pointer"
+                    title="Quitar servicio de la cotización"
+                >
+                    <X className="size-3" />
+                    <span>Quitar</span>
+                </button>
+            </div>
 
-                            if (col.kind === 'variable') {
-                                return (
-                                    <div
-                                        key={`hdr-var-${col.variable.name}`}
-                                        className={`min-w-0 bg-muted text-foreground px-2.5 py-2.5 text-center flex items-center justify-center font-black text-[11px] uppercase tracking-wide border-b border-border ${rightBorder}`}
-                                        title={col.variable.name.toUpperCase()}
-                                    >
-                                        {col.variable.name}
-                                    </div>
-                                );
-                            }
-
-                            if (col.kind === 'parameter') {
-                                return (
-                                    <div
-                                        key={`hdr-param-${col.group}`}
-                                        className={`min-w-0 bg-[#2684a8]/15 text-[#003e65] dark:text-[#2684a8] px-2.5 py-2.5 text-center flex items-center justify-center font-black text-[10.5px] leading-tight uppercase tracking-wide border-b border-border ${rightBorder}`}
-                                        title={col.label.toUpperCase()}
-                                    >
-                                        <span className="line-clamp-2">{col.label}</span>
-                                    </div>
-                                );
-                            }
-
-                            if (col.kind === 'info') {
-                                return (
-                                    <div
-                                        key={`hdr-info-${col.data.group}`}
-                                        className={`min-w-0 bg-[#2684a8]/15 text-[#003e65] dark:text-[#2684a8] px-2.5 py-2.5 text-center flex items-center justify-center font-black text-[10.5px] leading-tight uppercase tracking-wide border-b border-border ${rightBorder}`}
-                                        title={col.data.label.toUpperCase()}
-                                    >
-                                        <span className="line-clamp-2">{col.data.label}</span>
-                                    </div>
-                                );
-                            }
+            {/* 2. Franja horizontal de métricas (variables editables + parámetros + fórmulas + modalidad) */}
+            {columns.length === 0 ? (
+                <div className="bg-slate-50 border-b border-slate-200 px-4 py-2.5 text-center text-[11px] text-slate-500 italic">
+                    Este servicio no cuenta con fórmulas configuradas en el sistema.
+                </div>
+            ) : (
+                <div className="bg-slate-100/80 border-b border-slate-300 flex flex-wrap sm:flex-nowrap items-stretch divide-y sm:divide-y-0 sm:divide-x divide-slate-300 text-[10.5px]">
+                    {columns.map((col) => {
+                        if (col.kind === 'variable') {
+                            const v = col.variable;
+                            const isString = v.value_type === 'string';
+                            const hasOptions = Array.isArray(v.options) && v.options.length > 0;
+                            const val =
+                                variablesValues[v.name] ??
+                                v.default_value ??
+                                (hasOptions ? v.options![0] : '');
 
                             return (
                                 <div
-                                    key={`hdr-form-${col.formula.name}`}
-                                    className={`min-w-0 px-2.5 py-2.5 text-center flex items-center justify-center font-black text-[10.5px] leading-tight uppercase bg-primary-950 text-white border-b border-border ${rightBorder}`}
-                                    title={col.formula.name}
+                                    key={`cell-var-${v.name}`}
+                                    className="px-3 py-2 flex-1 min-w-[82px] flex flex-col items-center justify-center text-center focus-within:bg-[#fdf6e2]/50 transition-colors"
                                 >
-                                    <span className="line-clamp-2">{col.formula.name}</span>
-                                </div>
-                            );
-                        })
-                    )}
-
-                    {/* FILA 2: CUERPO DEL SERVICIO: DESCRIPCIÓN + INPUTS Y FÓRMULAS */}
-                    {/* Columna Izquierda: Descripción Técnica */}
-                    <div className="sm:sticky sm:left-0 sm:z-10 bg-card p-4 text-muted-foreground leading-relaxed text-[11px] flex flex-col justify-center border-r border-border">
-                        {service.description ? (
-                            <p className="font-medium text-foreground">
-                                {service.description}
-                            </p>
-                        ) : (
-                            <p className="text-muted-foreground italic">Sin descripción configurada.</p>
-                        )}
-                    </div>
-
-                    {/* Columnas Derechas en secuencia relacional */}
-                    {columns.length === 0 ? (
-                        <div className="p-4 flex items-center justify-center text-xs text-muted-foreground italic bg-card">
-                            Este servicio no cuenta con fórmulas configuradas en el sistema.
-                        </div>
-                    ) : (
-                        columns.map((col, idx) => {
-                            const rightBorder = idx < columns.length - 1 ? 'border-r border-border' : '';
-
-                            if (col.kind === 'variable') {
-                                const v = col.variable;
-                                const isString = v.value_type === 'string';
-                                const hasOptions = Array.isArray(v.options) && v.options.length > 0;
-                                const val = variablesValues[v.name] ?? v.default_value ?? (hasOptions ? v.options![0] : '');
-
-                                return (
-                                    <div
-                                        key={`cell-var-${v.name}`}
-                                        className={`min-w-0 p-3 flex flex-col items-center justify-center font-mono font-bold text-foreground text-center bg-card ${rightBorder}`}
-                                    >
-                                        {isString && hasOptions ? (
-                                            <select
-                                                value={val}
-                                                onChange={(e) =>
-                                                    onChangeVariable(service.id, v.name, e.target.value)
-                                                }
-                                                className="w-full max-w-[7rem] text-center font-mono font-bold text-xs bg-transparent border-b-2 border-dashed border-border hover:border-primary/50 focus:border-primary focus:outline-hidden p-0.5 text-foreground transition-colors cursor-pointer"
-                                            >
-                                                {v.options!.map((opt) => (
-                                                    <option key={opt} value={opt} className="bg-popover text-popover-foreground">
-                                                        {opt}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        ) : isString ? (
-                                            <input
-                                                type="text"
-                                                value={val}
-                                                onChange={(e) =>
-                                                    onChangeVariable(service.id, v.name, e.target.value)
-                                                }
-                                                placeholder={v.default_value || ''}
-                                                className="w-full max-w-[6rem] text-center font-mono font-bold text-sm bg-transparent border-b-2 border-dashed border-border hover:border-primary/50 focus:border-primary focus:outline-hidden p-0.5 text-foreground transition-colors"
-                                            />
-                                        ) : (
-                                            <input
-                                                type="number"
-                                                min="0"
-                                                step="any"
-                                                value={val}
-                                                onChange={(e) =>
-                                                    onChangeVariable(service.id, v.name, e.target.value)
-                                                }
-                                                placeholder={v.default_value || '0'}
-                                                className="w-full max-w-[6rem] text-center font-mono font-bold text-sm bg-transparent border-b-2 border-dashed border-border hover:border-primary/50 focus:border-primary focus:outline-hidden p-0.5 text-foreground transition-colors"
-                                            />
-                                        )}
-                                    </div>
-                                );
-                            }
-
-                            if (col.kind === 'parameter') {
-                                const selectedVal = variablesValues[col.group] !== undefined && variablesValues[col.group] !== ''
-                                    ? String(variablesValues[col.group])
-                                    : String(col.items[0]?.value ?? '0');
-                                const selectedOpt = col.items.find((item) => String(item.value) === selectedVal) ?? col.items[0];
-
-                                return (
-                                    <div
-                                        key={`cell-param-${col.group}`}
-                                        className={`min-w-0 p-2.5 sm:p-3 flex flex-col items-center justify-center font-mono font-bold text-foreground text-center bg-card ${rightBorder}`}
-                                    >
+                                    <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-600">
+                                        {v.name}:
+                                    </span>
+                                    {isString && hasOptions ? (
                                         <select
-                                            value={selectedVal}
+                                            value={val}
                                             onChange={(e) =>
-                                                onChangeVariable(service.id, col.group, e.target.value)
+                                                onChangeVariable(service.id, v.name, e.target.value)
                                             }
-                                            className="w-full max-w-[11rem] text-center font-mono font-bold text-xs bg-transparent border-b-2 border-dashed border-[#2684a8]/50 hover:border-primary focus:border-primary focus:outline-hidden p-0.5 text-foreground transition-colors cursor-pointer"
-                                            title={`Seleccionar ${col.label}`}
+                                            className="mt-0.5 w-full max-w-[7rem] text-center font-mono font-black text-xs bg-transparent border-b-2 border-dashed border-[#003e65]/40 hover:border-[#003e65] focus:border-[#002845] focus:outline-hidden p-0.5 text-slate-950 transition-colors cursor-pointer"
                                         >
-                                            {col.items.map((opt) => (
+                                            {v.options!.map((opt) => (
                                                 <option
-                                                    key={opt.id}
-                                                    value={String(opt.value)}
-                                                    className="bg-popover text-popover-foreground text-xs"
+                                                    key={opt}
+                                                    value={opt}
+                                                    className="bg-white text-slate-950"
                                                 >
-                                                    {opt.type === 'text'
-                                                        ? opt.name
-                                                        : opt.type === 'percentage'
-                                                          ? `${opt.name} (${opt.value}%)`
-                                                          : `${opt.name} (${Number(opt.value).toLocaleString('en-US', { minimumFractionDigits: 0 })} Bs.)`}
+                                                    {opt}
                                                 </option>
                                             ))}
                                         </select>
-                                        {selectedOpt?.description && (
-                                            <span className="mt-1 text-[10px] font-sans font-normal text-muted-foreground whitespace-pre-line leading-tight">
-                                                {selectedOpt.description}
-                                            </span>
-                                        )}
-                                    </div>
-                                );
-                            }
+                                    ) : isString ? (
+                                        <input
+                                            type="text"
+                                            value={val}
+                                            onChange={(e) =>
+                                                onChangeVariable(service.id, v.name, e.target.value)
+                                            }
+                                            placeholder={v.default_value || ''}
+                                            className="mt-0.5 w-full max-w-[6.5rem] text-center font-mono font-black text-xs bg-transparent border-b-2 border-dashed border-[#003e65]/40 hover:border-[#003e65] focus:border-[#002845] focus:outline-hidden p-0.5 text-slate-950 transition-colors"
+                                        />
+                                    ) : (
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="any"
+                                            value={val}
+                                            onChange={(e) =>
+                                                onChangeVariable(service.id, v.name, e.target.value)
+                                            }
+                                            placeholder={v.default_value || '0'}
+                                            className="mt-0.5 w-full max-w-[6.5rem] text-center font-mono font-black text-xs bg-transparent border-b-2 border-dashed border-[#003e65]/40 hover:border-[#003e65] focus:border-[#002845] focus:outline-hidden p-0.5 text-slate-950 transition-colors"
+                                        />
+                                    )}
+                                </div>
+                            );
+                        }
 
-                            if (col.kind === 'info') {
-                                return (
-                                    <div
-                                        key={`cell-info-${col.data.group}`}
-                                        className={`min-w-0 px-2.5 py-2.5 flex flex-col items-center justify-center gap-1.5 text-center bg-card ${rightBorder}`}
-                                    >
-                                        {col.data.options.map((opt) => (
-                                            <div key={opt.id} className="w-full space-y-0.5">
-                                                <div className="flex flex-wrap items-baseline justify-center gap-1 text-[11px] leading-tight">
-                                                    <span className="font-sans font-bold text-[#003e65] dark:text-sky-300">
-                                                        {opt.isText ? opt.name : `${opt.name}:`}
-                                                    </span>
-                                                    {!opt.isText && (
-                                                        <span className="font-mono font-bold text-foreground tabular-nums whitespace-nowrap">
-                                                            {opt.amount !== null
-                                                                ? `Bs. ${opt.amount.toLocaleString('en-US', {
-                                                                    minimumFractionDigits: 2,
-                                                                    maximumFractionDigits: 2,
-                                                                })}`
-                                                                : '—'}
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                {opt.description && (
-                                                    <span className="block text-[9.5px] font-sans font-normal text-muted-foreground whitespace-pre-line leading-tight">
-                                                        {opt.description}
-                                                    </span>
-                                                )}
-                                            </div>
-                                        ))}
-                                    </div>
-                                );
-                            }
-
-                            const f = col.formula;
-                            const evaluation = formulaEvaluations[f.id ?? f.name] ?? {
-                                success: false,
-                                isNumeric: false,
-                                result: 0,
-                                formattedResult: '0',
-                                intermediateResults: {},
-                                error: 'Sin evaluar',
-                            };
+                        if (col.kind === 'parameter') {
+                            const selectedVal =
+                                variablesValues[col.group] !== undefined &&
+                                variablesValues[col.group] !== ''
+                                    ? String(variablesValues[col.group])
+                                    : String(col.items[0]?.value ?? '0');
+                            const selectedOpt =
+                                col.items.find((item) => String(item.value) === selectedVal) ??
+                                col.items[0];
 
                             return (
                                 <div
-                                    key={`cell-form-${f.name}`}
-                                    className={`min-w-0 px-2.5 py-3 flex flex-col items-center justify-center font-mono font-bold text-foreground text-center bg-card ${rightBorder}`}
-                                    title={evaluation.error}
+                                    key={`cell-param-${col.group}`}
+                                    className="px-3 py-2 flex-1 min-w-[115px] flex flex-col items-center justify-center text-center focus-within:bg-[#fdf6e2]/50 transition-colors"
                                 >
-                                    <span
-                                        className={`text-xs sm:text-sm whitespace-nowrap tabular-nums ${!evaluation.success ? 'text-muted-foreground' : ''
-                                            }`}
-                                    >
-                                        {evaluation.success
-                                            ? evaluation.isNumeric !== false && typeof evaluation.result === 'number'
-                                                ? `Bs. ${evaluation.result.toLocaleString('en-US', {
-                                                    minimumFractionDigits: f.is_subtotal ? 2 : 0,
-                                                    maximumFractionDigits: 2,
-                                                })}`
-                                                : String(evaluation.result)
-                                            : 'Bs. —'}
+                                    <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-600">
+                                        {col.label}:
                                     </span>
+                                    <select
+                                        value={selectedVal}
+                                        onChange={(e) =>
+                                            onChangeVariable(service.id, col.group, e.target.value)
+                                        }
+                                        className="mt-0.5 w-full max-w-[11rem] text-center font-bold text-[11px] bg-transparent border-b-2 border-dashed border-[#2684a8]/60 hover:border-[#003e65] focus:border-[#002845] focus:outline-hidden p-0.5 text-slate-950 transition-colors cursor-pointer"
+                                        title={`Seleccionar ${col.label}`}
+                                    >
+                                        {col.items.map((opt) => (
+                                            <option
+                                                key={opt.id}
+                                                value={String(opt.value)}
+                                                className="bg-white text-slate-950 text-xs"
+                                            >
+                                                {opt.type === 'text'
+                                                    ? opt.name
+                                                    : opt.type === 'percentage'
+                                                      ? `${opt.name} (${opt.value}%)`
+                                                      : `${opt.name} (${Number(opt.value).toLocaleString('en-US', { minimumFractionDigits: 0 })} Bs.)`}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    {selectedOpt?.description && (
+                                        <span className="mt-0.5 text-[9px] text-slate-600 whitespace-pre-line leading-tight">
+                                            {selectedOpt.description}
+                                        </span>
+                                    )}
                                 </div>
                             );
-                        })
-                    )}
+                        }
+
+                        if (col.kind === 'info') {
+                            return (
+                                <div
+                                    key={`cell-info-${col.data.group}`}
+                                    className="px-3.5 py-2 flex-[2.2] min-w-[190px] flex flex-col justify-center text-left"
+                                >
+                                    <span className="text-[9.5px] font-bold uppercase tracking-wider text-[#002845]">
+                                        {col.data.label}:
+                                    </span>
+                                    <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[10px] leading-snug text-slate-800">
+                                        {col.data.options.map((opt, idx) => (
+                                            <span
+                                                key={opt.id}
+                                                className="inline-flex items-baseline gap-1"
+                                            >
+                                                {idx > 0 && (
+                                                    <span className="text-slate-400 font-normal mr-1">
+                                                        |
+                                                    </span>
+                                                )}
+                                                <span className="font-semibold text-slate-900">
+                                                    {opt.isText ? opt.name : `${opt.name}:`}
+                                                </span>
+                                                {!opt.isText && (
+                                                    <span className="font-mono font-black text-[#002845] whitespace-nowrap tabular-nums">
+                                                        {opt.amount !== null
+                                                            ? `Bs. ${opt.amount.toLocaleString(
+                                                                  'en-US',
+                                                                  {
+                                                                      minimumFractionDigits: 2,
+                                                                      maximumFractionDigits: 2,
+                                                                  }
+                                                              )}`
+                                                            : '—'}
+                                                    </span>
+                                                )}
+                                                {opt.description && (
+                                                    <span className="text-[9.5px] text-slate-600">
+                                                        ({opt.description.replace(/\n+/g, ', ')})
+                                                    </span>
+                                                )}
+                                            </span>
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        const f = col.formula;
+                        const evaluation = formulaEvaluations[f.id ?? f.name] ?? {
+                            success: false,
+                            isNumeric: false,
+                            result: 0,
+                            formattedResult: '0',
+                            intermediateResults: {},
+                            error: 'Sin evaluar',
+                        };
+                        const displayResult = evaluation.success
+                            ? evaluation.isNumeric !== false &&
+                              typeof evaluation.result === 'number'
+                                ? `Bs. ${evaluation.result.toLocaleString('en-US', {
+                                      minimumFractionDigits: f.is_subtotal ? 2 : 0,
+                                      maximumFractionDigits: 2,
+                                  })}`
+                                : String(evaluation.result)
+                            : 'Bs. —';
+
+                        return (
+                            <div
+                                key={`cell-form-${f.name}`}
+                                className="px-3 py-2 flex-1 min-w-[100px] flex flex-col items-center justify-center text-center"
+                                title={evaluation.error}
+                            >
+                                <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-600">
+                                    {f.name}:
+                                </span>
+                                <span
+                                    className={`font-mono font-black mt-0.5 whitespace-nowrap tabular-nums ${
+                                        !evaluation.success
+                                            ? 'text-slate-400 text-xs'
+                                            : f.is_subtotal
+                                              ? 'text-[13px] text-[#002845]'
+                                              : 'text-xs text-slate-900'
+                                    }`}
+                                >
+                                    {displayResult}
+                                </span>
+                            </div>
+                        );
+                    })}
                 </div>
+            )}
+
+            {/* 3. Descripción de entregables */}
+            <div className="px-4 py-2.5 bg-white text-[10.5px] leading-relaxed text-slate-800">
+                <div className="font-black uppercase tracking-wide text-[#002845] mb-0.5 text-[9.5px]">
+                    DESCRIPCIÓN DE ENTREGABLES:
+                </div>
+                <p className="whitespace-pre-line">
+                    {service.description || 'Sin descripción configurada.'}
+                </p>
             </div>
         </div>
     );

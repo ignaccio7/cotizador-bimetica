@@ -56,7 +56,11 @@ export function QuoteEditor({
     serviceInfoParameterGroup = '',
     topBanner,
 }: QuoteEditorProps) {
-    const { flash } = usePage<{ flash?: { success?: string; error?: string } }>().props;
+    const { flash, auth } = usePage<{
+        flash?: { success?: string; error?: string };
+        auth?: { user?: { name?: string } };
+    }>().props;
+    const advisorName = auth?.user?.name || 'Asesor Bimetica';
     const isEditing = mode === 'edit';
     const availableServices = services;
     const availableParameters = parameters;
@@ -254,94 +258,100 @@ export function QuoteEditor({
 
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start w-full">
                     {/* COLUMNA IZQUIERDA: HOJA DE COTIZACIÓN ARQUITECTÓNICA (8 COLUMNAS) */}
-                    <div className="order-2 lg:order-1 lg:col-span-8 bg-card rounded-xl shadow-xs border border-border p-6 sm:p-8 space-y-6">
-                        {/* Cabecera de la Hoja y Título Central */}
+                    <div className="order-2 lg:order-1 lg:col-span-8 bg-white text-slate-900 rounded-xl shadow-sm border border-border overflow-hidden">
+                        {/* Cabecera de la Hoja a ras del borde superior redondeado */}
                         <QuoteHeader quoteCode={quoteCode} />
 
-                        {/* Ficha del Cliente */}
-                        <QuoteClientCard
-                            clientData={clientData}
-                            onChange={updateClientField}
-                            onAddAdditionalClient={addAdditionalClient}
-                            onUpdateAdditionalClient={updateAdditionalClient}
-                            onRemoveAdditionalClient={removeAdditionalClient}
-                            clientParameterGroup={clientParameterGroup}
-                            clientParameters={clientHeaderParameters}
-                            selectedClientParameterId={
-                                clientParameterGroup
-                                    ? designParameters[`${clientParameterGroup}_id`]
-                                    : ''
-                            }
-                            onClientParameterChange={(id, val, label) => {
-                                if (!clientParameterGroup) return;
-                                updateDesignParameter(`${clientParameterGroup}_id`, id);
-                                updateDesignParameter(clientParameterGroup, val);
-                                updateDesignParameter(`${clientParameterGroup}_label`, label);
-                            }}
-                            errors={errors}
-                        />
+                        <div className="px-5 sm:px-6 py-5 bg-gradient-to-b from-slate-50/70 via-white to-slate-50/50 space-y-5">
+                            {/* Ficha del Cliente */}
+                            <QuoteClientCard
+                                clientData={clientData}
+                                onChange={updateClientField}
+                                onAddAdditionalClient={addAdditionalClient}
+                                onUpdateAdditionalClient={updateAdditionalClient}
+                                onRemoveAdditionalClient={removeAdditionalClient}
+                                clientParameterGroup={clientParameterGroup}
+                                clientParameters={clientHeaderParameters}
+                                selectedClientParameterId={
+                                    clientParameterGroup
+                                        ? designParameters[`${clientParameterGroup}_id`]
+                                        : ''
+                                }
+                                onClientParameterChange={(id, val, label) => {
+                                    if (!clientParameterGroup) return;
+                                    updateDesignParameter(`${clientParameterGroup}_id`, id);
+                                    updateDesignParameter(clientParameterGroup, val);
+                                    updateDesignParameter(`${clientParameterGroup}_label`, label);
+                                }}
+                                errors={errors}
+                            />
 
-                        {/* SECCIÓN TABLAS Y SUPERFICIES */}
-                        <QuoteFloorTable
-                            groups={floorGroups}
-                            activeGroupId={activeGroupId}
-                            activeServices={activeServices}
-                            onSelectGroup={setActiveGroupId}
-                            onUpdateTableName={updateTableName}
-                            onDeleteGroup={deleteFloorGroup}
-                            onToggleFloor={(floorId) => toggleFloor(activeGroup.id, floorId)}
-                            onUpdateFloor={(floorId, field, value) =>
-                                updateFloor(activeGroup.id, floorId, field, value)
-                            }
-                            onRemoveFloor={(floorId) => removeFloor(activeGroup.id, floorId)}
-                            onToggleServiceAssignment={(serviceId) =>
-                                toggleServiceAssignment(activeGroup.id, serviceId)
-                            }
-                            errors={errors}
-                        />
+                            {/* SECCIÓN TABLAS Y SUPERFICIES */}
+                            <QuoteFloorTable
+                                groups={floorGroups}
+                                activeGroupId={activeGroupId}
+                                activeServices={activeServices}
+                                onSelectGroup={setActiveGroupId}
+                                onUpdateTableName={updateTableName}
+                                onDeleteGroup={deleteFloorGroup}
+                                onToggleFloor={(floorId) => toggleFloor(activeGroup.id, floorId)}
+                                onUpdateFloor={(floorId, field, value) =>
+                                    updateFloor(activeGroup.id, floorId, field, value)
+                                }
+                                onRemoveFloor={(floorId) => removeFloor(activeGroup.id, floorId)}
+                                onToggleServiceAssignment={(serviceId) =>
+                                    toggleServiceAssignment(activeGroup.id, serviceId)
+                                }
+                                errors={errors}
+                            />
 
-                        {/* SEPARADOR INSTITUCIONAL */}
-                        <div className="text-center text-xs italic text-muted-foreground py-1 font-serif tracking-wide">
-                            La empresa BIMETICA, ofrece sus servicios en:{' '}
-                            {availableServices.map((s) => s.name).join(', ')}.
-                        </div>
+                            {/* SEPARADOR INSTITUCIONAL */}
+                            <div className="rounded-lg bg-[#fdf6e2] border border-[#fbad03]/80 px-4 py-1.5 text-center text-[10.5px] font-medium text-slate-800">
+                                La empresa <strong className="text-[#002845]">BIMETICA</strong>,
+                                ofrece sus servicios en:{' '}
+                                <span className="font-bold text-[#002845]">
+                                    {availableServices.map((s) => s.name).join(' - ')}.
+                                </span>
+                            </div>
 
-                        {/* BLOQUES DE SERVICIOS EN HOJA CENTRAL */}
-                        <div className="space-y-4">
-                            {activeServices.map((service) => (
-                                <QuoteServiceSheetBlock
-                                    key={service.id}
-                                    service={service}
+                            {/* BLOQUES DE SERVICIOS EN HOJA CENTRAL */}
+                            <div className="space-y-4">
+                                {activeServices.map((service) => (
+                                    <QuoteServiceSheetBlock
+                                        key={service.id}
+                                        service={service}
+                                        designParameters={designParameters}
+                                        availableParameters={availableParameters}
+                                        serviceInfoParameterGroup={serviceInfoParameterGroup}
+                                        variablesValues={serviceVariables[service.id] || {}}
+                                        onChangeVariable={setServiceVariable}
+                                        onRemoveService={toggleService}
+                                    />
+                                ))}
+                            </div>
+
+                            {/* DESGLOSE DE LA PROPUESTA */}
+                            {showBreakdown && (
+                                <QuoteFinancialPanel
+                                    activeServices={activeServices}
+                                    serviceVariables={serviceVariables}
                                     designParameters={designParameters}
                                     availableParameters={availableParameters}
-                                    serviceInfoParameterGroup={serviceInfoParameterGroup}
-                                    variablesValues={serviceVariables[service.id] || {}}
-                                    onChangeVariable={setServiceVariable}
-                                    onRemoveService={toggleService}
+                                    totalFormula={totalFormula}
+                                    onClose={() => setShowBreakdown(false)}
                                 />
-                            ))}
+                            )}
+
                         </div>
 
-                        {/* DESGLOSE DE LA PROPUESTA */}
-                        {showBreakdown && (
-                            <QuoteFinancialPanel
-                                activeServices={activeServices}
-                                serviceVariables={serviceVariables}
-                                designParameters={designParameters}
-                                availableParameters={availableParameters}
-                                totalFormula={totalFormula}
-                                onClose={() => setShowBreakdown(false)}
-                            />
-                        )}
-
-                        {/* PIE DE COTIZACIÓN INSTITUCIONAL */}
-                        <QuoteSheetFooter />
+                        {/* PIE DE COTIZACIÓN INSTITUCIONAL a ras del borde inferior redondeado */}
+                        <QuoteSheetFooter advisorName={advisorName} />
                     </div>
 
                     {/* COLUMNA DERECHA: MOTOR DE CÁLCULO (4 COLUMNAS) */}
                     <aside
                         aria-label="Motor de Cálculo"
-                        className="order-1 lg:order-2 lg:col-span-4 sticky top-6 print:hidden space-y-4"
+                        className="order-1 lg:order-2 lg:col-span-4 md:sticky top-6 print:hidden space-y-4"
                     >
                         <div className="rounded-xl border border-border bg-card p-5 shadow-xs space-y-4">
                             {/* Cabecera del Widget */}
@@ -396,20 +406,18 @@ export function QuoteEditor({
                                                 key={group.id}
                                                 type="button"
                                                 onClick={() => setActiveGroupId(group.id)}
-                                                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-[11px] transition-colors cursor-pointer text-left border ${
-                                                    isCurrentActive
+                                                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-[11px] transition-colors cursor-pointer text-left border ${isCurrentActive
                                                         ? 'bg-primary-950 text-white border-primary-950 shadow-2xs font-bold'
                                                         : 'bg-muted/40 hover:bg-muted text-foreground border-border/60'
-                                                }`}
+                                                    }`}
                                                 title={`Seleccionar ${group.table_name} como tabla activa`}
                                             >
                                                 <div className="flex items-center gap-1.5 truncate">
                                                     <span
-                                                        className={`size-1.5 rounded-full ${
-                                                            isCurrentActive
+                                                        className={`size-1.5 rounded-full ${isCurrentActive
                                                                 ? 'bg-secondary'
                                                                 : 'bg-muted-foreground/50'
-                                                        }`}
+                                                            }`}
                                                     />
                                                     <span className="truncate">
                                                         {group.table_name}
@@ -421,11 +429,10 @@ export function QuoteEditor({
                                                     )}
                                                 </div>
                                                 <span
-                                                    className={`font-mono font-bold shrink-0 ml-2 ${
-                                                        isCurrentActive
+                                                    className={`font-mono font-bold shrink-0 ml-2 ${isCurrentActive
                                                             ? 'text-secondary'
                                                             : 'text-muted-foreground'
-                                                    }`}
+                                                        }`}
                                                 >
                                                     {groupArea} m²
                                                 </span>

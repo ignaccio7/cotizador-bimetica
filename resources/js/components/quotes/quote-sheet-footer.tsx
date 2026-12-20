@@ -1,93 +1,108 @@
+import { Globe, MapPin, Phone } from 'lucide-react';
 import { BimeticaPaymentQr } from '@/components/quotes/bimetica-payment-qr';
 import { BimeticaSocialLinks } from '@/components/quotes/bimetica-social-links';
 
 interface QuoteSheetFooterProps {
-    validityDays?: number;
     advisorName?: string;
     advisorPhone?: string;
-    dateText?: string;
 }
 
 export function QuoteSheetFooter({
-    validityDays = 7,
-    advisorName = 'Ing. Mariela Vasquez',
+    advisorName = 'Asesor Bimetica',
     advisorPhone = '71212168',
-    dateText,
 }: QuoteSheetFooterProps) {
-    const today =
-        dateText ||
-        new Date().toLocaleDateString('es-BO', {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric',
-        });
-
     return (
-        <footer className="mt-8 pt-4 border-t border-border space-y-6 text-xs text-foreground print-break-inside-avoid">
-            {/* Fila Superior: Modalidad de Pagos (Izq) + Cuentas Habilitadas (Centro) + QR y Asesor (Der) */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-                {/* 1. Bloque Izquierdo: Validez y Redes Sociales (5 cols) */}
-                <div className="md:col-span-5 space-y-1.5">
-                    <p className="text-[11px] italic text-muted-foreground font-serif">
-                        Esta cotización tiene una validez de {validityDays} días calendario.
-                    </p>
-                    <BimeticaSocialLinks />
-                </div>
-
-                {/* 2. Bloque Central: Cuentas Habilitadas (4 cols - Texto limpio sin diseño de tarjeta) */}
-                <div className="md:col-span-4 space-y-1">
-                    <p className="font-bold text-primary text-xs tracking-tight">
-                        Cuentas Habilitadas:
-                    </p>
-                    <div className="text-[11px] text-muted-foreground space-y-0.5 leading-relaxed">
-                        <p>
-                            <span className="font-semibold text-foreground">Banco Unión (Bs.):</span>{' '}
-                            <span className="font-mono text-foreground font-medium">100000458921</span>{' '}
-                            <span className="text-[10px] text-muted-foreground">(Cta. Cte.)</span>
-                        </p>
-                        <p>
-                            <span className="font-semibold text-foreground">Banco BCP (Bs.):</span>{' '}
-                            <span className="font-mono text-foreground font-medium">201-5098234-3-12</span>{' '}
-                            <span className="text-[10px] text-muted-foreground">(Cta. Ahorros)</span>
-                        </p>
-                        <p className="text-[10.5px]">
-                            Titular: <span className="font-semibold text-foreground">BIMETICA S.R.L.</span>
-                        </p>
-                    </div>
-                </div>
-
-                {/* 3. Bloque Derecho: Pago QR Simple y Asesor Comercial (3 cols) */}
-                <div className="md:col-span-3 flex flex-col md:items-end gap-2.5 text-left md:text-right">
-                    <div className="flex items-center gap-2 bg-card p-1.5 rounded-lg border border-border shadow-2xs self-start md:self-end">
-                        <BimeticaPaymentQr size={46} />
-                        <div className="text-left text-[10px] space-y-0.5">
-                            <span className="inline-block px-1.5 py-0.5 bg-primary/10 text-primary text-[9px] font-bold rounded uppercase">
-                                QR Simple
-                            </span>
-                            <p className="font-bold text-foreground leading-none">Bimetica S.R.L.</p>
+        <footer className="print-break-inside-avoid">
+            {/* Sección de cierre: Cuentas Bancarias, QR y Firma */}
+            <div className="px-5 sm:px-6 pb-5 pt-2 bg-gradient-to-b from-white to-slate-50/50 text-slate-900">
+                <div className="pt-3 border-t border-slate-200">
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end">
+                        {/* Cuentas Bancarias Habilitadas */}
+                        <div className="md:col-span-5 rounded-lg border border-slate-300 bg-white overflow-hidden shadow-2xs">
+                            <div className="bg-[#002845] text-white text-[9.5px] font-black uppercase tracking-wider px-3 py-1">
+                                CUENTAS BANCARIAS HABILITADAS
+                            </div>
+                            <div className="px-3 py-2 text-[9.5px] space-y-0.5 text-slate-700 leading-snug">
+                                <div className="flex justify-between gap-2">
+                                    <span className="font-bold text-slate-900">
+                                        Banco Unión (Bs.):
+                                    </span>
+                                    <span className="font-mono">100000458921 (Cta. Cte.)</span>
+                                </div>
+                                <div className="flex justify-between gap-2">
+                                    <span className="font-bold text-slate-900">
+                                        Banco BCP (Bs.):
+                                    </span>
+                                    <span className="font-mono">
+                                        201-5098234-3-12 (Cta. Ahorros)
+                                    </span>
+                                </div>
+                                <div className="flex justify-between gap-2 pt-0.5">
+                                    <span className="font-bold text-slate-900">Titular:</span>
+                                    <span className="font-bold text-[#002845]">
+                                        BIMETICA S.R.L.
+                                    </span>
+                                </div>
+                            </div>
                         </div>
-                    </div>
 
-                    <div className="space-y-0.5">
-                        <p className="font-bold text-foreground text-xs uppercase tracking-wide">
-                            Asesor Comercial
-                        </p>
-                        <p className="text-[11px] italic text-muted-foreground">
-                            {advisorName} - <span className="text-primary font-semibold not-italic">Cel: {advisorPhone}</span>
-                        </p>
+                        {/* Pago QR / Transferencia */}
+                        <div className="md:col-span-4 rounded-lg border border-slate-300 bg-white overflow-hidden shadow-2xs">
+                            <div className="bg-[#002845] text-white text-[9.5px] font-black uppercase tracking-wider px-3 py-1">
+                                PAGO QR / TRANSFERENCIA
+                            </div>
+                            <div className="px-3 py-1.5 flex items-center gap-2.5">
+                                <BimeticaPaymentQr size={44} />
+                                <div className="text-[9.5px] leading-tight">
+                                    <div className="font-black text-[#002845]">QR SIMPLE</div>
+                                    <div className="text-slate-600 font-medium">
+                                        Bimetica S.R.L.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Firma Asesor Comercial */}
+                        <div className="md:col-span-3 text-center px-2 pb-1">
+                            <div className="border-t border-slate-500 pt-1.5 text-[9.5px] leading-tight">
+                                <div className="font-black uppercase text-[#002845]">
+                                    FIRMA ASESOR COMERCIAL
+                                </div>
+                                <div className="font-bold text-slate-900 mt-0.5">
+                                    {advisorName}
+                                </div>
+                                <div className="text-slate-600 font-mono">Cel: {advisorPhone}</div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            {/* Cintillo Inferior Oficial con Fecha y Ubicación */}
-            <div className="pt-3 border-t border-border/80 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11.5px] text-foreground font-medium">
-                <div>
-                    <span>{today}</span>
+            {/* Franja inferior corporativa oscura con contacto y redes */}
+            <div className="bg-[#071526] text-white/90 border-t-[3px] border-[#fbad03] px-5 py-2.5 text-[9.5px] text-center space-y-1">
+                <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-0.5">
+                    <span className="inline-flex items-center gap-1">
+                        <MapPin className="size-3 text-[#fbad03]" />
+                        <span>
+                            Dirección: Av. 16 de Julio, Edif. San Pablo, Piso 5, Of. 506, La Paz,
+                            Bolivia
+                        </span>
+                    </span>
+                    <a
+                        href="https://bimetica.com.bo/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 hover:underline"
+                    >
+                        <Globe className="size-3 text-[#fbad03]" />
+                        <span>bimetica.com.bo</span>
+                    </a>
+                    <span className="inline-flex items-center gap-1">
+                        <Phone className="size-3 text-[#fbad03]" />
+                        <span>+591 {advisorPhone}</span>
+                    </span>
                 </div>
-                <div className="flex flex-wrap items-center justify-center sm:justify-end gap-x-2 gap-y-1 text-center sm:text-right">
-                    <span>📌 Av. 16 de Julio (el prado), Edicio San Pablo # 1479, piso 5, Of. 506 - La Paz ,</span>
-                    <span className="font-semibold text-primary">📱 +591-{advisorPhone}</span>
-                </div>
+                <BimeticaSocialLinks variant="footer" />
             </div>
         </footer>
     );

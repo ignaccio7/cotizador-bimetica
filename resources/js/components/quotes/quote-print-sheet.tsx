@@ -1,5 +1,6 @@
-import { CalendarDays, Globe, MapPin, Phone } from 'lucide-react';
+import { Globe, MapPin, Phone } from 'lucide-react';
 import { BimeticaPaymentQr } from '@/components/quotes/bimetica-payment-qr';
+import { BimeticaSocialLinks } from '@/components/quotes/bimetica-social-links';
 import type { ClientData } from '@/components/quotes/quote-client-card';
 import { calculateQuoteBreakdown } from '@/components/quotes/quote-financial-panel';
 import type { FloorGroupItem } from '@/components/quotes/quote-floor-table';
@@ -496,22 +497,21 @@ export function QuotePrintSheet({
                         Dirección: Av. 16 de Julio, Edif. San Pablo, Piso 5, Of. 506, La Paz, Bolivia
                     </span>
                 </span>
-                <span className="inline-flex items-center gap-1">
+                <a
+                    href="https://bimetica.com.bo/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 hover:underline"
+                >
                     <Globe className="size-3 text-[#fbad03]" />
                     <span>bimetica.com.bo</span>
-                </span>
+                </a>
                 <span className="inline-flex items-center gap-1">
                     <Phone className="size-3 text-[#fbad03]" />
                     <span>+591 {advisorPhone}</span>
                 </span>
             </div>
-            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-0.5 text-white/75 text-[9px]">
-                <span>TikTok: @bimetica.srl</span>
-                <span>·</span>
-                <span>Facebook: Bimetica S.R.L.</span>
-                <span>·</span>
-                <span>Instagram: @bimetica_bol</span>
-            </div>
+            <BimeticaSocialLinks variant="footer" />
         </div>
     );
 
@@ -729,15 +729,8 @@ export function QuotePrintSheet({
                                 {/* Slot opcional para Desglose interactivo en pantalla (oculto al imprimir) */}
                                 {beforeFooterSlot}
 
-                                {/* 4. SECCIÓN DE CIERRE: VALIDEZ, CUENTAS, QR Y FIRMA */}
-                                <div className="pt-2 border-t border-slate-200 space-y-2.5 break-inside-avoid">
-                                    <div className="flex items-center gap-1.5 text-[10px] text-slate-600 font-medium">
-                                        <CalendarDays className="size-3.5 text-[#003e65]" />
-                                        <span>
-                                            Esta cotización tiene una validez de 7 días calendario.
-                                        </span>
-                                    </div>
-
+                                {/* 4. SECCIÓN DE CIERRE: CUENTAS, QR Y FIRMA */}
+                                <div className="pt-2 border-t border-slate-200 break-inside-avoid">
                                     <div className="grid grid-cols-12 gap-4 items-end">
                                         {/* Cuentas Bancarias Habilitadas */}
                                         <div className="col-span-5 rounded-lg border border-slate-300 bg-white overflow-hidden shadow-2xs">

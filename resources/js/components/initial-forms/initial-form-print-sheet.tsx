@@ -280,15 +280,15 @@ export function InitialFormPrintSheet({
 
                                             <table className="w-full table-fixed border-collapse text-[10.5px]">
                                                 <colgroup>
-                                                    <col style={{ width: '30%' }} />
-                                                    <col style={{ width: '36%' }} />
-                                                    <col style={{ width: '16%' }} />
-                                                    <col style={{ width: '18%' }} />
+                                                    <col style={{ width: '25%' }} />
+                                                    <col style={{ width: '25%' }} />
+                                                    <col style={{ width: '25%' }} />
+                                                    <col style={{ width: '25%' }} />
                                                 </colgroup>
                                                 <tbody className="divide-y divide-slate-200">
                                                     <tr className="break-inside-avoid">
                                                         <td className="bg-slate-50 px-3.5 py-1.5 font-bold uppercase text-slate-700 border-r border-slate-200">
-                                                            TIPO DE SERVICIO TOMADO
+                                                            SERVICIO TOMADO
                                                         </td>
                                                         <td
                                                             colSpan={3}
@@ -314,7 +314,7 @@ export function InitialFormPrintSheet({
                                                         <>
                                                             <tr className="break-inside-avoid">
                                                                 <td className="bg-slate-50 px-3.5 py-1.5 font-bold uppercase text-slate-700 border-r border-slate-200">
-                                                                    TIPO DE PROYECTO
+                                                                    TABLA
                                                                 </td>
                                                                 <td
                                                                     colSpan={3}
