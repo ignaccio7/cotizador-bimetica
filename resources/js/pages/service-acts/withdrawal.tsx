@@ -383,8 +383,8 @@ export default function WithdrawalActPage({
         <>
             <Head title={`Acta de Desistimiento — ${contractService.service_name} | BIMETICA`} />
 
-            {/* Vista Interactiva (máximo 1440px centrado, oculta al imprimir) */}
-            <main className="w-full max-w-[1440px] mx-auto flex-1 p-4 md:p-6 print:hidden space-y-4">
+            {/* Vista Interactiva (oculta al imprimir) */}
+            <main className="w-full flex-1 p-4 md:p-6 print:hidden space-y-4">
                 {/* Barra superior */}
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3 flex-wrap">

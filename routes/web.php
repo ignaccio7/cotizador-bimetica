@@ -3,6 +3,7 @@
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\ContractController;
 use App\Http\Controllers\ContractTemplateController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DesignationController;
 use App\Http\Controllers\FormulaController;
 use App\Http\Controllers\InitialFormController;
@@ -18,7 +19,7 @@ use Illuminate\Support\Facades\Route;
 Route::redirect('/', '/login')->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'dashboard')->name('dashboard');
+    Route::get('dashboard', DashboardController::class)->name('dashboard');
 
     // Rutas compartidas (Admin y Vendedor)
     Route::get('clients/search', [ClientController::class, 'search'])->name('clients.search');
@@ -67,6 +68,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('parameters/groups/{group}/toggle', [ParameterController::class, 'toggleGroup'])->name('parameters.groups.toggle');
         Route::resource('parameters', ParameterController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::get('configurations', [SettingController::class, 'index'])->name('configurations.index');
+        Route::post('configurations/quote-footer', [SettingController::class, 'updateQuoteFooter'])->name('configurations.quote-footer.update');
         Route::put('configurations/{key}', [SettingController::class, 'update'])->name('configurations.update');
         Route::get('contract-templates', [ContractTemplateController::class, 'index'])->name('contract-templates.index');
         Route::put('contract-templates/{contractTemplate}', [ContractTemplateController::class, 'update'])->name('contract-templates.update');

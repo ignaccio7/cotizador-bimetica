@@ -14,6 +14,7 @@ import {
     Trash2,
 } from 'lucide-react';
 import { useState } from 'react';
+import type { QuoteFooterConfig } from '@/components/configurations/quote-footer-settings-card';
 import type { ClientData } from '@/components/quotes/quote-client-card';
 import {
     QuoteClientsModal,
@@ -105,6 +106,7 @@ interface Props {
     totalFormula?: string;
     clientParameterGroup?: string;
     serviceInfoParameterGroup?: string;
+    quoteFooter?: QuoteFooterConfig;
 }
 
 const STATUS_CONFIG: Record<
@@ -154,6 +156,7 @@ export default function QuoteShow({
     totalFormula = 'services_subtotal',
     clientParameterGroup = '',
     serviceInfoParameterGroup = '',
+    quoteFooter,
 }: Props) {
     const [showBreakdown, setShowBreakdown] = useState(false);
     const [showPrintTotal, setShowPrintTotal] = useState(true);
@@ -489,6 +492,7 @@ export default function QuoteShow({
                         clientParameterGroup={clientParameterGroup}
                         serviceInfoParameterGroup={serviceInfoParameterGroup}
                         showTotalAmount={showPrintTotal}
+                        quoteFooter={quoteFooter}
                         beforeFooterSlot={
                             showBreakdown ? (
                                 <div className="my-4 print:hidden">

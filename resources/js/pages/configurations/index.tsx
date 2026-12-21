@@ -1,6 +1,10 @@
 import { Form, Head, usePage } from '@inertiajs/react';
 import { AlertCircle, Check, Calculator, DraftingCompass, SlidersHorizontal, Sparkles, Variable } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
+import {
+    QuoteFooterSettingsCard,
+    type QuoteFooterConfig,
+} from '@/components/configurations/quote-footer-settings-card';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -50,6 +54,7 @@ interface Props {
     serviceInfoParameterSetting?: SettingItem | null;
     projectTypeParameterSetting?: SettingItem | null;
     availableParameters?: AvailableParameterItem[];
+    quoteFooter?: QuoteFooterConfig;
 }
 
 export default function ConfigurationsIndex({
@@ -58,6 +63,7 @@ export default function ConfigurationsIndex({
     serviceInfoParameterSetting,
     projectTypeParameterSetting,
     availableParameters = [],
+    quoteFooter,
 }: Props) {
     const { flash } = usePage<{ flash?: { success?: string; error?: string } }>().props;
 
@@ -639,6 +645,8 @@ export default function ConfigurationsIndex({
                         </Form>
                     </CardContent>
                 </Card>
+
+                {quoteFooter && <QuoteFooterSettingsCard initialConfig={quoteFooter} />}
             </div>
         </>
     );

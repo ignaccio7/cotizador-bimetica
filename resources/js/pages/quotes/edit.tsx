@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { AlertTriangle, ArrowLeft, PencilLine } from 'lucide-react';
 import { useEffect, useMemo, useRef } from 'react';
+import type { QuoteFooterConfig } from '@/components/configurations/quote-footer-settings-card';
 import { QuoteEditor } from '@/components/quotes/quote-editor';
 import type { FloorGroupItem } from '@/components/quotes/quote-floor-table';
 import type { DesignParameters, ParameterItem, ServiceItem } from '@/lib/quote-services';
@@ -63,6 +64,7 @@ interface QuoteEditProps {
     totalFormula?: string;
     clientParameterGroup?: string;
     serviceInfoParameterGroup?: string;
+    quoteFooter?: QuoteFooterConfig;
 }
 
 /**
@@ -197,6 +199,7 @@ export default function QuoteEdit({
     totalFormula = 'services_subtotal',
     clientParameterGroup = '',
     serviceInfoParameterGroup = '',
+    quoteFooter,
 }: QuoteEditProps) {
     const hydrateQuoteStore = useQuoteStore((state) => state.hydrateQuoteStore);
     const hydratedQuoteIdRef = useRef<number | null>(null);
@@ -264,6 +267,7 @@ export default function QuoteEdit({
             totalFormula={totalFormula}
             clientParameterGroup={clientParameterGroup}
             serviceInfoParameterGroup={serviceInfoParameterGroup}
+            quoteFooter={quoteFooter}
             topBanner={topBanner}
         />
     );

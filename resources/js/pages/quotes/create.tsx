@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import type { QuoteFooterConfig } from '@/components/configurations/quote-footer-settings-card';
 import type { ExistingClientOption } from '@/components/quotes/quote-client-card';
 import { QuoteEditor } from '@/components/quotes/quote-editor';
 import type { ParameterItem, ServiceItem } from '@/lib/quote-services';
@@ -26,6 +27,7 @@ interface QuoteCreateProps {
     clientParameterGroup?: string;
     serviceInfoParameterGroup?: string;
     initialClient?: ExistingClientOption | null;
+    quoteFooter?: QuoteFooterConfig;
 }
 
 export default function QuoteCreate({
@@ -37,6 +39,7 @@ export default function QuoteCreate({
     clientParameterGroup = '',
     serviceInfoParameterGroup = '',
     initialClient = null,
+    quoteFooter,
 }: QuoteCreateProps) {
     const resetQuoteStore = useQuoteStore((state) => state.resetQuoteStore);
     const selectExistingPrimaryClient = useQuoteStore((state) => state.selectExistingPrimaryClient);
@@ -59,6 +62,7 @@ export default function QuoteCreate({
             totalFormula={totalFormula}
             clientParameterGroup={clientParameterGroup}
             serviceInfoParameterGroup={serviceInfoParameterGroup}
+            quoteFooter={quoteFooter}
         />
     );
 }

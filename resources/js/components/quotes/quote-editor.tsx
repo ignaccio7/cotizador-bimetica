@@ -11,6 +11,7 @@ import {
     Printer,
 } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import type { QuoteFooterConfig } from '@/components/configurations/quote-footer-settings-card';
 import { QuoteClientCard } from '@/components/quotes/quote-client-card';
 import { QuoteDesignParameters } from '@/components/quotes/quote-design-parameters';
 import {
@@ -42,6 +43,7 @@ export interface QuoteEditorProps {
     totalFormula?: string;
     clientParameterGroup?: string;
     serviceInfoParameterGroup?: string;
+    quoteFooter?: QuoteFooterConfig;
     topBanner?: ReactNode;
 }
 
@@ -54,6 +56,7 @@ export function QuoteEditor({
     totalFormula = 'services_subtotal',
     clientParameterGroup = '',
     serviceInfoParameterGroup = '',
+    quoteFooter,
     topBanner,
 }: QuoteEditorProps) {
     const { flash, auth } = usePage<{
@@ -355,7 +358,7 @@ export function QuoteEditor({
                         </div>
 
                         {/* PIE DE COTIZACIÓN INSTITUCIONAL a ras del borde inferior redondeado */}
-                        <QuoteSheetFooter advisorName={advisorName} />
+                        <QuoteSheetFooter advisorName={advisorName} quoteFooter={quoteFooter} />
                     </div>
 
                     {/* COLUMNA DERECHA: MOTOR DE CÁLCULO (4 COLUMNAS) */}
@@ -589,6 +592,7 @@ export function QuoteEditor({
                     clientParameterGroup={clientParameterGroup}
                     serviceInfoParameterGroup={serviceInfoParameterGroup}
                     showTotalAmount={showPrintTotal}
+                    quoteFooter={quoteFooter}
                 />
             </div>
         </>

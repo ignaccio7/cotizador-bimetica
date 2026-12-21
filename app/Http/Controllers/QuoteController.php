@@ -96,6 +96,7 @@ class QuoteController extends Controller
             'clientParameterGroup' => Setting::get('quote_client_parameter_group', ''),
             'serviceInfoParameterGroup' => Setting::get('quote_service_info_parameter_group', ''),
             'initialClient' => $initialClient,
+            'quoteFooter' => Setting::getQuoteFooterConfig(),
         ]);
     }
 
@@ -198,6 +199,7 @@ class QuoteController extends Controller
             'totalFormula' => $totalFormula,
             'clientParameterGroup' => $clientParameterGroup,
             'serviceInfoParameterGroup' => $serviceInfoParameterGroup,
+            'quoteFooter' => Setting::getQuoteFooterConfig(),
         ]);
     }
 
@@ -240,6 +242,7 @@ class QuoteController extends Controller
             'totalFormula' => $totalFormula,
             'clientParameterGroup' => $clientParameterGroup,
             'serviceInfoParameterGroup' => $serviceInfoParameterGroup,
+            'quoteFooter' => Setting::getQuoteFooterConfig(),
         ]);
     }
 

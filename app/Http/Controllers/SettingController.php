@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\UpdateQuoteFooterRequest;
 use App\Http\Requests\UpdateSettingRequest;
 use App\Models\Parameter;
 use App\Models\Setting;
@@ -33,6 +34,7 @@ class SettingController extends Controller
             'serviceInfoParameterSetting' => $serviceInfoParameterSetting,
             'projectTypeParameterSetting' => $projectTypeParameterSetting,
             'availableParameters' => $availableParameters,
+            'quoteFooter' => Setting::getQuoteFooterConfig(),
         ]);
     }
 
@@ -45,5 +47,63 @@ class SettingController extends Controller
 
         return redirect()->back()
             ->with('success', 'Configuración actualizada correctamente.');
+    }
+
+    /**
+     * Update bank accounts, private Base64 QR image and commercial signature settings.
+     */
+    public function updateQuoteFooter(UpdateQuoteFooterRequest $request): RedirectResponse
+    {
+        $validated = $request->validated();
+        $current = Setting::getQuoteFooterConfig();
+
+        $accounts = array_values(array_map(fn ($row) => [
+            'bank' => trim((string) ($row['bank'] ?? '')),
+            'number' => trim((string) ($row['number'] ?? '')),
+        ], $validated['bank_accounts'] ?? []));
+
+        Setting::set(
+            'quote_bank_accounts',
+            json_encode([
+                'holder' => trim((string) $validated['bank_holder']),
+                'accounts' => $accounts,
+            ], JSON_UNESCAPED_UNICODE),
+            'Cuentas Bancarias Habilitadas',
+            'json'
+        );
+
+        $imageBase64 = $current['qr_image_base64'];
+        if ($request->boolean('remove_qr_image')) {
+            $imageBase64 = null;
+        }
+        if ($request->hasFile('qr_image')) {
+            $file = $request->file('qr_image');
+            $mime = $file->getMimeType() ?: 'image/png';
+            $imageBase64 = 'data:'.$mime.';base64,'.base64_encode($file->get());
+        }
+
+        Setting::set(
+            'quote_payment_qr',
+            json_encode([
+                'title' => trim((string) $validated['qr_title']),
+                'subtitle' => trim((string) ($validated['qr_subtitle'] ?? '')),
+                'image_base64' => $imageBase64,
+            ], JSON_UNESCAPED_UNICODE),
+            'Pago QR / Transferencia',
+            'json'
+        );
+
+        Setting::set(
+            'quote_advisor_signature',
+            json_encode([
+                'title' => trim((string) $validated['signature_title']),
+                'phone' => trim((string) ($validated['signature_phone'] ?? '')),
+            ], JSON_UNESCAPED_UNICODE),
+            'Firma de Asesor Comercial',
+            'json'
+        );
+
+        return redirect()->back()
+            ->with('success', 'Pie de cotización (cuentas, QR y firma) actualizado correctamente.');
     }
 }
