@@ -131,10 +131,10 @@ export function ContractEditor({
                 client_address: saved.client_address ?? '',
                 additional_clients: Array.isArray(saved.additional_clients)
                     ? saved.additional_clients.map((item) => ({
-                          name: item?.name ?? '',
-                          ci: item?.ci ?? '',
-                          address: item?.address ?? '',
-                      }))
+                        name: item?.name ?? '',
+                        ci: item?.ci ?? '',
+                        address: item?.address ?? '',
+                    }))
                     : [],
                 client_email: saved.client_email ?? '',
                 client_whatsapp: saved.client_whatsapp ?? '',
@@ -294,7 +294,7 @@ export function ContractEditor({
     return (
         <form
             onSubmit={handleSubmit}
-            className="flex flex-1 flex-col gap-5 p-4 md:p-6 max-w-7xl mx-auto w-full print:p-0 print:gap-0 print:max-w-none"
+            className="flex flex-1 flex-col gap-5 p-4 md:p-6 max-w-[1440px] mx-auto w-full print:p-0 print:gap-0 print:max-w-none"
         >
             {/* BARRA SUPERIOR */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-4 print:hidden">
@@ -316,11 +316,10 @@ export function ContractEditor({
                                 N° {contractNumber}
                             </span>
                             <span
-                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
-                                    isLocked
+                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${isLocked
                                         ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800'
                                         : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
-                                }`}
+                                    }`}
                             >
                                 {isLocked ? 'Anulado' : 'Activo'}
                             </span>
@@ -408,8 +407,8 @@ export function ContractEditor({
                                 {processing
                                     ? 'Guardando...'
                                     : isEditing
-                                      ? 'Actualizar Contrato'
-                                      : 'Guardar Contrato'}
+                                        ? 'Actualizar Contrato'
+                                        : 'Guardar Contrato'}
                             </span>
                         </button>
                     )}
@@ -431,28 +430,25 @@ export function ContractEditor({
                                     quote: quote.id,
                                     contract: item.id,
                                 })}
-                                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                                    isActiveTab
+                                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${isActiveTab
                                         ? 'bg-emerald-600 text-white shadow-2xs'
                                         : 'bg-card text-foreground border border-border hover:bg-muted'
-                                }`}
+                                    }`}
                             >
                                 <span>
                                     Contrato #{idx + 1} ({item.contract_number})
                                 </span>
                                 {dateLabel && (
                                     <span
-                                        className={`text-[10px] font-mono ${
-                                            isActiveTab ? 'text-white/85' : 'text-muted-foreground'
-                                        }`}
+                                        className={`text-[10px] font-mono ${isActiveTab ? 'text-white/85' : 'text-muted-foreground'
+                                            }`}
                                     >
                                         · {dateLabel}
                                     </span>
                                 )}
                                 <span
-                                    className={`text-[10px] font-mono ${
-                                        isActiveTab ? 'text-white/85' : 'text-muted-foreground'
-                                    }`}
+                                    className={`text-[10px] font-mono ${isActiveTab ? 'text-white/85' : 'text-muted-foreground'
+                                        }`}
                                 >
                                     ({count} {count === 1 ? 'serv.' : 'servs.'})
                                 </span>
@@ -466,11 +462,10 @@ export function ContractEditor({
                                 quote: quote.id,
                                 designation: sourceDesignation.id,
                             })}
-                            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                                !isEditing
+                            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${!isEditing
                                     ? 'bg-emerald-600 text-white shadow-2xs'
                                     : 'border border-dashed border-emerald-600/50 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10'
-                            }`}
+                                }`}
                         >
                             <Plus className="size-3.5" />
                             <span>

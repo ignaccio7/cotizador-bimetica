@@ -173,7 +173,7 @@ export function InitialFormSheet({
                                         }
                                         disabled={isLocked}
                                         placeholder="Ej. Huajchilla, Zona Sur..."
-                                        className="w-full font-semibold uppercase text-[11px] text-slate-950 bg-amber-50/70 border border-dashed border-slate-400 rounded px-2 py-1 focus:outline-none focus:border-[#003e65] disabled:bg-slate-100 disabled:border-slate-200"
+                                        className="w-full font-semibold text-[11px] text-slate-950 bg-amber-50/70 border border-dashed border-slate-400 rounded px-2 py-1 focus:outline-none focus:border-[#003e65] disabled:bg-slate-100 disabled:border-slate-200"
                                     />
                                 </td>
                                 <td className="bg-slate-50 px-3 py-1.5 font-bold uppercase text-slate-700 border-r border-slate-200">

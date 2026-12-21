@@ -31,7 +31,7 @@ export function QuoteFloorTabs({
                         <button
                             type="button"
                             onClick={() => onSelectGroup(group.id)}
-                            className={`flex items-center text-[11px] uppercase tracking-wider transition-colors cursor-pointer select-none ${isActive
+                            className={`flex items-center text-[11px] tracking-wider transition-colors cursor-pointer select-none ${isActive
                                 ? 'bg-[#002845] text-white font-black px-4 py-1.5 rounded-br-md'
                                 : 'text-slate-500 hover:text-[#002845] hover:bg-slate-100 font-bold px-3 py-1.5 rounded-md my-0.5'
                                 }`}
@@ -51,7 +51,7 @@ export function QuoteFloorTabs({
                                         }
                                     }}
                                     onClick={(e) => e.stopPropagation()}
-                                    className={`w-24 sm:w-32 font-black text-[11px] leading-tight uppercase bg-transparent border-b focus:outline-hidden p-0 ${isActive
+                                    className={`w-24 sm:w-32 font-black text-[11px] leading-tight bg-transparent border-b focus:outline-hidden p-0 ${isActive
                                         ? 'border-[#fbad03] text-white'
                                         : 'border-[#002845] text-slate-900'
                                         }`}

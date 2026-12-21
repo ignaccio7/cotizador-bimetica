@@ -195,9 +195,78 @@ export function ContractSheet({
         );
     };
 
+    const renderPriceDetailSlot = (): ReactNode => {
+        const isMultiService = selectedServiceIds.length > 1;
+        const areaVal = formData.area_text.trim();
+        const tariffVal = formData.tariff_text.trim();
+
+        if (isMultiService) {
+            return (
+                <>
+                    {renderEditableInput(
+                        'price_text',
+                        'w-full sm:w-[440px] max-w-full my-0.5',
+                        'Precio literal'
+                    )}
+                    , detallado de la siguiente manera:{' '}
+                    {readOnly ? (
+                        <strong>{tariffVal || '—'}</strong>
+                    ) : (
+                        <textarea
+                            rows={Math.max(
+                                4,
+                                Math.min(8, Math.ceil((formData.tariff_text.length || 1) / 85))
+                            )}
+                            value={formData.tariff_text}
+                            onChange={(e) => onChangeField('tariff_text', e.target.value)}
+                            placeholder="Detalle de precios y aranceles por servicio..."
+                            className={`${editableClass} block w-full min-h-[88px] my-1.5 p-2 text-[12.5px] leading-relaxed resize-y`}
+                        />
+                    )}
+                </>
+            );
+        }
+
+        if (readOnly) {
+            return (
+                <>
+                    <strong>{formData.price_text.trim() || '—'}</strong>
+                    {areaVal && (
+                        <>
+                            , en función a <strong>{areaVal}</strong>
+                        </>
+                    )}
+                    {tariffVal && (
+                        <>
+                            {areaVal ? ' ' : ', '}con un arancel de <strong>{tariffVal}</strong>
+                        </>
+                    )}
+                </>
+            );
+        }
+
+        return (
+            <>
+                {renderEditableInput(
+                    'price_text',
+                    'w-full sm:w-[440px] max-w-full my-0.5',
+                    'Precio literal'
+                )}
+                , en función a{' '}
+                {renderEditableInput('area_text', 'w-36', 'Base de cálculo (opcional)')} con un
+                arancel de {renderEditableInput('tariff_text', 'w-40', 'Sin arancel (opcional)')}
+            </>
+        );
+    };
+
     const inlineSlots: Record<string, () => ReactNode> = {
         '{{cliente_nombre}}': () =>
-            renderEditableInput('client_name', 'w-64 max-w-full', 'Nombre completo', 'uppercase'),
+            renderEditableInput(
+                'client_name',
+                'w-64 max-w-full',
+                'Nombre completo',
+                readOnly ? 'uppercase' : ''
+            ),
         '{{cliente_ci}}': () => renderEditableInput('client_ci', 'w-36', 'No. C.I.'),
         '{{cliente_domicilio}}': () =>
             renderEditableInput(
@@ -216,10 +285,17 @@ export function ContractSheet({
             return <span className={serviceClass}>{formattedNames}</span>;
         },
         '{{enfoque_proyecto}}': renderProjectFocusInline,
+        '{{detalle_precio_servicios}}': renderPriceDetailSlot,
         '{{precio_total}}': () =>
-            renderEditableInput('price_text', 'w-full sm:w-[440px] max-w-full my-0.5', 'Precio literal'),
-        '{{superficie}}': () => renderEditableInput('area_text', 'w-36', 'Base de cálculo (opcional)'),
-        '{{arancel}}': () => renderEditableInput('tariff_text', 'w-40', 'Sin arancel (opcional)'),
+            renderEditableInput(
+                'price_text',
+                'w-full sm:w-[440px] max-w-full my-0.5',
+                'Precio literal'
+            ),
+        '{{superficie}}': () =>
+            renderEditableInput('area_text', 'w-36', 'Base de cálculo (opcional)'),
+        '{{arancel}}': () =>
+            renderEditableInput('tariff_text', 'w-40', 'Sin arancel (opcional)'),
         '{{cliente_correo}}': () =>
             renderEditableInput('client_email', 'w-44', 'Correo opcional', 'font-normal'),
         '{{cliente_whatsapp}}': () =>
@@ -234,86 +310,38 @@ export function ContractSheet({
         ),
     };
 
-    const renderLineWithSlots = (line: string): ReactNode[] =>
+    const renderLineWithSlots = (
+        line: string,
+        customSlots: Record<string, () => ReactNode> = inlineSlots
+    ): ReactNode[] =>
         line.split(/(\{\{[a-z_]+\}\})/g).map((part, idx) => {
-            const slot = inlineSlots[part];
+            const slot = customSlots[part];
             return slot ? <span key={idx}>{slot()}</span> : <span key={idx}>{part}</span>;
         });
 
     /**
-     * Renderiza la cláusula de precio (6.1) adaptándose limpiamente a:
-     * - 1 servicio: muestra precio + base de cálculo (si aplica) + arancel (si aplica), omitiendo conectores vacíos en vista previa/impresión.
-     * - 2+ servicios: muestra el total general y el desglose editable servicio por servicio (sin mezclar aranceles con "/").
-     */
-    const renderPriceClauseLine = (line: string): ReactNode => {
-        const isMultiService = selectedServiceIds.length > 1;
-        const prefixMatch = line.match(/^(\d+\.\d+\s+)/);
-        const numeralPrefix = prefixMatch ? prefixMatch[1] : '';
-        const areaVal = formData.area_text.trim();
-        const tariffVal = formData.tariff_text.trim();
-
-        if (isMultiService) {
-            return (
-                <>
-                    {numeralPrefix}El precio total por la prestación de los servicios es de{' '}
-                    {inlineSlots['{{precio_total}}']()}, detallado de la siguiente manera:{' '}
-                    {readOnly ? (
-                        <strong>{tariffVal || '—'}</strong>
-                    ) : (
-                        <textarea
-                            rows={Math.max(4, Math.min(8, Math.ceil((formData.tariff_text.length || 1) / 85)))}
-                            value={formData.tariff_text}
-                            onChange={(e) => onChangeField('tariff_text', e.target.value)}
-                            placeholder="Detalle de precios y aranceles por servicio..."
-                            className={`${editableClass} block w-full min-h-[88px] my-1.5 p-2 text-[12.5px] leading-relaxed resize-y`}
-                        />
-                    )}
-                    , según la cotización aprobada por las PARTES.
-                </>
-            );
-        }
-
-        if (readOnly) {
-            const segments: ReactNode[] = [
-                <span key="base">
-                    {numeralPrefix}El precio total por la prestación del servicio es de{' '}
-                    <strong>{formData.price_text.trim() || '—'}</strong>
-                </span>,
-            ];
-
-            if (areaVal) {
-                segments.push(
-                    <span key="area">
-                        , en función a <strong>{areaVal}</strong>
-                    </span>
-                );
-            }
-
-            if (tariffVal) {
-                segments.push(
-                    <span key="tariff">
-                        {areaVal ? ' ' : ', '}con un arancel de <strong>{tariffVal}</strong>
-                    </span>
-                );
-            }
-
-            segments.push(
-                <span key="closing">, según la cotización aprobada por las PARTES.</span>
-            );
-
-            return segments;
-        }
-
-        return renderLineWithSlots(line);
-    };
-
-    /**
-     * Renderiza la Cláusula 1.1 con múltiples clientes individualizados:
-     * cada cliente con su propio nombre, C.I. y domicilio personal editables.
+     * Repite dinámicamente el molde exacto escrito por el Admin entre el primer y último {{cliente_*}}
+     * para cada propietario (1 principal + N adicionales), sin frases legales quemadas.
      */
     const renderMultiClientClauseLine = (line: string): ReactNode => {
-        const prefixMatch = line.match(/^(\d+\.\d+\s+)/);
-        const numeralPrefix = prefixMatch ? prefixMatch[1] : '';
+        const matches = Array.from(
+            line.matchAll(/\{\{(cliente_nombre|cliente_ci|cliente_domicilio)\}\}/g)
+        );
+        if (matches.length === 0) {
+            return renderLineWithSlots(line);
+        }
+
+        const firstStart = matches[0].index ?? 0;
+        const lastMatch = matches[matches.length - 1];
+        const lastEnd = (lastMatch.index ?? 0) + lastMatch[0].length;
+
+        const beforeFirst = line.slice(0, firstStart);
+        const titleMatch = beforeFirst.match(/((?:El|el|La|la)\s+)?Sr\.?\s*\(a\)\.?:?\s*$/);
+        const moldStart = titleMatch ? firstStart - titleMatch[0].length : firstStart;
+
+        const prefix = line.slice(0, moldStart);
+        const mold = line.slice(moldStart, lastEnd);
+        const suffix = line.slice(lastEnd);
 
         const renderExtraInput = (
             index: number,
@@ -337,55 +365,94 @@ export function ContractSheet({
             );
         };
 
+        const hasCommas = mold.includes(',');
+        const midSep = hasCommas ? '; ' : ', ';
+        const lastSep = hasCommas ? '; y ' : ' y ';
+        const totalPeople = 1 + additionalClients.length;
+
         return (
             <>
-                {numeralPrefix}El Sr. (a): {inlineSlots['{{cliente_nombre}}']()}, mayor de edad,
-                hábil por derecho, titular de la Cédula de Identidad {inlineSlots['{{cliente_ci}}']()}
-                , con domicilio {inlineSlots['{{cliente_domicilio}}']()}
-                {additionalClients.map((extra, idx) => {
-                    const isLastExtra = idx === additionalClients.length - 1;
+                {prefix && renderLineWithSlots(prefix)}
+                {Array.from({ length: totalPeople }, (_, personIdx) => {
+                    const personSlots: Record<string, () => ReactNode> =
+                        personIdx === 0
+                            ? inlineSlots
+                            : (() => {
+                                  const extraIdx = personIdx - 1;
+                                  const extra = additionalClients[extraIdx];
+                                  return {
+                                      ...inlineSlots,
+                                      '{{cliente_nombre}}': () =>
+                                          renderExtraInput(
+                                              extraIdx,
+                                              'name',
+                                              extra.name,
+                                              'w-64 max-w-full',
+                                              'Nombre completo',
+                                              readOnly ? 'uppercase' : ''
+                                          ),
+                                      '{{cliente_ci}}': () =>
+                                          renderExtraInput(
+                                              extraIdx,
+                                              'ci',
+                                              extra.ci,
+                                              'w-36',
+                                              'No. C.I.'
+                                          ),
+                                      '{{cliente_domicilio}}': () =>
+                                          renderExtraInput(
+                                              extraIdx,
+                                              'address',
+                                              extra.address,
+                                              'w-72 max-w-full',
+                                              'Domicilio personal según C.I.'
+                                          ),
+                                  };
+                              })();
+
+                    const sep =
+                        personIdx === 0
+                            ? ''
+                            : personIdx === totalPeople - 1
+                              ? lastSep
+                              : midSep;
+
                     return (
-                        <Fragment key={idx}>
-                            {isLastExtra ? '; y el Sr. (a): ' : '; el Sr. (a): '}
-                            {renderExtraInput(
-                                idx,
-                                'name',
-                                extra.name,
-                                'w-64 max-w-full',
-                                'Nombre completo',
-                                'uppercase'
-                            )}
-                            , mayor de edad, hábil por derecho, titular de la Cédula de Identidad{' '}
-                            {renderExtraInput(idx, 'ci', extra.ci, 'w-36', 'No. C.I.')}, con domicilio{' '}
-                            {renderExtraInput(
-                                idx,
-                                'address',
-                                extra.address,
-                                'w-72 max-w-full',
-                                'Domicilio personal según C.I.'
-                            )}
+                        <Fragment key={personIdx}>
+                            {sep}
+                            {renderLineWithSlots(mold, personSlots)}
                         </Fragment>
                     );
                 })}
-                ; quienes en adelante y para efectos del presente contrato se denominarán el{' '}
-                <strong>CLIENTE</strong>.
+                {suffix && renderLineWithSlots(suffix)}
             </>
         );
     };
 
     const renderParagraphContent = (line: string): ReactNode => {
-        if (
+        // Retrocompatibilidad para snapshots históricos que aún usen los 3 tokens juntos en 6.1
+        const isLegacyPriceLine =
+            !line.includes('{{detalle_precio_servicios}}') &&
             line.includes('{{precio_total}}') &&
             line.includes('{{superficie}}') &&
-            line.includes('{{arancel}}')
-        ) {
-            return renderPriceClauseLine(line);
+            line.includes('{{arancel}}');
+
+        if (isLegacyPriceLine) {
+            const prefixMatch = line.match(/^(\d+\.\d+\s+)/);
+            const numeralPrefix = prefixMatch ? prefixMatch[1] : '';
+            const serviceWord =
+                selectedServiceIds.length > 1 ? 'de los servicios' : 'del servicio';
+            return (
+                <>
+                    {numeralPrefix}El precio total por la prestación {serviceWord} es de{' '}
+                    {renderPriceDetailSlot()}, según la cotización aprobada por las PARTES.
+                </>
+            );
         }
 
         if (
             additionalClients.length > 0 &&
-            line.includes('{{cliente_nombre}}') &&
-            line.includes('{{cliente_ci}}')
+            /\{\{(cliente_nombre|cliente_ci|cliente_domicilio)\}\}/.test(line)
         ) {
             return renderMultiClientClauseLine(line);
         }

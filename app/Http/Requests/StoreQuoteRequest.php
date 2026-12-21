@@ -48,7 +48,7 @@ class StoreQuoteRequest extends FormRequest
             'client.full_name' => ['required_without:client_id', 'nullable', 'string', 'max:255'],
             'client.phone' => ['nullable', 'string', 'max:50'],
             'client.address' => ['nullable', 'string', 'max:255'],
-            'client.ci' => ['nullable', 'string', 'max:30'],
+            'client.ci' => ['nullable', 'string', 'max:50'],
             'client.additional_clients' => ['nullable', 'array', 'max:10'],
             'client.additional_clients.*.full_name' => ['required', 'string', 'max:150'],
             'client.additional_clients.*.phone' => ['nullable', 'string', 'max:30'],

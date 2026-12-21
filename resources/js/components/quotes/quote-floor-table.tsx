@@ -235,7 +235,7 @@ export function QuoteFloorTable({
                                         onUpdateFloor(floor.id, 'name', e.target.value)
                                     }
                                     placeholder="Nombre del nivel"
-                                    className="w-full min-w-0 font-bold text-slate-800 text-[11px] uppercase bg-transparent border-none p-0 focus:outline-hidden focus:text-[#002845]"
+                                    className="w-full min-w-0 font-bold text-slate-800 text-[11px] bg-transparent border-none p-0 focus:outline-hidden focus:text-[#002845]"
                                 />
                             </div>
 
@@ -248,7 +248,7 @@ export function QuoteFloorTable({
                                         onUpdateFloor(floor.id, 'description', e.target.value)
                                     }
                                     placeholder="Descripción del nivel (ej. Acceso peatonal, vehicular y ambientes sociales)"
-                                    className="w-full min-w-0 text-slate-700 text-[11px] uppercase placeholder:normal-case placeholder:text-slate-400 bg-transparent border-none p-0 focus:outline-hidden focus:text-slate-950"
+                                    className="w-full min-w-0 text-slate-700 text-[11px] placeholder:text-slate-400 bg-transparent border-none p-0 focus:outline-hidden focus:text-slate-950"
                                 />
                             </div>
 

@@ -23,13 +23,18 @@ interface ContractClausesEditorProps {
 
 const ESSENTIAL_TOKENS: Array<{
     token: string;
+    acceptedTokens?: string[];
     label: string;
     kind: 'inline' | 'block';
 }> = [
     { token: '{{cliente_nombre}}', label: 'Nombre del cliente', kind: 'inline' },
-    { token: '{{cliente_ci}}', label: 'C.I. del cliente', kind: 'inline' },
     { token: '{{tabla_servicios}}', label: 'Tabla de servicios (en línea propia)', kind: 'block' },
-    { token: '{{precio_total}}', label: 'Precio total', kind: 'inline' },
+    {
+        token: '{{detalle_precio_servicios}}',
+        acceptedTokens: ['{{detalle_precio_servicios}}', '{{precio_total}}'],
+        label: 'Precio total y desglose por servicio',
+        kind: 'inline',
+    },
     { token: '{{firmas}}', label: 'Bloque de firmas (en línea propia)', kind: 'block' },
 ];
 
@@ -44,6 +49,12 @@ const SAMPLE_PREVIEW_VALUES: Record<string, ReactNode> = {
             <span>Comercio ☐</span>
             <span>Salud ☐</span>
         </span>
+    ),
+    '{{detalle_precio_servicios}}': (
+        <>
+            <strong>Bs. 3.908.- (TRES MIL NOVECIENTOS OCHO 00/100 BOLIVIANOS)</strong>, en función a{' '}
+            <strong>111 m²</strong> con un arancel de <strong>15.05 Bs/m²</strong>
+        </>
     ),
     '{{precio_total}}': (
         <strong>Bs. 3.908.- (TRES MIL NOVECIENTOS OCHO 00/100 BOLIVIANOS)</strong>
@@ -112,11 +123,13 @@ export function ContractClausesEditor({
     );
     const activeJoinedBody = activeClauses.map((c) => c.body).join('\n');
 
-    const missingEssentials = ESSENTIAL_TOKENS.filter((item) =>
-        item.kind === 'block'
-            ? !activeLines.includes(item.token)
-            : !activeJoinedBody.includes(item.token)
-    );
+    const missingEssentials = ESSENTIAL_TOKENS.filter((item) => {
+        if (item.kind === 'block') {
+            return !activeLines.includes(item.token);
+        }
+        const candidates = item.acceptedTokens ?? [item.token];
+        return !candidates.some((token) => activeJoinedBody.includes(token));
+    });
 
     const updateClause = <K extends keyof ContractClause>(
         index: number,
@@ -214,13 +227,14 @@ export function ContractClausesEditor({
     const isHeadingEmpty = activeClause.heading.trim() === '';
     const isBodyEmpty = activeClause.body.trim() === '';
 
-    const hasMultiClientHook =
-        activeClause.body.includes('{{cliente_nombre}}') &&
-        activeClause.body.includes('{{cliente_ci}}');
-    const hasPriceHook =
-        activeClause.body.includes('{{precio_total}}') &&
-        activeClause.body.includes('{{superficie}}') &&
-        activeClause.body.includes('{{arancel}}');
+    const hasClientTokens = /\{\{(cliente_nombre|cliente_ci|cliente_domicilio)\}\}/.test(
+        activeClause.body
+    );
+    const hasPriceBlock =
+        activeClause.body.includes('{{detalle_precio_servicios}}') ||
+        (activeClause.body.includes('{{precio_total}}') &&
+            activeClause.body.includes('{{superficie}}') &&
+            activeClause.body.includes('{{arancel}}'));
 
     const previewLines = activeClause.body
         .split('\n')
@@ -486,14 +500,16 @@ export function ContractClausesEditor({
                             )}
                         </div>
 
-                        {/* AVISO CONTEXTUAL SI ES CLÁUSULA 1.1 O 6.1 */}
-                        {(hasMultiClientHook || hasPriceHook) && (
+                        {/* AVISO CONTEXTUAL PARA CAMPOS AUTOMÁTICOS DE CLIENTES O PRECIO */}
+                        {(hasClientTokens || hasPriceBlock) && (
                             <div className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50/70 px-3 py-2 text-[11px] text-sky-900 dark:border-sky-800/60 dark:bg-sky-950/30 dark:text-sky-200">
                                 <Info className="size-3.5 shrink-0 text-[#2684a8] mt-0.5" />
                                 <span>
-                                    {hasMultiClientHook
-                                        ? 'Cláusula automática de clientes: con 2 o más propietarios el sistema agrega automáticamente comas/punto y coma y "y" antes del último cliente.'
-                                        : 'Cláusula automática de precio: con 1 servicio muestra precio/superficie/arancel; con 2+ servicios muestra el precio total y el desglose editable por servicio.'}
+                                    {hasClientTokens && hasPriceBlock
+                                        ? 'Los campos de cliente se repiten automáticamente si hay 2+ propietarios, y el bloque de precio se adapta a 1 o múltiples servicios.'
+                                        : hasClientTokens
+                                          ? 'Campos de cliente: si hay 2 o más propietarios, se repite automáticamente tu frase exacta para cada persona respetando solo los campos que dejes aquí.'
+                                          : 'Bloque de precio: se adapta automáticamente a 1 servicio (precio, superficie y arancel si existen) o a 2+ servicios (total + desglose editable).'}
                                 </span>
                             </div>
                         )}

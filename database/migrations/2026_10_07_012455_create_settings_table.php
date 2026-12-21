@@ -4,8 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration
-{
+return new class extends Migration {
     /**
      * Run the migrations.
      */
@@ -13,11 +12,11 @@ return new class extends Migration
     {
         Schema::create('settings', function (Blueprint $table) {
             $table->id();
-            $table->string('key', 50)->unique();
-            $table->text('value')->nullable();
-            $table->string('type', 20)->default('string'); // string, formula, number, json
-            $table->string('label', 100)->nullable();
-            $table->text('description')->nullable();
+            $table->string('key', 50)->unique(); // qr - bancos-nro-cuentas
+            $table->text('value')->nullable(); // pdf: base64 - 1000000007213123
+            $table->string('type', 20)->default('string'); // string, formula, number, json // imagen // cuenta
+            $table->string('label', 100)->nullable(); //QR SIMPLE /n Bimetica S.R.L. // Banco Unión (Bs.):
+            $table->text('description')->nullable(); // qr valido por 2 años // (Cta. Cte.) (Caja de Ahorros)            
             $table->timestamps();
         });
     }

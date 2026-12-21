@@ -88,7 +88,7 @@ class StoreInitialFormRequest extends FormRequest
             'services.*.invoice_type' => ['required', 'string', Rule::in(self::INVOICE_TYPES)],
             'client_ci' => ['nullable', 'string', 'max:20'],
             'additional_client_cis' => ['nullable', 'array', 'max:10'],
-            'additional_client_cis.*' => ['nullable', 'string', 'max:20'],
+            'additional_client_cis.*' => ['nullable', 'string', 'max:30'],
             'project_address' => ['required', 'string', 'max:500'],
             'advertising_channel' => ['required', 'string', Rule::in(self::ADVERTISING_CHANNELS)],
             'attention_type' => ['required', 'string', Rule::in(self::ATTENTION_TYPES)],

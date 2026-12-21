@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\Contract;
 use App\Models\ContractService;
+use App\Models\ContractTemplate;
 use App\Models\Designation;
 use App\Models\Quote;
 use Illuminate\Foundation\Http\FormRequest;
@@ -84,26 +85,55 @@ class StoreContractRequest extends FormRequest
     }
 
     /**
+     * Collect the concatenated text of all active clauses in the current contract template/snapshot.
+     */
+    protected function resolveActiveClausesText(): string
+    {
+        /** @var Contract|null $contract */
+        $contract = $this->route('contract');
+        $clauses = $contract instanceof Contract
+            ? ($contract->template_snapshot['clauses'] ?? [])
+            : (ContractTemplate::active()->first()?->clauses ?? []);
+
+        return collect($clauses)
+            ->filter(fn (array $clause): bool => ! empty($clause['is_active']))
+            ->pluck('body')
+            ->implode("\n");
+    }
+
+    /**
      * Shared validation rules for editable legal contract fields.
+     * Client fields become required or nullable dynamically depending on active template placeholders.
      *
      * @return array<string, array<int, string>>
      */
     protected function contractDataRules(): array
     {
+        $clausesText = $this->resolveActiveClausesText();
+        $hasTemplate = $clausesText !== '';
+
+        $requireName = ! $hasTemplate || str_contains($clausesText, '{{cliente_nombre}}');
+        $requireCi = ! $hasTemplate || str_contains($clausesText, '{{cliente_ci}}');
+        $requireAddress = ! $hasTemplate || str_contains($clausesText, '{{cliente_domicilio}}');
+        $requireWhatsapp = ! $hasTemplate || str_contains($clausesText, '{{cliente_whatsapp}}');
+        $requirePrice = ! $hasTemplate
+            || str_contains($clausesText, '{{detalle_precio_servicios}}')
+            || str_contains($clausesText, '{{precio_total}}');
+
         return [
             'contract_data' => ['required', 'array'],
-            'contract_data.client_name' => ['required', 'string', 'max:500'],
-            'contract_data.client_ci' => ['required', 'string', 'max:255'],
-            'contract_data.client_address' => ['required', 'string', 'max:500'],
+            'contract_data.client_name' => [$requireName ? 'required' : 'nullable', 'string', 'max:500'],
+            'contract_data.client_ci' => [$requireCi ? 'required' : 'nullable', 'string', 'max:255'],
+            'contract_data.client_address' => [$requireAddress ? 'required' : 'nullable', 'string', 'max:500'],
             'contract_data.additional_clients' => ['nullable', 'array', 'max:10'],
-            'contract_data.additional_clients.*.name' => ['required', 'string', 'max:255'],
-            'contract_data.additional_clients.*.ci' => ['required', 'string', 'max:100'],
-            'contract_data.additional_clients.*.address' => ['required', 'string', 'max:500'],
+            'contract_data.additional_clients.*.name' => [$requireName ? 'required' : 'nullable', 'string', 'max:255'],
+            'contract_data.additional_clients.*.ci' => [$requireCi ? 'required' : 'nullable', 'string', 'max:100'],
+            'contract_data.additional_clients.*.address' => [$requireAddress ? 'required' : 'nullable', 'string', 'max:500'],
             'contract_data.client_email' => ['nullable', 'email', 'max:150'],
-            'contract_data.client_whatsapp' => ['required', 'string', 'max:255'],
+            'contract_data.client_whatsapp' => [$requireWhatsapp ? 'required' : 'nullable', 'string', 'max:255'],
             'contract_data.project_focus' => ['nullable', 'array'],
             'contract_data.project_focus.*' => ['string', 'max:80'],
-            'contract_data.price_text' => ['required', 'string', 'max:1000'],
+            'contract_data.price_text' => [$requirePrice ? 'required' : 'nullable', 'string', 'max:1000'],
             'contract_data.area_text' => ['nullable', 'string', 'max:1000'],
             'contract_data.tariff_text' => ['nullable', 'string', 'max:1500'],
             'contract_data.legal_date' => ['nullable', 'string', 'max:255'],

@@ -104,7 +104,7 @@ export function QuoteClientCard({
                                 value={clientData.fullName}
                                 onChange={(e) => onChange('fullName', e.target.value)}
                                 placeholder="Nombre del comitente o propietario"
-                                className="flex-1 min-w-0 bg-transparent font-bold uppercase text-slate-950 placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 border-b border-dashed border-slate-300 focus:border-[#003e65] focus:outline-hidden py-0.5 text-[11px]"
+                                className="flex-1 min-w-0 bg-transparent font-bold text-slate-950 placeholder:font-normal placeholder:text-slate-400 border-b border-dashed border-slate-300 focus:border-[#003e65] focus:outline-hidden py-0.5 text-[11px]"
                             />
                         </div>
                         {fullNameError && (
@@ -158,7 +158,7 @@ export function QuoteClientCard({
                                             onUpdateAdditionalClient?.(index, 'fullName', e.target.value)
                                         }
                                         placeholder="Nombre completo del cliente"
-                                        className="flex-1 min-w-0 bg-transparent font-bold uppercase text-slate-950 placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 border-b border-dashed border-slate-300 focus:border-[#003e65] focus:outline-hidden py-0.5 text-[11px]"
+                                        className="flex-1 min-w-0 bg-transparent font-bold text-slate-950 placeholder:font-normal placeholder:text-slate-400 border-b border-dashed border-slate-300 focus:border-[#003e65] focus:outline-hidden py-0.5 text-[11px]"
                                     />
                                 </div>
                                 {extraNameError && (
@@ -215,7 +215,7 @@ export function QuoteClientCard({
                             value={clientData.address}
                             onChange={(e) => onChange('address', e.target.value)}
                             placeholder="Ubicación o dirección de obra"
-                            className="flex-1 min-w-0 bg-transparent font-bold uppercase text-slate-950 placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 border-b border-dashed border-slate-300 focus:border-[#003e65] focus:outline-hidden py-0.5 text-[11px]"
+                            className="flex-1 min-w-0 bg-transparent font-bold text-slate-950 placeholder:font-normal placeholder:text-slate-400 border-b border-dashed border-slate-300 focus:border-[#003e65] focus:outline-hidden py-0.5 text-[11px]"
                         />
                     </div>
 
@@ -254,7 +254,7 @@ export function QuoteClientCard({
                                             onClientParameterChange?.('', '', '');
                                         }
                                     }}
-                                    className="flex-1 min-w-0 bg-transparent font-bold uppercase text-slate-950 border-b border-dashed border-slate-300 focus:border-[#003e65] focus:outline-hidden py-0.5 text-[11px] cursor-pointer"
+                                    className="flex-1 min-w-0 bg-transparent font-bold text-slate-950 border-b border-dashed border-slate-300 focus:border-[#003e65] focus:outline-hidden py-0.5 text-[11px] cursor-pointer"
                                 >
                                     <option value="" className="bg-white text-slate-500">
                                         Seleccionar...

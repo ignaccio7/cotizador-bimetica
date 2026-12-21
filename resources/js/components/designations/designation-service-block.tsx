@@ -130,8 +130,8 @@ export function DesignationServiceBlock({
                                         onChangeProjectType(qs.service_id, e.target.value)
                                     }
                                     disabled={rowDisabled}
-                                    placeholder="Ej. RESIDENCIAL"
-                                    className="w-full font-semibold uppercase text-[11px] text-slate-950 bg-amber-50/70 disabled:bg-slate-100 disabled:border-slate-200 disabled:text-slate-500 border border-dashed border-slate-400 rounded px-2 py-1 focus:outline-none focus:border-[#003e65]"
+                                    placeholder="Ej. Residencial"
+                                    className="w-full font-semibold text-[11px] text-slate-950 bg-amber-50/70 disabled:bg-slate-100 disabled:border-slate-200 disabled:text-slate-500 border border-dashed border-slate-400 rounded px-2 py-1 focus:outline-none focus:border-[#003e65]"
                                 />
                             )}
                         </td>

@@ -92,17 +92,16 @@ class QuoteController extends Controller
     public function store(StoreQuoteRequest $request): RedirectResponse
     {
         $quote = DB::transaction(function () use ($request) {
-            // 1. Identificar o registrar al cliente
+            // 1. Resolver o crear cliente
             $clientId = $request->input('client_id');
-
             if (! $clientId) {
                 $clientData = $request->input('client', []);
                 $client = Client::create([
                     'code' => Client::generateNextCode(),
-                    'full_name' => $clientData['full_name'] ?? 'Cliente Sin Nombre',
-                    'ci' => $clientData['ci'] ?? null,
-                    'phone' => $clientData['phone'] ?? null,
-                    'address' => $clientData['address'] ?? null,
+                    'full_name' => trim((string) ($clientData['full_name'] ?? '')) ?: 'Cliente Sin Nombre',
+                    'ci' => trim((string) ($clientData['ci'] ?? '')) ?: null,
+                    'phone' => trim((string) ($clientData['phone'] ?? '')) ?: null,
+                    'address' => trim((string) ($clientData['address'] ?? '')) ?: null,
                     'additional_clients' => Client::sanitizeAdditionalClients($clientData['additional_clients'] ?? []),
                 ]);
                 $clientId = $client->id;
@@ -233,10 +232,10 @@ class QuoteController extends Controller
             $clientData = $request->input('client', []);
             if ($quote->client && is_array($clientData) && ! empty($clientData['full_name'])) {
                 $quote->client->update([
-                    'full_name' => $clientData['full_name'],
-                    'ci' => $clientData['ci'] ?? null,
-                    'phone' => $clientData['phone'] ?? null,
-                    'address' => $clientData['address'] ?? null,
+                    'full_name' => trim((string) $clientData['full_name']),
+                    'ci' => trim((string) ($clientData['ci'] ?? '')) ?: null,
+                    'phone' => trim((string) ($clientData['phone'] ?? '')) ?: null,
+                    'address' => trim((string) ($clientData['address'] ?? '')) ?: null,
                     'additional_clients' => Client::sanitizeAdditionalClients($clientData['additional_clients'] ?? []),
                 ]);
             }

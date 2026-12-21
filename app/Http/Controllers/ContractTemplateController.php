@@ -83,6 +83,7 @@ class ContractTemplateController extends Controller
             ['token' => '{{cliente_domicilio}}', 'label' => 'Domicilio personal (C.I.)', 'kind' => 'inline'],
             ['token' => '{{servicios_seleccionados}}', 'label' => 'Servicios contratados', 'kind' => 'inline'],
             ['token' => '{{enfoque_proyecto}}', 'label' => 'Enfoque del proyecto', 'kind' => 'inline'],
+            ['token' => '{{detalle_precio_servicios}}', 'label' => 'Precio total y desglose por servicio', 'kind' => 'inline'],
             ['token' => '{{precio_total}}', 'label' => 'Precio total literal', 'kind' => 'inline'],
             ['token' => '{{superficie}}', 'label' => 'Base de cálculo (m²)', 'kind' => 'inline'],
             ['token' => '{{arancel}}', 'label' => 'Arancel / desglose', 'kind' => 'inline'],
