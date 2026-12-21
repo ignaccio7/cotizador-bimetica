@@ -106,6 +106,7 @@ class StoreContractRequest extends FormRequest
             'contract_data.price_text' => ['required', 'string', 'max:1000'],
             'contract_data.area_text' => ['nullable', 'string', 'max:1000'],
             'contract_data.tariff_text' => ['nullable', 'string', 'max:1500'],
+            'contract_data.legal_date' => ['nullable', 'string', 'max:255'],
         ];
     }
 

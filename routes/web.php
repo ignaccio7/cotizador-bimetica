@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ContractController;
+use App\Http\Controllers\ContractTemplateController;
 use App\Http\Controllers\DesignationController;
 use App\Http\Controllers\FormulaController;
 use App\Http\Controllers\InitialFormController;
@@ -40,6 +41,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('quotes/{quote}/contracts', [ContractController::class, 'store'])->name('quotes.contracts.store');
     Route::get('quotes/{quote}/contracts/{contract}', [ContractController::class, 'show'])->name('quotes.contracts.show');
     Route::put('quotes/{quote}/contracts/{contract}', [ContractController::class, 'update'])->name('quotes.contracts.update');
+    Route::get('quotes/{quote}/contracts/{contract}/pdf', [ContractController::class, 'printPdf'])->name('quotes.contracts.pdf');
 
     // Rutas exclusivas para Administradores
     Route::middleware(['role:admin'])->group(function () {
@@ -52,6 +54,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::resource('parameters', ParameterController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::get('configurations', [SettingController::class, 'index'])->name('configurations.index');
         Route::put('configurations/{key}', [SettingController::class, 'update'])->name('configurations.update');
+        Route::get('contract-templates', [ContractTemplateController::class, 'index'])->name('contract-templates.index');
+        Route::put('contract-templates/{contractTemplate}', [ContractTemplateController::class, 'update'])->name('contract-templates.update');
     });
 });
 

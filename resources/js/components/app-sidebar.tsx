@@ -2,6 +2,7 @@ import { usePage } from '@inertiajs/react';
 import {
     Calculator,
     FilePlus,
+    FileSignature,
     FileSpreadsheet,
     LayoutGrid,
     Sliders,
@@ -20,6 +21,7 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
 import configurations from '@/routes/configurations';
+import contractTemplates from '@/routes/contract-templates';
 import parameters from '@/routes/parameters';
 import quotes from '@/routes/quotes';
 import services from '@/routes/services';
@@ -69,6 +71,11 @@ export function AppSidebar() {
             title: 'Configuración',
             href: configurations.index(),
             icon: Settings,
+        },
+        {
+            title: 'Plantilla de Contrato',
+            href: contractTemplates.index(),
+            icon: FileSignature,
         },
         {
             title: 'Usuarios',

@@ -11,9 +11,11 @@ use App\Models\Parameter;
 use App\Models\Quote;
 use App\Models\Service;
 use App\Models\Setting;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -231,6 +233,72 @@ class ContractController extends Controller
             'quote' => $quote->id,
             'designation' => $sourceDesignation->id,
         ])->with('success', "Contrato {$contractNumber} de {$quote->code} eliminado correctamente.");
+    }
+
+    /**
+     * Render and stream the official printable PDF of a saved Contract with page numbering.
+     */
+    public function printPdf(Quote $quote, Contract $contract, Request $request): HttpResponse
+    {
+        $this->authorizeQuoteAccess($quote, $request);
+        $contract->loadMissing([
+            'designation.initialForm:id,quote_id',
+            'services:id,contract_id,service_id',
+        ]);
+        abort_if((int) $contract->designation?->initialForm?->quote_id !== (int) $quote->id, 404);
+
+        $snapshot = $contract->template_snapshot ?? [];
+        $headerData = $snapshot['header_data'] ?? [];
+        $orderedClauses = collect($snapshot['clauses'] ?? [])
+            ->filter(fn (array $clause): bool => ! empty($clause['is_active']))
+            ->sortBy('order')
+            ->values()
+            ->all();
+
+        $contractData = $contract->contract_data ?? [];
+        $selectedServiceIds = $contract->services
+            ->pluck('service_id')
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $legalDate = trim((string) ($contractData['legal_date'] ?? ''));
+        if ($legalDate === '') {
+            $legalDate = $contract->form_date ? $contract->form_date->format('d/m/Y') : '—';
+        }
+
+        $pdf = Pdf::loadView('pdf.contract', [
+            'contractNumber' => $contract->contract_number,
+            'headerData' => $headerData,
+            'orderedClauses' => $orderedClauses,
+            'contractData' => $contractData,
+            'companyServices' => $this->loadCompanyServices(),
+            'selectedServiceIds' => $selectedServiceIds,
+            'legalDate' => $legalDate,
+        ])->setPaper('letter', 'portrait');
+
+        $pdf->render();
+
+        $dompdf = $pdf->getDomPDF();
+        $canvas = $dompdf->getCanvas();
+        $fontMetrics = $dompdf->getFontMetrics();
+        $font = $fontMetrics->getFont('DejaVu Serif', 'normal');
+        $footerSize = 8.5;
+        $totalPages = $canvas->get_page_count();
+        $sampleWidth = $fontMetrics->getTextWidth("Página {$totalPages} | {$totalPages}", $font, $footerSize);
+        $x = $canvas->get_width() - 62 - $sampleWidth;
+        $y = $canvas->get_height() - 40;
+
+        $canvas->page_text($x, $y, 'Página {PAGE_NUM} | {PAGE_COUNT}', $font, $footerSize, [0.25, 0.25, 0.25]);
+
+        $safeNumber = preg_replace('/[^A-Za-z0-9_-]+/', '-', (string) $contract->contract_number) ?: (string) $contract->id;
+        $filename = "Contrato-{$safeNumber}.pdf";
+
+        return response($dompdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => "inline; filename=\"{$filename}\"",
+        ]);
     }
 
     /**

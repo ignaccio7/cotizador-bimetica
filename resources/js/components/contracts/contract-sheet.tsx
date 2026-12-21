@@ -205,13 +205,16 @@ export function ContractSheet({
                 'w-72 max-w-full',
                 'Domicilio personal según C.I.'
             ),
-        '{{servicios_seleccionados}}': () => (
-            <span className={serviceClass}>
-                {selectedServiceNames.length > 0
-                    ? selectedServiceNames.join(' Y ')
-                    : 'SELECCIONE AL MENOS UN SERVICIO'}
-            </span>
-        ),
+        '{{servicios_seleccionados}}': () => {
+            const formattedNames =
+                selectedServiceNames.length === 0
+                    ? 'SELECCIONE AL MENOS UN SERVICIO'
+                    : selectedServiceNames.length === 1
+                      ? selectedServiceNames[0]
+                      : `${selectedServiceNames.slice(0, -1).join(', ')} Y ${selectedServiceNames[selectedServiceNames.length - 1]}`;
+
+            return <span className={serviceClass}>{formattedNames}</span>;
+        },
         '{{enfoque_proyecto}}': renderProjectFocusInline,
         '{{precio_total}}': () =>
             renderEditableInput('price_text', 'w-full sm:w-[440px] max-w-full my-0.5', 'Precio literal'),
@@ -258,11 +261,11 @@ export function ContractSheet({
                         <strong>{tariffVal || '—'}</strong>
                     ) : (
                         <textarea
-                            rows={2}
+                            rows={Math.max(4, Math.min(8, Math.ceil((formData.tariff_text.length || 1) / 85)))}
                             value={formData.tariff_text}
                             onChange={(e) => onChangeField('tariff_text', e.target.value)}
                             placeholder="Detalle de precios y aranceles por servicio..."
-                            className={`${editableClass} w-full my-1 text-[12.5px] leading-snug resize-y`}
+                            className={`${editableClass} block w-full min-h-[88px] my-1.5 p-2 text-[12.5px] leading-relaxed resize-y`}
                         />
                     )}
                     , según la cotización aprobada por las PARTES.
@@ -339,28 +342,31 @@ export function ContractSheet({
                 {numeralPrefix}El Sr. (a): {inlineSlots['{{cliente_nombre}}']()}, mayor de edad,
                 hábil por derecho, titular de la Cédula de Identidad {inlineSlots['{{cliente_ci}}']()}
                 , con domicilio {inlineSlots['{{cliente_domicilio}}']()}
-                {additionalClients.map((extra, idx) => (
-                    <Fragment key={idx}>
-                        ; y el Sr. (a):{' '}
-                        {renderExtraInput(
-                            idx,
-                            'name',
-                            extra.name,
-                            'w-64 max-w-full',
-                            'Nombre completo',
-                            'uppercase'
-                        )}
-                        , mayor de edad, hábil por derecho, titular de la Cédula de Identidad{' '}
-                        {renderExtraInput(idx, 'ci', extra.ci, 'w-36', 'No. C.I.')}, con domicilio{' '}
-                        {renderExtraInput(
-                            idx,
-                            'address',
-                            extra.address,
-                            'w-72 max-w-full',
-                            'Domicilio personal según C.I.'
-                        )}
-                    </Fragment>
-                ))}
+                {additionalClients.map((extra, idx) => {
+                    const isLastExtra = idx === additionalClients.length - 1;
+                    return (
+                        <Fragment key={idx}>
+                            {isLastExtra ? '; y el Sr. (a): ' : '; el Sr. (a): '}
+                            {renderExtraInput(
+                                idx,
+                                'name',
+                                extra.name,
+                                'w-64 max-w-full',
+                                'Nombre completo',
+                                'uppercase'
+                            )}
+                            , mayor de edad, hábil por derecho, titular de la Cédula de Identidad{' '}
+                            {renderExtraInput(idx, 'ci', extra.ci, 'w-36', 'No. C.I.')}, con domicilio{' '}
+                            {renderExtraInput(
+                                idx,
+                                'address',
+                                extra.address,
+                                'w-72 max-w-full',
+                                'Domicilio personal según C.I.'
+                            )}
+                        </Fragment>
+                    );
+                })}
                 ; quienes en adelante y para efectos del presente contrato se denominarán el{' '}
                 <strong>CLIENTE</strong>.
             </>

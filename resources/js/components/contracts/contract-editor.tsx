@@ -26,6 +26,7 @@ import {
 } from '@/components/ui/dialog';
 import {
     computeContractMetrics,
+    formatLegalContractDate,
     type CompanyServiceItem,
     type ContractClientEntry,
     type ContractFormData,
@@ -249,6 +250,11 @@ export function ContractEditor({
             onFinish: () => setProcessing(false),
         };
 
+        const contractDataPayload = {
+            ...formData,
+            legal_date: formatLegalContractDate(formDate),
+        };
+
         if (isEditing && activeContract) {
             router.put(
                 quotesRoute.contracts.update.url({
@@ -259,7 +265,7 @@ export function ContractEditor({
                     contract_number: contractNumber.trim(),
                     form_date: formDate,
                     service_ids: selectedServiceIds,
-                    contract_data: formData,
+                    contract_data: contractDataPayload,
                 },
                 options
             );
@@ -271,7 +277,7 @@ export function ContractEditor({
                     contract_number: contractNumber.trim(),
                     form_date: formDate,
                     service_ids: selectedServiceIds,
-                    contract_data: formData,
+                    contract_data: contractDataPayload,
                 },
                 options
             );
@@ -352,15 +358,31 @@ export function ContractEditor({
                         )}
                     </button>
 
-                    <button
-                        type="button"
-                        onClick={() => window.print()}
-                        className="bg-[#00253d] hover:bg-[#003e65] text-white font-bold h-9 px-3.5 text-xs rounded-lg shadow-sm inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                        title="Imprimir Contrato o guardar como PDF"
-                    >
-                        <Printer className="size-4 text-secondary" />
-                        <span>Imprimir / PDF</span>
-                    </button>
+                    {isEditing && activeContract ? (
+                        <a
+                            href={quotesRoute.contracts.pdf.url({
+                                quote: quote.id,
+                                contract: activeContract.id,
+                            })}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="bg-[#00253d] hover:bg-[#003e65] text-white font-bold h-9 px-3.5 text-xs rounded-lg shadow-sm inline-flex items-center justify-center gap-1.5 transition-colors"
+                            title="Abrir PDF oficial del contrato en una nueva pestaña para imprimir"
+                        >
+                            <Printer className="size-4 text-secondary" />
+                            <span>Imprimir / PDF</span>
+                        </a>
+                    ) : (
+                        <button
+                            type="button"
+                            disabled
+                            className="bg-[#00253d]/50 text-white/80 font-bold h-9 px-3.5 text-xs rounded-lg inline-flex items-center justify-center gap-1.5 cursor-not-allowed"
+                            title="Guarda el contrato primero para generar e imprimir el PDF oficial"
+                        >
+                            <Printer className="size-4 text-secondary/70" />
+                            <span>Imprimir / PDF</span>
+                        </button>
+                    )}
 
                     {canDeleteContract && (
                         <button
