@@ -19,7 +19,8 @@ import type { UserRole } from '@/types';
 export interface UserItem {
     id: number;
     name: string;
-    email: string;
+    username: string;
+    email: string | null;
     role: UserRole;
     quotes_count?: number;
     created_at: string;
@@ -91,10 +92,38 @@ export function UserDialog({
                                 <InputError message={errors.name} className="mt-1" />
                             </div>
 
-                            {/* Correo Electrónico */}
+                            {/* Usuario (Login) */}
+                            <div>
+                                <Label htmlFor="user-username" className="text-xs font-semibold">
+                                    Usuario <span className="text-rose-500">*</span>
+                                </Label>
+                                <Input
+                                    id="user-username"
+                                    name="username"
+                                    type="text"
+                                    defaultValue={userToEdit?.username ?? ''}
+                                    placeholder="ej. cmendoza"
+                                    autoCapitalize="none"
+                                    spellCheck={false}
+                                    onInput={(e) => {
+                                        e.currentTarget.value = e.currentTarget.value
+                                            .toLowerCase()
+                                            .replace(/\s+/g, '');
+                                    }}
+                                    className="text-xs font-mono text-foreground mt-1 lowercase"
+                                    required
+                                />
+                                <p className="mt-1 text-[11px] text-muted-foreground">
+                                    Solo minúsculas, números, punto, guion o guion bajo (sin espacios).
+                                </p>
+                                <InputError message={errors.username} className="mt-1" />
+                            </div>
+
+                            {/* Correo Electrónico (Opcional) */}
                             <div>
                                 <Label htmlFor="user-email" className="text-xs font-semibold">
-                                    Correo Electrónico <span className="text-rose-500">*</span>
+                                    Correo Electrónico{' '}
+                                    <span className="font-normal text-muted-foreground">(Opcional)</span>
                                 </Label>
                                 <Input
                                     id="user-email"
@@ -103,7 +132,6 @@ export function UserDialog({
                                     defaultValue={userToEdit?.email ?? ''}
                                     placeholder="ej. cmendoza@bimetica.bo"
                                     className="text-xs text-foreground mt-1"
-                                    required
                                 />
                                 <InputError message={errors.email} className="mt-1" />
                             </div>

@@ -2,6 +2,7 @@ import { Check } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import {
     formatLegalContractDate,
+    isBareTariffValue,
     type CompanyServiceItem,
     type ContractClause,
     type ContractClientEntry,
@@ -228,6 +229,7 @@ export function ContractSheet({
         }
 
         if (readOnly) {
+            const tariffPrefix = isBareTariffValue(tariffVal) ? 'con un arancel de ' : 'con ';
             return (
                 <>
                     <strong>{formData.price_text.trim() || '—'}</strong>
@@ -238,12 +240,16 @@ export function ContractSheet({
                     )}
                     {tariffVal && (
                         <>
-                            {areaVal ? ' ' : ', '}con un arancel de <strong>{tariffVal}</strong>
+                            {areaVal ? ' ' : ', '}
+                            {tariffPrefix}
+                            <strong>{tariffVal}</strong>
                         </>
                     )}
                 </>
             );
         }
+
+        const useArancelLabel = !tariffVal || isBareTariffValue(tariffVal);
 
         return (
             <>
@@ -253,8 +259,13 @@ export function ContractSheet({
                     'Precio literal'
                 )}
                 , en función a{' '}
-                {renderEditableInput('area_text', 'w-36', 'Base de cálculo (opcional)')} con un
-                arancel de {renderEditableInput('tariff_text', 'w-40', 'Sin arancel (opcional)')}
+                {renderEditableInput('area_text', 'w-36', 'Base de cálculo (opcional)')}{' '}
+                {useArancelLabel ? 'con un arancel de ' : 'con '}
+                {renderEditableInput(
+                    'tariff_text',
+                    useArancelLabel ? 'w-40' : 'w-60',
+                    'Sin arancel (opcional)'
+                )}
             </>
         );
     };

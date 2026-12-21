@@ -17,6 +17,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -291,6 +292,17 @@ class ContractController extends Controller
             $legalDate = $contract->form_date ? $contract->form_date->format('d/m/Y') : '—';
         }
 
+        // Blindaje para hosting compartido (ej. Hostinger donde public_html está fuera de base_path):
+        // garantiza directorios escribibles y una ruta pública resoluble antes de instanciar DomPDF.
+        File::ensureDirectoryExists(storage_path('fonts'));
+        File::ensureDirectoryExists(storage_path('app/dompdf_tmp'));
+        $configuredPublicPath = (string) config('dompdf.public_path', '');
+        if ($configuredPublicPath === '' || realpath($configuredPublicPath) === false) {
+            config([
+                'dompdf.public_path' => is_dir(public_path()) ? public_path() : base_path(),
+            ]);
+        }
+
         $pdf = Pdf::loadView('pdf.contract', [
             'contractNumber' => $contract->contract_number,
             'headerData' => $headerData,
@@ -418,7 +430,8 @@ class ContractController extends Controller
     {
         return Parameter::active()
             ->orderBy('group', 'asc')
-            ->orderBy('name', 'asc')
+            ->orderBy('created_at', 'asc')
+            ->orderBy('id', 'asc')
             ->get(['id', 'group', 'group_label', 'scope', 'name', 'type', 'value', 'description']);
     }
 

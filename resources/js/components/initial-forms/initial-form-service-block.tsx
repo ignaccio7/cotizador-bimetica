@@ -11,19 +11,26 @@ export function SelectCell({
     options,
     disabled,
     onChange,
+    placeholder = 'Seleccione una opción',
 }: {
     value: string;
     options: string[];
     disabled: boolean;
     onChange: (val: string) => void;
+    placeholder?: string;
 }) {
     return (
         <select
             value={value}
             onChange={(e) => onChange(e.target.value)}
             disabled={disabled}
-            className="w-full font-semibold uppercase text-[11px] text-slate-950 bg-amber-50/70 border border-dashed border-slate-400 rounded px-2 py-1 focus:outline-none focus:border-[#003e65] cursor-pointer disabled:bg-slate-100 disabled:border-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed"
+            className={`w-full font-semibold uppercase text-[11px] bg-amber-50/70 border border-dashed border-slate-400 rounded px-2 py-1 focus:outline-none focus:border-[#003e65] cursor-pointer disabled:bg-slate-100 disabled:border-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed ${
+                value === '' ? 'text-slate-400' : 'text-slate-950'
+            }`}
         >
+            <option value="" className="bg-white text-slate-400">
+                {placeholder.toUpperCase()}
+            </option>
             {options.map((opt) => (
                 <option key={opt} value={opt} className="bg-white text-slate-950">
                     {opt.toUpperCase()}
@@ -165,12 +172,12 @@ export function InitialFormServiceBlock({
 
                             {(linkedFloorGroup.floors || []).map((floor) => (
                                 <tr key={`${qs.id}-fl-${floor.id}`}>
-                                    <td className="bg-slate-50 px-3.5 py-1 font-bold uppercase text-slate-700 border-r border-slate-200">
+                                    <td className="bg-slate-50 px-3.5 py-1 font-bold text-slate-700 border-r border-slate-200">
                                         {floor.name}
                                     </td>
                                     <td
                                         colSpan={2}
-                                        className="px-3.5 py-1 text-[10.5px] uppercase text-slate-800 border-r border-slate-200"
+                                        className="px-3.5 py-1 text-[10.5px] text-slate-800 border-r border-slate-200"
                                     >
                                         {floor.description || '—'}
                                     </td>
@@ -194,7 +201,7 @@ export function InitialFormServiceBlock({
                                 {resolvedPaymentOptions.length > 0 ? (
                                     <div className="flex-1 min-w-0">
                                         <SelectCell
-                                            value={paymentMethod || resolvedPaymentOptions[0]}
+                                            value={paymentMethod}
                                             options={resolvedPaymentOptions}
                                             disabled={rowDisabled}
                                             onChange={(val) =>

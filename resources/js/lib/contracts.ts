@@ -293,12 +293,24 @@ function formatVariableUnit(varName: string): string {
 }
 
 /**
+ * Returns true when a 1-service `tariff_text` value is a bare tariff amount/code
+ * (e.g. "12.00 Bs/m²", "AF (Arancel Fijo)", "Bs. 500") that needs the prefix "un arancel de ".
+ * Returns false when the text already names its own metric (e.g. "mano de obra de Bs. 152,174.80").
+ */
+export function isBareTariffValue(value: string): boolean {
+    const trimmed = value.trim();
+    if (!trimmed) return false;
+    return /^(\d|AF\b|Bs\.)/i.test(trimmed);
+}
+
+/**
  * Computes default prefilled values for Clause 6.1 (price + literal, base variable, tariff / breakdown)
  * crossing the selected services against the parent InitialForm's services and QuoteServices.
  *
- * - 1 service: fills `areaText` (e.g. "230 m²") and `tariffText` (e.g. "15.05 Bs/m²", "AF (Arancel Fijo)" or "" if no tariff).
+ * - 1 service: fills `areaText` (e.g. "230 m²") and `tariffText` (e.g. "15.05 Bs/m²", "AF (Arancel Fijo)",
+ *   "mano de obra de Bs. 152,174.80" or "" if the service has no secondary visible formula).
  * - 2+ services: fills `priceText` with the grand total and `tariffText` with a per-service breakdown
- *   (e.g. "PLANOS 2D con Bs. 3.462 con 230 m² y un arancel de 15.05 Bs/m²; TRÁMITES con Bs. 1.500").
+ *   respecting each formula's real name (Arancel, Mano de Obra, etc.).
  */
 export function computeContractMetrics(
     quote: QuotePayload,
@@ -327,7 +339,8 @@ export function computeContractMetrics(
         name: string;
         agreedInt: number;
         units: string[];
-        tariffDisplay: string;
+        singleFormulaTexts: string[];
+        multiFormulaClauses: string[];
     }> = [];
 
     selectedQuoteServices.forEach((qs) => {
@@ -367,8 +380,10 @@ export function computeContractMetrics(
             });
         });
 
-        // Arancel dinámico: toma la fórmula visible distinta del subtotal (si existe) sin repetir la palabra "ARANCEL"
-        let tariffDisplay = '';
+        // Fórmulas visibles distintas del subtotal: respeta el nombre real (Arancel vs Mano de Obra u otra fórmula)
+        const singleFormulaTexts: string[] = [];
+        const multiFormulaClauses: string[] = [];
+
         if (qs.service) {
             const metrics = evaluateServiceTechnicalMetrics(
                 qs.service,
@@ -376,27 +391,49 @@ export function computeContractMetrics(
                 parameters,
                 varsRecord
             );
-            const tariffMetric = metrics.find((m) => m.kind === 'formula');
-            if (tariffMetric && tariffMetric.formattedValue !== '—') {
-                const rawVal = tariffMetric.formattedValue.trim();
-                const numericVal = Number(rawVal.replace(/,/g, ''));
-                if (Number.isFinite(numericVal) && numericVal > 0) {
-                    tariffDisplay = primaryUnit
-                        ? `${rawVal} Bs/${primaryUnit}`
-                        : `Bs. ${rawVal}`;
-                } else if (rawVal.toUpperCase() === 'AF') {
-                    tariffDisplay = 'AF (Arancel Fijo)';
-                } else if (rawVal !== '' && rawVal !== '0') {
-                    tariffDisplay = rawVal;
-                }
-            }
+
+            metrics
+                .filter((m) => m.kind === 'formula')
+                .forEach((metric) => {
+                    const rawVal = metric.formattedValue.trim();
+                    if (!rawVal || rawVal === '—' || rawVal === '0' || rawVal === '0.00') {
+                        return;
+                    }
+
+                    const numericVal = Number(rawVal.replace(/,/g, ''));
+                    const isPositiveNumber = Number.isFinite(numericVal) && numericVal > 0;
+                    const isArancel = /arancel/i.test(metric.label);
+
+                    if (isArancel) {
+                        if (isPositiveNumber) {
+                            const formatted = primaryUnit
+                                ? `${rawVal} Bs/${primaryUnit}`
+                                : `Bs. ${rawVal}`;
+                            singleFormulaTexts.push(formatted);
+                            multiFormulaClauses.push(`un arancel de ${formatted}`);
+                        } else if (rawVal.toUpperCase() === 'AF') {
+                            singleFormulaTexts.push('AF (Arancel Fijo)');
+                            multiFormulaClauses.push('un arancel fijo AF');
+                        } else {
+                            singleFormulaTexts.push(rawVal);
+                            multiFormulaClauses.push(`un arancel de ${rawVal}`);
+                        }
+                    } else {
+                        const labelLower = metric.label.toLowerCase();
+                        const formatted = isPositiveNumber ? `Bs. ${rawVal}` : rawVal;
+                        const phrase = `${labelLower} de ${formatted}`;
+                        singleFormulaTexts.push(phrase);
+                        multiFormulaClauses.push(phrase);
+                    }
+                });
         }
 
         serviceSummaries.push({
             name: (qs.service?.name || `SERVICIO #${qs.service_id}`).toUpperCase(),
             agreedInt,
             units,
-            tariffDisplay,
+            singleFormulaTexts,
+            multiFormulaClauses,
         });
     });
 
@@ -404,11 +441,17 @@ export function computeContractMetrics(
 
     if (serviceSummaries.length <= 1) {
         const single = serviceSummaries[0];
+        const singleTariffText = !single
+            ? ''
+            : single.singleFormulaTexts.length === 1
+              ? single.singleFormulaTexts[0]
+              : single.multiFormulaClauses.join(' y ');
+
         return {
             totalAgreedAmount,
             priceText: numberToBolivianosLiteral(totalAgreedAmount),
             areaText: single ? single.units.join(' / ') : '',
-            tariffText: single ? single.tariffDisplay : '',
+            tariffText: singleTariffText,
         };
     }
 
@@ -420,10 +463,8 @@ export function computeContractMetrics(
             line += ` con ${item.units.join(' / ')}`;
         }
 
-        if (item.tariffDisplay) {
-            line += item.tariffDisplay.startsWith('AF')
-                ? ' y un arancel fijo AF'
-                : ` y un arancel de ${item.tariffDisplay}`;
+        if (item.multiFormulaClauses.length > 0) {
+            line += ` y ${item.multiFormulaClauses.join(' y ')}`;
         }
 
         return line;

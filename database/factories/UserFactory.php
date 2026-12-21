@@ -26,6 +26,7 @@ class UserFactory extends Factory
     {
         return [
             'name' => fake()->name(),
+            'username' => strtolower(preg_replace('/[^a-z0-9._-]/i', '', fake()->unique()->userName()) ?: 'user'.fake()->unique()->numberBetween(100, 99999)),
             'email' => fake()->unique()->safeEmail(),
             'role' => User::ROLE_SELLER,
             'email_verified_at' => now(),

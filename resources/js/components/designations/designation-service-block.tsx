@@ -140,12 +140,12 @@ export function DesignationServiceBlock({
                     {linkedFloorGroup &&
                         (linkedFloorGroup.floors || []).map((floor) => (
                             <tr key={`${qs.id}-des-fl-${floor.id}`}>
-                                <td className="bg-slate-50 px-3.5 py-1 font-bold uppercase text-slate-700 border-r border-slate-200">
+                                <td className="bg-slate-50 px-3.5 py-1 font-bold text-slate-700 border-r border-slate-200">
                                     {floor.name}
                                 </td>
                                 <td
                                     colSpan={2}
-                                    className="px-3.5 py-1 text-[10.5px] uppercase text-slate-800 border-r border-slate-200"
+                                    className="px-3.5 py-1 text-[10.5px] text-slate-800 border-r border-slate-200"
                                 >
                                     {floor.description || '—'}
                                 </td>

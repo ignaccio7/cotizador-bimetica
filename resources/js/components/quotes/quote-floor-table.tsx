@@ -18,53 +18,50 @@ export interface FloorGroupItem {
 }
 
 /**
- * Genera el nombre correlativo arquitectónico para un nuevo nivel
+ * Genera el nombre correlativo arquitectónico para un nuevo nivel.
+ * Las plantas inician siempre en 01° PLANTA, 02° PLANTA, etc. (sin "PLANTA BAJA").
  */
 export function createFloorName(
     type: 'planta' | 'subsuelo' | 'terraza',
     existingFloors: FloorItem[]
 ): string {
+    const extractMaxNumber = (items: FloorItem[]): number =>
+        items.reduce((max, item) => {
+            const match = item.name.match(/(\d+)/);
+            const num = match ? parseInt(match[1], 10) : 0;
+            return Number.isFinite(num) && num > max ? num : max;
+        }, 0);
+
     if (type === 'planta') {
-        const hasPlantaBaja = existingFloors.some((f) => f.name.includes('PLANTA BAJA'));
-        if (!hasPlantaBaja && existingFloors.length === 0) {
-            return 'PLANTA BAJA';
-        }
-        const plantCount = existingFloors.filter(
+        const plantFloors = existingFloors.filter(
             (f) =>
                 f.name.includes('PLANTA') &&
-                !f.name.includes('BAJA') &&
                 !f.name.includes('SUBSUELO') &&
                 !f.name.includes('TERRAZA')
-        ).length;
-        const nextNum = plantCount + 1;
+        );
+        const nextNum = Math.max(plantFloors.length, extractMaxNumber(plantFloors)) + 1;
         return `${String(nextNum).padStart(2, '0')}° PLANTA`;
     }
 
     if (type === 'subsuelo') {
-        const subCount = existingFloors.filter((f) => f.name.includes('SUBSUELO')).length;
-        return `${String(subCount + 1).padStart(2, '0')}° SUBSUELO`;
+        const subFloors = existingFloors.filter((f) => f.name.includes('SUBSUELO'));
+        const nextNum = Math.max(subFloors.length, extractMaxNumber(subFloors)) + 1;
+        return `${String(nextNum).padStart(2, '0')}° SUBSUELO`;
     }
 
-    const terrCount = existingFloors.filter((f) => f.name.includes('TERRAZA')).length;
-    return `${String(terrCount + 1).padStart(2, '0')}° TERRAZA`;
+    const terrFloors = existingFloors.filter((f) => f.name.includes('TERRAZA'));
+    const nextNum = Math.max(terrFloors.length, extractMaxNumber(terrFloors)) + 1;
+    return `${String(nextNum).padStart(2, '0')}° TERRAZA`;
 }
 
 /**
- * Descripción técnica por defecto según el tipo de nivel
+ * Descripción técnica por defecto según el tipo de nivel (vacía por defecto para llenado libre).
  */
 export function getFloorDefaultDescription(
-    type: 'planta' | 'subsuelo' | 'terraza',
-    name: string
+    _type: 'planta' | 'subsuelo' | 'terraza',
+    _name: string
 ): string {
-    if (type === 'planta') {
-        return name.includes('BAJA')
-            ? 'Acceso peatonal, vehicular y ambientes sociales'
-            : 'Ambientes proyectados';
-    }
-    if (type === 'subsuelo') {
-        return 'Estacionamiento subterráneo / Bodega';
-    }
-    return 'Terraza / Azotea accesible';
+    return '';
 }
 
 /**
@@ -145,12 +142,15 @@ export function QuoteFloorTable({
         (service) => !assignedInOtherTables.has(service.id)
     );
 
-    // Suma de superficies computables de la tabla activa
-    const totalGroupM2 = group.floors.reduce((sum, f) => {
-        if (!f.isActive) return sum;
-        const val = parseFloat(String(f.area)) || 0;
-        return sum + val;
-    }, 0);
+    // Suma de superficies computables de la tabla activa (redondeado a 2 decimales para evitar ruido IEEE-754 como 200.23000000000002)
+    const totalGroupM2 =
+        Math.round(
+            group.floors.reduce((sum, f) => {
+                if (!f.isActive) return sum;
+                const val = parseFloat(String(f.area)) || 0;
+                return sum + val;
+            }, 0) * 100
+        ) / 100;
 
     return (
         <div className="rounded-xl border border-[#003e65]/45 bg-white shadow-2xs overflow-hidden text-slate-900 print-break-inside-avoid">

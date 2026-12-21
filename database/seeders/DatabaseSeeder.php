@@ -16,20 +16,24 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         User::updateOrCreate(
-            ['email' => 'admin@bimetica.bo'],
+            ['username' => 'admin'],
             [
                 'name' => 'Admin Bimetica',
+                'email' => 'admin@bimetica.bo',
                 'password' => bcrypt('password'),
                 'role' => User::ROLE_ADMIN,
+                'email_verified_at' => now(),
             ]
         );
 
         User::updateOrCreate(
-            ['email' => 'nestorignaciorg@gmail.com'],
+            ['username' => 'nestor'],
             [
                 'name' => 'Nestor Rojas',
+                'email' => 'nestorignaciorg@gmail.com',
                 'password' => bcrypt('password'),
                 'role' => User::ROLE_SELLER,
+                'email_verified_at' => now(),
             ]
         );
 

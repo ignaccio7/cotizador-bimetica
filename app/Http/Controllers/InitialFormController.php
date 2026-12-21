@@ -253,7 +253,8 @@ class InitialFormController extends Controller
 
         $parameters = Parameter::active()
             ->orderBy('group', 'asc')
-            ->orderBy('name', 'asc')
+            ->orderBy('created_at', 'asc')
+            ->orderBy('id', 'asc')
             ->get(['id', 'group', 'group_label', 'scope', 'name', 'type', 'value', 'description']);
 
         $filledSettings = $quote->filled_settings ?? [];

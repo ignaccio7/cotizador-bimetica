@@ -21,9 +21,16 @@ class UpdateUserRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
-        if ($this->has('email') && is_string($this->input('email'))) {
+        if ($this->has('username') && is_string($this->input('username'))) {
             $this->merge([
-                'email' => strtolower(trim($this->input('email'))),
+                'username' => strtolower(trim($this->input('username'))),
+            ]);
+        }
+
+        if ($this->has('email')) {
+            $email = is_string($this->input('email')) ? strtolower(trim($this->input('email'))) : '';
+            $this->merge([
+                'email' => $email !== '' ? $email : null,
             ]);
         }
 
@@ -46,8 +53,16 @@ class UpdateUserRequest extends FormRequest
 
         return [
             'name' => ['required', 'string', 'max:255'],
-            'email' => [
+            'username' => [
                 'required',
+                'string',
+                'min:3',
+                'max:50',
+                'regex:/^[a-z0-9._-]+$/',
+                Rule::unique('users', 'username')->ignore($userId),
+            ],
+            'email' => [
+                'nullable',
                 'string',
                 'email',
                 'max:255',
@@ -68,7 +83,11 @@ class UpdateUserRequest extends FormRequest
         return [
             'name.required' => 'El nombre del usuario es obligatorio.',
             'name.max' => 'El nombre no puede superar los 255 caracteres.',
-            'email.required' => 'El correo electrónico es obligatorio.',
+            'username.required' => 'El nombre de usuario es obligatorio.',
+            'username.min' => 'El usuario debe tener al menos 3 caracteres.',
+            'username.max' => 'El usuario no puede superar los 50 caracteres.',
+            'username.regex' => 'El usuario solo permite minúsculas, números, puntos, guiones y guion bajo (sin espacios).',
+            'username.unique' => 'Este nombre de usuario ya se encuentra registrado por otro usuario.',
             'email.email' => 'Debes ingresar un correo electrónico válido.',
             'email.unique' => 'Este correo electrónico ya se encuentra registrado por otro usuario.',
             'role.required' => 'Debes seleccionar un rol para el usuario.',

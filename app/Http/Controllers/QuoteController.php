@@ -151,7 +151,7 @@ class QuoteController extends Controller
         });
 
         return redirect()->route('quotes.index')
-            ->with('success', "Cotización {$quote->code} guardada exitosamente en borrador.");
+            ->with('success', "Cotización {$quote->code} guardada exitosamente.");
     }
 
     /**
@@ -197,6 +197,7 @@ class QuoteController extends Controller
         return Inertia::render('quotes/show', [
             'quote' => $quote,
             'parameters' => $this->loadActiveParameters(),
+            'catalogServiceNames' => Service::orderBy('id')->pluck('name')->values()->all(),
             'totalFormula' => $totalFormula,
             'clientParameterGroup' => $clientParameterGroup,
             'serviceInfoParameterGroup' => $serviceInfoParameterGroup,
@@ -559,7 +560,7 @@ class QuoteController extends Controller
     }
 
     /**
-     * Load active parameters ordered by group and name.
+     * Load active parameters ordered by group and creation order.
      *
      * @return Collection<int, Parameter>
      */
@@ -567,7 +568,8 @@ class QuoteController extends Controller
     {
         return Parameter::active()
             ->orderBy('group', 'asc')
-            ->orderBy('name', 'asc')
+            ->orderBy('created_at', 'asc')
+            ->orderBy('id', 'asc')
             ->get(['id', 'group', 'group_label', 'scope', 'name', 'type', 'value', 'description']);
     }
 

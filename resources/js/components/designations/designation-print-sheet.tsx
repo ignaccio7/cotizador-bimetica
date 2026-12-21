@@ -287,12 +287,12 @@ export function DesignationPrintSheet({
                                                             key={`${qs.id}-desp-fl-${floor.id}`}
                                                             className="break-inside-avoid"
                                                         >
-                                                            <td className="bg-slate-50 px-3.5 py-1 font-bold uppercase text-slate-700 border-r border-slate-200">
+                                                            <td className="bg-slate-50 px-3.5 py-1 font-bold text-slate-700 border-r border-slate-200">
                                                                 {floor.name}
                                                             </td>
                                                             <td
                                                                 colSpan={2}
-                                                                className="px-3.5 py-1 text-[10px] uppercase text-slate-800 border-r border-slate-200"
+                                                                className="px-3.5 py-1 text-[10px] text-slate-800 border-r border-slate-200"
                                                             >
                                                                 {floor.description || '—'}
                                                             </td>

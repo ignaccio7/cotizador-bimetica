@@ -13,7 +13,7 @@ return [
     */
     'show_warnings' => false,   // Throw an Exception on warnings from dompdf
 
-    'public_path' => null,  // Override the public path if needed
+    'public_path' => env('DOMPDF_PUBLIC_PATH') ?: (is_dir(public_path()) ? public_path() : base_path()), // Safe fallback on shared hosting (e.g. Hostinger public_html)
 
     /*
      * Dejavu Sans font is missing glyphs for converted entities, turn it off if you need to show € and £.
@@ -64,7 +64,7 @@ return [
          * The temporary directory is required to download remote images and when
          * using the PDFLib back end.
          */
-        'temp_dir' => sys_get_temp_dir(),
+        'temp_dir' => storage_path('app/dompdf_tmp'),
 
         /**
          * ==== IMPORTANT ====

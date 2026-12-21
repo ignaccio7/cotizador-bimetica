@@ -30,9 +30,9 @@
             }
         </style>
 
-        <link rel="icon" href="/favicon.ico" sizes="any">
-        <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-        <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+        <link rel="icon" href="/logo-bimetica.ico?v=1" type="image/x-icon" sizes="any">
+        <link rel="shortcut icon" href="/logo-bimetica.ico?v=1" type="image/x-icon">
+        <link rel="apple-touch-icon" href="/logo-bimetica.jpeg">
 
         @fonts
 

@@ -120,11 +120,11 @@ function InitialFormEditor({
             ? Math.round((1 - Number(quote.total_amount) / quoteServicesSum) * 100)
             : 0;
     const defaultQuoteDiscountStr = String(defaultQuoteDiscount);
-    const defaultInvoiceType = fieldOptions.invoiceTypes[0] ?? 'FACTURA';
+    const defaultInvoiceType = '';
     const serviceInfoNames = serviceInfoParameterGroup
         ? parameters.filter((p) => p.group === serviceInfoParameterGroup).map((p) => p.name)
         : [];
-    const defaultPaymentMethod = serviceInfoNames[0] ?? '';
+    const defaultPaymentMethod = '';
 
     const [selectedServiceIds, setSelectedServiceIds] = useState<number[]>(() => {
         if (isEditing && activeInitialForm?.services && activeInitialForm.services.length > 0) {
@@ -166,14 +166,11 @@ function InitialFormEditor({
     const [values, setValues] = useState({
         clientCi: quote.client?.ci ?? '',
         projectAddress: activeInitialForm?.project_address ?? quote.project_address ?? '',
-        advertisingChannel:
-            activeInitialForm?.extra_data?.advertising_channel ?? fieldOptions.advertisingChannels[0] ?? '',
-        attentionType:
-            activeInitialForm?.extra_data?.attention_type ?? fieldOptions.attentionTypes[0] ?? '',
+        advertisingChannel: activeInitialForm?.extra_data?.advertising_channel ?? '',
+        attentionType: activeInitialForm?.extra_data?.attention_type ?? '',
         formDate:
             activeInitialForm?.form_date ?? new Date().toLocaleDateString('en-CA'),
-        projectCondition:
-            activeInitialForm?.extra_data?.project_condition ?? fieldOptions.projectConditions[0] ?? '',
+        projectCondition: activeInitialForm?.extra_data?.project_condition ?? '',
     });
     const [additionalClientCis, setAdditionalClientCis] = useState<string[]>(() =>
         (quote.client?.additional_clients ?? []).map((extra) => extra.ci ?? '')

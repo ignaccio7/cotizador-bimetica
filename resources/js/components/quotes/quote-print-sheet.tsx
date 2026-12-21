@@ -22,6 +22,7 @@ interface QuotePrintSheetProps {
     clientData: ClientData;
     floorGroups: FloorGroupItem[];
     activeServices: ServiceItem[];
+    catalogServiceNames?: string[];
     serviceVariables?: Record<number, Record<string, string>>;
     designParameters?: DesignParameters;
     availableParameters?: ParameterItem[];
@@ -65,10 +66,13 @@ function SectionTabHeader({ title }: { title: string }) {
  */
 function FloorTablePrintCard({ group }: { group: FloorGroupItem }) {
     const activeFloors = group.floors.filter((f) => f.isActive);
-    const totalArea = activeFloors.reduce(
-        (sum, f) => sum + (parseFloat(String(f.area)) || 0),
-        0
-    );
+    const totalArea =
+        Math.round(
+            activeFloors.reduce(
+                (sum, f) => sum + (parseFloat(String(f.area)) || 0),
+                0
+            ) * 100
+        ) / 100;
 
     const isLargeTable = activeFloors.length > 10;
 
@@ -103,10 +107,10 @@ function FloorTablePrintCard({ group }: { group: FloorGroupItem }) {
                                 key={floor.id}
                                 className="border-b border-slate-200 break-inside-avoid"
                             >
-                                <td className="px-3.5 py-1.5 font-bold text-slate-800 uppercase whitespace-nowrap border-r border-slate-200">
+                                <td className="px-3.5 py-1.5 font-bold text-slate-800 whitespace-nowrap border-r border-slate-200">
                                     {floor.name}
                                 </td>
-                                <td className="px-3.5 py-1.5 text-slate-700 uppercase border-r border-slate-200">
+                                <td className="px-3.5 py-1.5 text-slate-700 border-r border-slate-200">
                                     {floor.description || '—'}
                                 </td>
                                 <td className="px-3.5 py-1.5 text-center font-mono font-bold text-slate-900">
@@ -378,6 +382,7 @@ export function QuotePrintSheet({
     clientData,
     floorGroups,
     activeServices,
+    catalogServiceNames,
     serviceVariables = {},
     designParameters = {},
     availableParameters = [],
@@ -653,12 +658,20 @@ export function QuotePrintSheet({
                                     </div>
 
                                     {/* Franja institucional dorada al pie de la tarjeta */}
-                                    {activeServices.length > 0 && (
+                                    {(catalogServiceNames && catalogServiceNames.length > 0
+                                        ? catalogServiceNames
+                                        : activeServices.map((s) => s.name)
+                                    ).length > 0 && (
                                         <div className="bg-[#fdf6e2] border-t-2 border-[#fbad03] px-4 py-1.5 text-center text-[10.5px] font-medium text-slate-800">
                                             La empresa <strong className="text-[#002845]">BIMETICA</strong>,
                                             ofrece sus servicios en:{' '}
                                             <span className="font-bold text-[#002845]">
-                                                {activeServices.map((s) => s.name).join(' - ')}.
+                                                {(catalogServiceNames &&
+                                                catalogServiceNames.length > 0
+                                                    ? catalogServiceNames
+                                                    : activeServices.map((s) => s.name)
+                                                ).join(' - ')}
+                                                .
                                             </span>
                                         </div>
                                     )}

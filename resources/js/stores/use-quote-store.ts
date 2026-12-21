@@ -30,8 +30,8 @@ export const INITIAL_FLOOR_GROUPS: FloorGroupItem[] = [
         floors: [
             {
                 id: 'floor-1',
-                name: 'PLANTA BAJA',
-                description: 'Acceso peatonal, vehicular y ambientes sociales',
+                name: '01° PLANTA',
+                description: '',
                 area: '',
                 isActive: true,
             },
@@ -224,8 +224,8 @@ export const useQuoteStore = create<QuoteState>((set) => ({
                 floors: [
                     {
                         id: 'floor-1',
-                        name: 'PLANTA BAJA',
-                        description: 'Acceso peatonal, vehicular y ambientes sociales',
+                        name: '01° PLANTA',
+                        description: '',
                         area: '',
                         isActive: true,
                     },

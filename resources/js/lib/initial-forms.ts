@@ -213,7 +213,7 @@ export function buildServiceBlocks(
     serviceEntries: Record<number, ServiceFormEntry>,
     designParameters: Record<string, string>,
     parameters: ParameterItem[],
-    defaultInvoiceType = 'FACTURA'
+    defaultInvoiceType = ''
 ): ServiceBlockData[] {
     return (quote.quote_services || [])
         .filter((qs) => selectedServiceIds.includes(qs.service_id))

@@ -164,7 +164,7 @@ export default function UsersIndex({ users, filters }: Props) {
                     <form onSubmit={handleSearch} className="relative flex-1 sm:max-w-md">
                         <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                         <Input
-                            placeholder="Buscar por nombre, correo o rol..."
+                            placeholder="Buscar por nombre, usuario, correo o rol..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                             className="pl-9 pr-8 text-xs bg-card"
@@ -239,13 +239,16 @@ export default function UsersIndex({ users, filters }: Props) {
                                                                     </span>
                                                                 )}
                                                             </div>
+                                                            <span className="font-mono text-[11px] text-primary/90">
+                                                                @{user.username}
+                                                            </span>
                                                         </div>
                                                     </div>
                                                 </td>
 
                                                 {/* Correo Electrónico */}
                                                 <td className="py-3.5 px-4 font-mono text-muted-foreground">
-                                                    {user.email}
+                                                    {user.email || <span className="text-muted-foreground/50">—</span>}
                                                 </td>
 
                                                 {/* Rol */}

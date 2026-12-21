@@ -83,7 +83,7 @@ export function QuoteSaveButton({
                 title={
                     isEditing
                         ? 'Guardar los cambios realizados en esta cotización'
-                        : 'Guardar cotización como borrador oficial en la base de datos'
+                        : 'Guardar cotización en el sistema'
                 }
             >
                 {processing ? (
@@ -97,7 +97,7 @@ export function QuoteSaveButton({
                     <>
                         <Save className="size-4 text-secondary" />
                         <span>
-                            {isEditing ? 'Actualizar Cotización' : 'Guardar Cotización (Borrador)'}
+                            {isEditing ? 'Actualizar Cotización' : 'Guardar Cotización'}
                         </span>
                     </>
                 )}

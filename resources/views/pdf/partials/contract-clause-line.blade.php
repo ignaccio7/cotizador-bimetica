@@ -36,8 +36,10 @@
             $priceDetailHtml .= ', en función a <strong>' . e($areaText) . '</strong>';
         }
         if ($tariffText !== '') {
+            $isBareTariff = (bool) preg_match('/^(\d|AF\b|Bs\.)/i', $tariffText);
+            $tariffPrefix = $isBareTariff ? 'con un arancel de ' : 'con ';
             $priceDetailHtml .= ($areaText !== '' ? ' ' : ', ')
-                . 'con un arancel de <strong>' . e($tariffText) . '</strong>';
+                . $tariffPrefix . '<strong>' . e($tariffText) . '</strong>';
         }
     }
 

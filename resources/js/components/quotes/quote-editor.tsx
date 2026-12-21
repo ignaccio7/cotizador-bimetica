@@ -174,10 +174,13 @@ export function QuoteEditor({
                 service_info_parameter_group: serviceInfoParameterGroup,
             },
             floor_groups: floorGroups.map((group) => {
-                const totalArea = group.floors.reduce(
-                    (sum, floor) => sum + (Number(floor.area) || 0),
-                    0
-                );
+                const totalArea =
+                    Math.round(
+                        group.floors.reduce(
+                            (sum, floor) => sum + (Number(floor.area) || 0),
+                            0
+                        ) * 100
+                    ) / 100;
                 return {
                     id: group.id,
                     table_name: group.table_name.trim(),
@@ -408,10 +411,13 @@ export function QuoteEditor({
                                 <div className="space-y-1.5 max-h-40 overflow-y-auto pr-0.5">
                                     {floorGroups.map((group) => {
                                         const isCurrentActive = group.id === activeGroup.id;
-                                        const groupArea = group.floors.reduce((sum, f) => {
-                                            if (!f.isActive) return sum;
-                                            return sum + (parseFloat(String(f.area)) || 0);
-                                        }, 0);
+                                        const groupArea =
+                                            Math.round(
+                                                group.floors.reduce((sum, f) => {
+                                                    if (!f.isActive) return sum;
+                                                    return sum + (parseFloat(String(f.area)) || 0);
+                                                }, 0) * 100
+                                            ) / 100;
 
                                         return (
                                             <button
@@ -575,6 +581,7 @@ export function QuoteEditor({
                     availableParameters={availableParameters}
                     floorGroups={floorGroups}
                     activeServices={activeServices}
+                    catalogServiceNames={availableServices.map((s) => s.name)}
                     serviceVariables={serviceVariables}
                     totalFormula={totalFormula}
                     clientParameterGroup={clientParameterGroup}

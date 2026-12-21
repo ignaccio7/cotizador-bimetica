@@ -28,6 +28,7 @@ class UserController extends Controller
 
             $query->where(function ($q) use ($search, $like) {
                 $q->where('name', $like, "%{$search}%")
+                    ->orWhere('username', $like, "%{$search}%")
                     ->orWhere('email', $like, "%{$search}%")
                     ->orWhere('role', $like, "%{$search}%");
             });
@@ -52,7 +53,8 @@ class UserController extends Controller
 
         $user = User::create([
             'name' => $validated['name'],
-            'email' => $validated['email'],
+            'username' => $validated['username'],
+            'email' => $validated['email'] ?? null,
             'role' => $validated['role'],
             'password' => Hash::make($validated['password']),
             'email_verified_at' => now(),
@@ -76,7 +78,8 @@ class UserController extends Controller
         }
 
         $user->name = $validated['name'];
-        $user->email = $validated['email'];
+        $user->username = $validated['username'];
+        $user->email = $validated['email'] ?? null;
         $user->role = $validated['role'];
 
         if (! empty($validated['password'])) {

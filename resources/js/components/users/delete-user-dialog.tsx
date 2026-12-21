@@ -50,7 +50,7 @@ export function DeleteUserDialog({
                     <DialogDescription className="text-xs text-muted-foreground mt-1.5 leading-relaxed">
                         {isSelf ? (
                             <span>
-                                No puedes eliminar tu propia cuenta de usuario (<strong className="text-foreground">{user.email}</strong>).
+                                No puedes eliminar tu propia cuenta de usuario (<strong className="text-foreground">@{user.username}</strong>).
                                 Para dar de baja este usuario, solicita a otro administrador que lo realice.
                             </span>
                         ) : hasQuotes ? (
@@ -63,7 +63,7 @@ export function DeleteUserDialog({
                             <span>
                                 ¿Estás seguro de que deseas eliminar al usuario{' '}
                                 <strong className="text-foreground">"{user.name}"</strong> (
-                                <span className="font-mono text-primary">{user.email}</span>)?
+                                <span className="font-mono text-primary">@{user.username}</span>)?
                                 Esta acción eliminará su acceso al sistema y no se puede deshacer.
                             </span>
                         )}

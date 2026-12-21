@@ -33,11 +33,13 @@ return [
         'symbols' => 'El campo :attribute debe contener al menos un símbolo.',
         'uncompromised' => 'La contraseña elegida aparece en filtraciones de seguridad. Por favor elige otra.',
     ],
+    'regex' => 'El formato del campo :attribute no es válido.',
     'required' => 'El campo :attribute es obligatorio.',
     'string' => 'El campo :attribute debe ser texto.',
     'unique' => 'El valor de :attribute ya está registrado.',
     'attributes' => [
         'name' => 'nombre',
+        'username' => 'usuario',
         'email' => 'correo electrónico',
         'password' => 'contraseña',
         'current_password' => 'contraseña actual',

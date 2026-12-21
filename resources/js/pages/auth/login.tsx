@@ -24,21 +24,28 @@ export default function Login({ status }: Props) {
                 {({ processing, errors }) => (
                     <div className="grid gap-5">
                         <div className="grid gap-2">
-                            <Label htmlFor="email" className="text-xs font-bold text-foreground">
-                                Correo Electrónico
+                            <Label htmlFor="username" className="text-xs font-bold text-foreground">
+                                Usuario
                             </Label>
                             <Input
-                                id="email"
-                                type="email"
-                                name="email"
+                                id="username"
+                                type="text"
+                                name="username"
                                 required
                                 autoFocus
                                 tabIndex={1}
-                                autoComplete="email"
-                                placeholder="usuario@bimetica.com"
-                                className="h-10"
+                                autoComplete="username"
+                                autoCapitalize="none"
+                                spellCheck={false}
+                                placeholder="ej. admin"
+                                onInput={(e) => {
+                                    e.currentTarget.value = e.currentTarget.value
+                                        .toLowerCase()
+                                        .replace(/\s+/g, '');
+                                }}
+                                className="h-10 lowercase"
                             />
-                            <InputError message={errors.email} />
+                            <InputError message={errors.username} />
                         </div>
 
                         <div className="grid gap-2">

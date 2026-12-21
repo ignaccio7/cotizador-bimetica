@@ -32,7 +32,7 @@ export function BimeticaBrandHeader() {
                             <span className="text-[14px] font-black tracking-widest text-white">
                                 BIMETICA
                             </span>
-                            <span className="mt-1 text-[8.5px] font-bold tracking-wider text-[#6bb6d9]">
+                            <span className="mt-1 text-[8.5px] font-bold tracking-wider text-[#fbad03]">
                                 DISEÑO Y CONSTRUCCIÓN
                             </span>
                         </div>

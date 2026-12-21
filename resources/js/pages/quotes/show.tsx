@@ -103,6 +103,7 @@ interface QuoteDetail {
 interface Props {
     quote: QuoteDetail;
     parameters?: ParameterItem[];
+    catalogServiceNames?: string[];
     totalFormula?: string;
     clientParameterGroup?: string;
     serviceInfoParameterGroup?: string;
@@ -114,7 +115,7 @@ const STATUS_CONFIG: Record<
     { label: string; bg: string; text: string; border: string; icon: typeof Clock }
 > = {
     draft: {
-        label: 'Borrador',
+        label: 'Cotización',
         bg: 'bg-amber-50 dark:bg-amber-950/40',
         text: 'text-amber-700 dark:text-amber-300',
         border: 'border-amber-200 dark:border-amber-800',
@@ -153,6 +154,7 @@ const STATUS_CONFIG: Record<
 export default function QuoteShow({
     quote,
     parameters = [],
+    catalogServiceNames = [],
     totalFormula = 'services_subtotal',
     clientParameterGroup = '',
     serviceInfoParameterGroup = '',
@@ -306,8 +308,8 @@ export default function QuoteShow({
                     </div>
                 )}
                 {/* BARRA DE ACCIONES SUPERIOR (SIN MOTOR DE CÁLCULO — OCULTA AL IMPRIMIR) */}
-                <div className="w-full flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between print:hidden">
-                    <div className="flex items-center gap-2.5">
+                <div className="w-full flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between print:hidden">
+                    <div className="flex items-center gap-2.5 shrink-0">
                         <Link
                             href={quotesRoute.index()}
                             className="inline-flex size-9 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground hover:border-primary/40 transition-colors shadow-2xs"
@@ -333,14 +335,14 @@ export default function QuoteShow({
                         </div>
                     </div>
 
-                    {/* Botones de Acción: Editar (si es borrador sin FI), Desglosar e Imprimir */}
-                    <div className="flex flex-wrap items-center gap-2">
+                    {/* Botones de Acción alineados a la derecha */}
+                    <div className="flex flex-wrap items-center justify-end gap-2 sm:ml-auto">
                         {canEditQuote && (
                             <>
                                 <Link
                                     href={quotesRoute.edit({ quote: quote.id })}
                                     className="h-9 px-3 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:hover:bg-amber-950/60 dark:text-amber-200 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors shadow-2xs"
-                                    title="Editar cotización en borrador"
+                                    title="Editar cotización"
                                 >
                                     <Pencil className="size-3.5" />
                                     <span>Editar</span>
@@ -350,7 +352,7 @@ export default function QuoteShow({
                                     onClick={() => setDeleteOpen(true)}
                                     disabled={deleting}
                                     className="h-9 px-3 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
-                                    title="Eliminar cotización en borrador"
+                                    title="Eliminar cotización"
                                 >
                                     <Trash2 className="size-3.5" />
                                     <span>Eliminar</span>
@@ -469,6 +471,7 @@ export default function QuoteShow({
                         clientData={clientData}
                         floorGroups={floorGroups}
                         activeServices={activeServices}
+                        catalogServiceNames={catalogServiceNames}
                         serviceVariables={serviceVariables}
                         designParameters={designParameters}
                         availableParameters={parameters}

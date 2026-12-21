@@ -1,4 +1,5 @@
-import { Facebook, Globe, Instagram, Linkedin, Youtube } from 'lucide-react';
+import { Facebook, Globe, Instagram } from 'lucide-react';
+import { Fragment } from 'react';
 import { Icon } from '@/components/ui/icon';
 
 function TikTokIcon({ className }: { className?: string }) {
@@ -11,33 +12,21 @@ function TikTokIcon({ className }: { className?: string }) {
 
 const SOCIAL_NETWORKS = [
     {
-        name: 'Facebook',
-        href: 'https://www.facebook.com/share/1HiFvpfjTn/?mibextid=wwXIfr',
-        boxClass: 'bg-[#3b5998] text-white border-[#3b5998]',
-        iconNode: Facebook,
-    },
-    {
         name: 'TikTok',
-        href: 'https://www.tiktok.com/@bimetica.srl?_r=1&_t=ZS-94kTWT5M7d2',
-        boxClass: 'bg-white text-black border-gray-300',
+        label: 'tiktok.com/@bimetica.srl',
+        href: 'https://www.tiktok.com/@bimetica.srl',
         iconNode: null,
     },
     {
-        name: 'YouTube',
-        href: 'https://www.youtube.com/channel/UC1FAxBYIbDxHRZV1esLxjjA',
-        boxClass: 'bg-[#c4302b] text-white border-[#c4302b]',
-        iconNode: Youtube,
-    },
-    {
-        name: 'LinkedIn',
-        href: 'https://www.linkedin.com/company/bimeticasrl/',
-        boxClass: 'bg-[#0077b5] text-white border-[#0077b5]',
-        iconNode: Linkedin,
+        name: 'Facebook',
+        label: 'facebook.com/BimeticaBolivia',
+        href: 'https://www.facebook.com/BimeticaBolivia',
+        iconNode: Facebook,
     },
     {
         name: 'Instagram',
-        href: 'https://www.instagram.com/bimetica_bol?igsh=dWJyaDJsbWQzcmx6',
-        boxClass: 'bg-gradient-to-tr from-[#f58529] via-[#dd2a7b] to-[#8134af] text-white border-[#dd2a7b]',
+        label: 'instagram.com/bimetica_bol/',
+        href: 'https://www.instagram.com/bimetica_bol/',
         iconNode: Instagram,
     },
 ] as const;
@@ -56,29 +45,33 @@ export function BimeticaSocialLinks({
 }: BimeticaSocialLinksProps) {
     if (variant === 'footer') {
         return (
-            <div className="flex flex-wrap items-center justify-center gap-2">
-                <span className="text-[9px] font-semibold text-white/80">
-                    Síguenos en nuestras redes:
-                </span>
-                <div className="flex items-center gap-1.5">
-                    {SOCIAL_NETWORKS.map((net) => (
+            <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[9.5px] font-medium text-white">
+                {SOCIAL_NETWORKS.map((net, index) => (
+                    <Fragment key={net.name}>
+                        {index > 0 && (
+                            <span className="text-white/40 select-none" aria-hidden="true">
+                                |
+                            </span>
+                        )}
                         <a
-                            key={net.name}
                             href={net.href}
                             target="_blank"
                             rel="noopener noreferrer"
                             title={`Bimetica en ${net.name}`}
-                            aria-label={net.name}
-                            className={`inline-flex items-center justify-center size-4 rounded border shadow-2xs hover:opacity-90 transition-opacity ${net.boxClass}`}
+                            className="inline-flex items-center gap-1 text-white hover:underline transition-opacity"
                         >
                             {net.iconNode ? (
-                                <Icon iconNode={net.iconNode} className="size-2.5" />
+                                <Icon
+                                    iconNode={net.iconNode}
+                                    className="size-3 text-[#fbad03] shrink-0"
+                                />
                             ) : (
-                                <TikTokIcon className="size-2.5" />
+                                <TikTokIcon className="size-3 text-[#fbad03] shrink-0" />
                             )}
+                            <span>{net.label}</span>
                         </a>
-                    ))}
-                </div>
+                    </Fragment>
+                ))}
             </div>
         );
     }
@@ -94,7 +87,7 @@ export function BimeticaSocialLinks({
             >
                 Síguenos en nuestras redes:
             </p>
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
                 {SOCIAL_NETWORKS.map((net) => (
                     <a
                         key={net.name}
@@ -103,18 +96,17 @@ export function BimeticaSocialLinks({
                         rel="noopener noreferrer"
                         title={`Bimetica en ${net.name}`}
                         aria-label={net.name}
-                        className={`inline-flex items-center justify-center rounded border shadow-2xs hover:opacity-90 transition-opacity ${
-                            compact ? 'size-5' : 'size-6'
-                        } ${net.boxClass}`}
+                        className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-700 hover:underline"
                     >
                         {net.iconNode ? (
                             <Icon
                                 iconNode={net.iconNode}
-                                className={compact ? 'size-3' : 'size-3.5'}
+                                className={compact ? 'size-3 text-[#fbad03]' : 'size-3.5 text-[#fbad03]'}
                             />
                         ) : (
-                            <TikTokIcon className={compact ? 'size-3' : 'size-3.5'} />
+                            <TikTokIcon className={compact ? 'size-3 text-[#fbad03]' : 'size-3.5 text-[#fbad03]'} />
                         )}
+                        <span>{net.label}</span>
                     </a>
                 ))}
             </div>

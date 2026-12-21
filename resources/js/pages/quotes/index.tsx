@@ -92,7 +92,7 @@ interface Props {
 
 const STATUS_LABELS: Record<QuoteListItem['status'], { label: string; badgeClass: string }> = {
     draft: {
-        label: 'Borrador',
+        label: 'Cotización',
         badgeClass: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800',
     },
     formalized: {
@@ -396,7 +396,7 @@ export default function QuotesIndex({ quotes, filters }: Props) {
                                                                     <Link
                                                                         href={quotesRoute.edit({ quote: quote.id })}
                                                                         className="inline-flex items-center justify-center size-7 rounded-md text-muted-foreground hover:text-amber-600 hover:bg-amber-500/10 transition-colors"
-                                                                        title="Editar cotización en borrador"
+                                                                        title="Editar cotización"
                                                                     >
                                                                         <Pencil className="size-4" />
                                                                     </Link>
@@ -404,7 +404,7 @@ export default function QuotesIndex({ quotes, filters }: Props) {
                                                                         type="button"
                                                                         onClick={() => setQuoteToDelete(quote)}
                                                                         className="inline-flex items-center justify-center size-7 rounded-md text-muted-foreground hover:text-rose-600 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                                                                        title="Eliminar cotización en borrador"
+                                                                        title="Eliminar cotización"
                                                                     >
                                                                         <Trash2 className="size-4" />
                                                                     </button>

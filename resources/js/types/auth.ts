@@ -3,7 +3,8 @@ export type UserRole = 'admin' | 'seller';
 export type User = {
     id: number;
     name: string;
-    email: string;
+    username: string;
+    email: string | null;
     role: UserRole;
     avatar?: string;
     email_verified_at: string | null;

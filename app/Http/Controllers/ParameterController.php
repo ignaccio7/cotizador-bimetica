@@ -19,7 +19,8 @@ class ParameterController extends Controller
     public function index(): Response
     {
         $parameters = Parameter::orderBy('group')
-            ->orderBy('name')
+            ->orderBy('created_at')
+            ->orderBy('id')
             ->get();
 
         $groupUsage = $this->buildGroupUsageMap(
