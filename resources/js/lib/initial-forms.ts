@@ -9,6 +9,7 @@ export interface AdditionalClientPayload {
     full_name: string;
     ci?: string | null;
     phone?: string | null;
+    address?: string | null;
 }
 
 export interface ClientPayload {
@@ -31,6 +32,7 @@ export function getAllQuoteClients(client?: ClientPayload | null): AdditionalCli
         full_name: client.full_name,
         ci: client.ci ?? null,
         phone: client.phone ?? null,
+        address: client.address ?? null,
     };
 
     const extras = (client.additional_clients ?? []).filter(
@@ -135,6 +137,7 @@ export interface QuotePayload {
     id: number;
     code: string;
     status: 'draft' | 'formalized' | 'designated' | 'signed' | 'cancelled';
+    project_address?: string | null;
     total_amount: number | string;
     filled_parameters?: Record<string, unknown>;
     filled_settings?: Record<string, string>;

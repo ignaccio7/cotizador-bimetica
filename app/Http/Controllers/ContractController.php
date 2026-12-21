@@ -111,6 +111,7 @@ class ContractController extends Controller
             ]);
 
             $created->services()->createMany($serviceRows);
+            $this->syncClientPersonalAddresses($quote, $validated['contract_data'] ?? []);
             $quote->syncWorkflowStatus();
 
             return $created;
@@ -190,8 +191,29 @@ class ContractController extends Controller
                 'contract_data' => $validated['contract_data'],
             ]);
 
-            $contract->services()->delete();
-            $contract->services()->createMany($serviceRows);
+            // Preservar las filas de contract_services existentes para no borrar sus Actas (service_acts)
+            $incomingServiceIds = collect($serviceRows)
+                ->pluck('service_id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            $contract->services()
+                ->whereNotIn('service_id', $incomingServiceIds)
+                ->doesntHave('acts')
+                ->delete();
+
+            $existingServiceIds = $contract->services()
+                ->pluck('service_id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            foreach ($serviceRows as $row) {
+                if (! in_array((int) $row['service_id'], $existingServiceIds, true)) {
+                    $contract->services()->create($row);
+                }
+            }
+
+            $this->syncClientPersonalAddresses($quote, $validated['contract_data'] ?? []);
             $quote->syncWorkflowStatus();
         });
 
@@ -429,6 +451,34 @@ class ContractController extends Controller
             ->unique()
             ->values()
             ->all();
+    }
+
+    /**
+     * Sync personal C.I. domiciles captured in the Contract onto each real Client row.
+     *
+     * @param  array<string, mixed>  $contractData
+     */
+    protected function syncClientPersonalAddresses(Quote $quote, array $contractData): void
+    {
+        $orderedClients = $quote->clients()->get()->values();
+        if ($orderedClients->isEmpty() && $quote->client) {
+            $orderedClients = collect([$quote->client]);
+        }
+
+        $primaryAddress = trim((string) ($contractData['client_address'] ?? ''));
+        if ($primaryAddress !== '' && ($primary = $orderedClients->get(0))) {
+            $primary->update(['address' => $primaryAddress]);
+        }
+
+        foreach ((array) ($contractData['additional_clients'] ?? []) as $idx => $extra) {
+            if (! is_array($extra)) {
+                continue;
+            }
+            $extraAddress = trim((string) ($extra['address'] ?? ''));
+            if ($extraAddress !== '' && ($coOwner = $orderedClients->get((int) $idx + 1))) {
+                $coOwner->update(['address' => $extraAddress]);
+            }
+        }
     }
 
     /**

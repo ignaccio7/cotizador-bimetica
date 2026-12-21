@@ -3,32 +3,31 @@
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use Illuminate\Auth\Middleware\RequirePassword;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth'])->group(function () {
-    Route::redirect('settings', '/settings/profile');
-
-    Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
-});
-
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::delete('settings/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::get('settings', function (Request $request) {
+        return $request->user()?->isAdmin()
+            ? redirect()->route('profile.edit')
+            : redirect()->route('appearance.edit');
+    })->name('settings.index');
 
-    Route::get('settings/security', [SecurityController::class, 'edit'])
-        ->middleware(RequirePassword::class)
-        ->name('security.edit');
-
-    Route::put('settings/password', [SecurityController::class, 'update'])
-        ->middleware('throttle:6,1')
-        ->name('user-password.update');
-
+    // Apariencia disponible para todos los usuarios (Admin y Vendedor)
     Route::inertia('settings/appearance', 'settings/appearance')->name('appearance.edit');
-});
 
-Route::get('.well-known/passkey-endpoints', function () {
-    return response()->json([
-        'enroll' => route('security.edit'),
-        'manage' => route('security.edit'),
-    ]);
-})->name('well-known.passkeys');
+    // Perfil y Cambio de Contraseña exclusivos para Administradores
+    Route::middleware(['role:admin'])->group(function () {
+        Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+        Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
+        Route::delete('settings/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+
+        Route::get('settings/security', [SecurityController::class, 'edit'])
+            ->middleware(RequirePassword::class)
+            ->name('security.edit');
+
+        Route::put('settings/password', [SecurityController::class, 'update'])
+            ->middleware('throttle:6,1')
+            ->name('user-password.update');
+    });
+});

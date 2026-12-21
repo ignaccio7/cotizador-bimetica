@@ -24,7 +24,6 @@ import { QuotePrintSheet } from '@/components/quotes/quote-print-sheet';
 import { QuoteSaveButton } from '@/components/quotes/quote-save-button';
 import { QuoteServiceSheetBlock } from '@/components/quotes/quote-service-sheet-block';
 import { QuoteServicesSelector } from '@/components/quotes/quote-services-selector';
-import { QuoteShareWhatsappButton } from '@/components/quotes/quote-share-whatsapp-button';
 import { QuoteSheetFooter } from '@/components/quotes/quote-sheet-footer';
 import {
     validateQuoteWithZod,
@@ -522,17 +521,6 @@ export function QuoteEditor({
                                     <Printer className="size-4 text-secondary" />
                                     <span>Imprimir / Guardar como PDF</span>
                                 </button>
-
-                                <QuoteShareWhatsappButton
-                                    quoteCode={quoteCode}
-                                    clientData={clientData}
-                                    activeServices={activeServices}
-                                    serviceVariables={serviceVariables}
-                                    designParameters={designParameters}
-                                    availableParameters={availableParameters}
-                                    totalFormula={totalFormula}
-                                    clientParameterGroup={clientParameterGroup}
-                                />
 
                                 {/* ENLACES SUTILES: DESGLOSAR PROPUESTA Y MOSTRAR MONTO TOTAL */}
                                 <div className="flex items-center justify-between gap-2 pt-0.5">

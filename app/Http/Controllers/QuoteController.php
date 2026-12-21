@@ -106,14 +106,15 @@ class QuoteController extends Controller
     public function store(StoreQuoteRequest $request): RedirectResponse
     {
         $quote = DB::transaction(function () use ($request) {
-            // 1. Resolver o crear cliente principal y copropietarios reales en `clients`
+            // 1. Resolver o crear cliente principal y copropietarios reales en `clients` (sin tocar su domicilio personal)
             $clientData = $request->input('client', []);
+            $projectAddress = trim((string) ($clientData['address'] ?? '')) ?: null;
+
             $primaryClient = $this->resolveOrCreateClient([
                 'id' => $request->input('client_id'),
                 'full_name' => $clientData['full_name'] ?? null,
                 'ci' => $clientData['ci'] ?? null,
                 'phone' => $clientData['phone'] ?? null,
-                'address' => $clientData['address'] ?? null,
             ]);
 
             $orderedClients = [$primaryClient];
@@ -126,16 +127,16 @@ class QuoteController extends Controller
                     'full_name' => $extra['full_name'] ?? null,
                     'ci' => $extra['ci'] ?? null,
                     'phone' => $extra['phone'] ?? null,
-                    'address' => null,
                 ]);
             }
 
-            // 2. Crear el encabezado de la cotización y sincronizar pivote client_quote
+            // 2. Crear el encabezado de la cotización (con su propia dirección de obra) y sincronizar pivote client_quote
             $quote = Quote::create([
                 'code' => Quote::generateNextCode(),
                 'client_id' => $primaryClient->id,
                 'seller_id' => auth()->id() ?? 1,
                 'status' => $request->input('status', 'draft'),
+                'project_address' => $projectAddress,
                 'total_amount' => $request->input('total_amount'),
                 'filled_parameters' => $request->input('filled_parameters', []),
                 'filled_settings' => $request->input('filled_settings', []),
@@ -257,14 +258,14 @@ class QuoteController extends Controller
         }
 
         DB::transaction(function () use ($request, $quote) {
-            // 1. Actualizar cliente principal y sincronizar copropietarios reales en client_quote
+            // 1. Actualizar cliente principal y sincronizar copropietarios reales en client_quote (sin pisar domicilio personal)
             $clientData = $request->input('client', []);
+            $projectAddress = trim((string) ($clientData['address'] ?? '')) ?: null;
             if ($quote->client && is_array($clientData) && ! empty($clientData['full_name'])) {
                 $quote->client->update([
                     'full_name' => trim((string) $clientData['full_name']),
                     'ci' => Client::normalizeCi($clientData['ci'] ?? null),
                     'phone' => trim((string) ($clientData['phone'] ?? '')) ?: null,
-                    'address' => trim((string) ($clientData['address'] ?? '')) ?: null,
                 ]);
 
                 $orderedClients = $this->resolveUpdatedCoOwners(
@@ -275,8 +276,9 @@ class QuoteController extends Controller
                 $this->syncQuoteClientsPivot($quote, $orderedClients);
             }
 
-            // 2. Actualizar totales, parámetros y configuración congelada de la cotización
+            // 2. Actualizar dirección de obra, totales, parámetros y configuración congelada de la cotización
             $quote->update([
+                'project_address' => $projectAddress,
                 'total_amount' => $request->input('total_amount'),
                 'filled_parameters' => $request->input('filled_parameters', []),
                 'filled_settings' => $request->input('filled_settings', []),
@@ -385,7 +387,8 @@ class QuoteController extends Controller
     }
 
     /**
-     * Reuse an existing client by ID (filling only empty phone/address/ci) or create a new Client row.
+     * Reuse an existing client by ID (filling only empty phone/ci) or create a new Client row.
+     * Note: clients.address stores personal C.I. domicile (updated from Contract or Clients module), not quote work-site address.
      *
      * @param  array<string, mixed>  $data
      */
@@ -394,7 +397,6 @@ class QuoteController extends Controller
         $existingId = (int) ($data['id'] ?? 0);
         $normalizedCi = Client::normalizeCi(isset($data['ci']) ? (string) $data['ci'] : null);
         $phone = trim((string) ($data['phone'] ?? '')) ?: null;
-        $address = trim((string) ($data['address'] ?? '')) ?: null;
 
         if ($existingId > 0) {
             $existing = Client::findOrFail($existingId);
@@ -405,9 +407,6 @@ class QuoteController extends Controller
             }
             if (! $existing->phone && $phone) {
                 $fill['phone'] = $phone;
-            }
-            if (! $existing->address && $address) {
-                $fill['address'] = $address;
             }
 
             if ($fill !== []) {
@@ -422,7 +421,6 @@ class QuoteController extends Controller
             'full_name' => trim((string) ($data['full_name'] ?? '')) ?: 'Cliente Sin Nombre',
             'ci' => $normalizedCi,
             'phone' => $phone,
-            'address' => $address,
         ]);
     }
 

@@ -102,7 +102,7 @@ export function DesignationEditor({
           )
         : '';
 
-    const projectAddress = sourceInitialForm.project_address || quote.client?.address || '';
+    const projectAddress = sourceInitialForm.project_address || quote.project_address || '';
     const projectCondition = sourceInitialForm.extra_data?.project_condition || '—';
 
     const [selectedServiceIds, setSelectedServiceIds] = useState<number[]>(() => {

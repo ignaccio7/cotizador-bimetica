@@ -156,14 +156,14 @@ export function ContractEditor({
         const extraClients: ContractClientEntry[] = allClients.slice(1).map((c) => ({
             name: c.full_name.trim(),
             ci: c.ci ? `No ${c.ci.trim()}` : '',
-            address: '',
+            address: c.address?.trim() || '',
         }));
         const phones = allClients.map((c) => (c.phone ? c.phone.trim() : '')).filter(Boolean);
 
         return {
             client_name: primaryClient?.full_name.trim() || '',
             client_ci: primaryClient?.ci ? `No ${primaryClient.ci.trim()}` : '',
-            client_address: '',
+            client_address: primaryClient?.address?.trim() || '',
             additional_clients: extraClients,
             client_email: '',
             client_whatsapp: phones.join(' - '),

@@ -165,7 +165,7 @@ function InitialFormEditor({
 
     const [values, setValues] = useState({
         clientCi: quote.client?.ci ?? '',
-        projectAddress: activeInitialForm?.project_address ?? quote.client?.address ?? '',
+        projectAddress: activeInitialForm?.project_address ?? quote.project_address ?? '',
         advertisingChannel:
             activeInitialForm?.extra_data?.advertising_channel ?? fieldOptions.advertisingChannels[0] ?? '',
         attentionType:

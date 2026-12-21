@@ -27,7 +27,6 @@ import type { FloorGroupItem } from '@/components/quotes/quote-floor-table';
 import { QuoteInitialFormsMenu } from '@/components/quotes/quote-initial-forms-menu';
 import type { QuoteInitialFormSummary } from '@/components/quotes/quote-initial-forms-menu';
 import { QuotePrintSheet } from '@/components/quotes/quote-print-sheet';
-import { QuoteShareWhatsappButton } from '@/components/quotes/quote-share-whatsapp-button';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -89,6 +88,7 @@ interface QuoteDetail {
     client_id: number;
     seller_id: number;
     status: 'draft' | 'formalized' | 'designated' | 'signed' | 'cancelled';
+    project_address?: string | null;
     total_amount: number | string;
     filled_parameters?: Record<string, unknown>;
     filled_settings?: Record<string, string>;
@@ -164,12 +164,12 @@ export default function QuoteShow({
     const statusCfg = STATUS_CONFIG[quote.status] || STATUS_CONFIG.draft;
     const StatusIcon = statusCfg.icon;
 
-    // 1. Adaptar datos del cliente (principal + copropietarios) al formato del documento oficial
+    // 1. Adaptar datos del cliente (principal + copropietarios) y dirección de obra propia de la cotización
     const clientData: ClientData = {
         fullName: quote.client?.full_name || '',
         phone: quote.client?.phone || '',
         ci: quote.client?.ci || '',
-        address: quote.client?.address || '',
+        address: quote.project_address || '',
         additionalClients: (quote.client?.additional_clients ?? []).map((extra) => ({
             fullName: extra.full_name ?? '',
             phone: extra.phone ?? '',
@@ -333,7 +333,7 @@ export default function QuoteShow({
                         </div>
                     </div>
 
-                    {/* Botones de Acción: Editar (si es borrador sin FI), Desglosar, Compartir por WhatsApp e Imprimir */}
+                    {/* Botones de Acción: Editar (si es borrador sin FI), Desglosar e Imprimir */}
                     <div className="flex flex-wrap items-center gap-2">
                         {canEditQuote && (
                             <>
@@ -410,19 +410,6 @@ export default function QuoteShow({
                                 </>
                             )}
                         </button>
-
-                        <QuoteShareWhatsappButton
-                            quoteCode={quote.code}
-                            clientData={clientData}
-                            activeServices={activeServices}
-                            serviceVariables={serviceVariables}
-                            designParameters={designParameters}
-                            availableParameters={parameters}
-                            advisorName={advisorName}
-                            totalFormula={totalFormula}
-                            clientParameterGroup={clientParameterGroup}
-                            className="sm:w-auto px-3.5 h-9"
-                        />
 
                         <button
                             type="button"

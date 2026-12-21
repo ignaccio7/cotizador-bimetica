@@ -59,7 +59,7 @@ interface Props {
 
 const STATUS_LABELS: Record<ClientQuoteHistoryItem['status'], { label: string; badgeClass: string }> = {
     draft: {
-        label: 'Borrador',
+        label: 'Cotización',
         badgeClass: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800',
     },
     formalized: {
@@ -212,12 +212,14 @@ export default function ClientShow({ client, quotes }: Props) {
                                     </div>
 
                                     <div className="space-y-1.5">
-                                        <Label htmlFor="client-address">Dirección</Label>
+                                        <Label htmlFor="client-address">
+                                            Domicilio personal (según C.I.)
+                                        </Label>
                                         <Input
                                             id="client-address"
                                             name="address"
                                             defaultValue={client.address ?? ''}
-                                            placeholder="Dirección registrada"
+                                            placeholder="Domicilio registrado en C.I. / Contrato"
                                         />
                                         {errors.address && (
                                             <p className="text-xs text-red-600">{errors.address}</p>

@@ -124,7 +124,6 @@ export const useQuoteStore = create<QuoteState>((set) => ({
                 fullName: client.full_name ?? '',
                 phone: client.phone ?? '',
                 ci: client.ci ?? '',
-                address: state.clientData.address || (client.address ?? ''),
             },
         }));
     },

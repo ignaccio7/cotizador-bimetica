@@ -24,6 +24,7 @@ class Quote extends Model
         'client_id',
         'seller_id',
         'status',
+        'project_address',
         'filled_parameters',
         'filled_settings',
         'total_amount',
@@ -82,6 +83,7 @@ class Quote extends Model
                     'full_name' => $c->full_name,
                     'phone' => $c->phone,
                     'ci' => $c->ci,
+                    'address' => $c->address,
                 ])
                 ->all();
         }

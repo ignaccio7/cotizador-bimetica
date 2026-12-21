@@ -24,6 +24,7 @@ interface EditableQuotePayload {
     id: number;
     code: string;
     status: string;
+    project_address?: string | null;
     filled_parameters?: Record<string, string | number | null> | null;
     client?: {
         id: number;
@@ -175,7 +176,7 @@ function buildEditSnapshot(
                 fullName: quote.client?.full_name ?? '',
                 phone: quote.client?.phone ?? '',
                 ci: quote.client?.ci ?? '',
-                address: quote.client?.address ?? '',
+                address: quote.project_address ?? '',
                 additionalClients: (quote.client?.additional_clients ?? []).map((extra) => ({
                     fullName: extra.full_name ?? '',
                     phone: extra.phone ?? '',
