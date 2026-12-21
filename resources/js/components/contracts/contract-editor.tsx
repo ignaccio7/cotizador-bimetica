@@ -531,6 +531,10 @@ export function ContractEditor({
                     onToggleService={handleToggleService}
                     onSelectAllServices={handleSelectAllServices}
                     onChangeFormDate={setFormDate}
+                    quoteId={quote.id}
+                    contractId={activeContract?.id}
+                    contractServices={activeContract?.services ?? []}
+                    companyServices={companyServices}
                 />
             </div>
 

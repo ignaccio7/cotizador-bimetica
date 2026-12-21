@@ -356,6 +356,32 @@ class QuoteController extends Controller
     }
 
     /**
+     * Cancel a quote (e.g. after client withdrawal / abandonment).
+     */
+    public function cancel(Quote $quote, Request $request): RedirectResponse
+    {
+        $this->authorizeQuoteAccess($quote, $request);
+
+        if ($quote->status !== 'cancelled') {
+            $quote->update(['status' => 'cancelled']);
+        }
+
+        return back()->with('success', "Cotización {$quote->code} cancelada correctamente.");
+    }
+
+    /**
+     * Reactivate a cancelled quote restoring its real workflow status (Admin only).
+     */
+    public function reactivate(Quote $quote): RedirectResponse
+    {
+        if ($quote->status === 'cancelled') {
+            $quote->syncWorkflowStatus(forceReactivate: true);
+        }
+
+        return back()->with('success', "Cotización {$quote->code} reactivada correctamente.");
+    }
+
+    /**
      * Reuse an existing client by ID (filling only empty phone/address/ci) or create a new Client row.
      *
      * @param  array<string, mixed>  $data

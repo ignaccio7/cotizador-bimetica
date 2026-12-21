@@ -8,6 +8,7 @@ use App\Http\Controllers\FormulaController;
 use App\Http\Controllers\InitialFormController;
 use App\Http\Controllers\ParameterController;
 use App\Http\Controllers\QuoteController;
+use App\Http\Controllers\ServiceActController;
 use App\Http\Controllers\ServiceController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\UserController;
@@ -31,6 +32,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('quotes/{quote}/edit', [QuoteController::class, 'edit'])->name('quotes.edit');
     Route::put('quotes/{quote}', [QuoteController::class, 'update'])->name('quotes.update');
     Route::patch('quotes/{quote}/clients', [QuoteController::class, 'updateClients'])->name('quotes.clients.update');
+    Route::patch('quotes/{quote}/cancel', [QuoteController::class, 'cancel'])->name('quotes.cancel');
     Route::delete('quotes/{quote}', [QuoteController::class, 'destroy'])->name('quotes.destroy');
     Route::get('quotes/{quote}/initial-forms/create', [InitialFormController::class, 'create'])->name('quotes.initial-forms.create');
     Route::post('quotes/{quote}/initial-forms', [InitialFormController::class, 'store'])->name('quotes.initial-forms.store');
@@ -47,9 +49,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('quotes/{quote}/contracts/{contract}', [ContractController::class, 'show'])->name('quotes.contracts.show');
     Route::put('quotes/{quote}/contracts/{contract}', [ContractController::class, 'update'])->name('quotes.contracts.update');
     Route::get('quotes/{quote}/contracts/{contract}/pdf', [ContractController::class, 'printPdf'])->name('quotes.contracts.pdf');
+    Route::get('quotes/{quote}/contracts/{contract}/services/{contractService}/acts/{type}', [ServiceActController::class, 'show'])
+        ->whereIn('type', ['delivery', 'withdrawal'])
+        ->name('quotes.contracts.acts.show');
+    Route::put('quotes/{quote}/contracts/{contract}/services/{contractService}/acts/{type}', [ServiceActController::class, 'save'])
+        ->whereIn('type', ['delivery', 'withdrawal'])
+        ->name('quotes.contracts.acts.save');
 
     // Rutas exclusivas para Administradores
     Route::middleware(['role:admin'])->group(function () {
+        Route::patch('quotes/{quote}/reactivate', [QuoteController::class, 'reactivate'])->name('quotes.reactivate');
         Route::delete('quotes/{quote}/contracts/{contract}', [ContractController::class, 'destroy'])->name('quotes.contracts.destroy');
         Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::resource('services', ServiceController::class)->only(['index', 'store', 'update', 'destroy']);

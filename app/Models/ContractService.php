@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ContractService extends Model
 {
@@ -43,5 +44,13 @@ class ContractService extends Model
     public function service(): BelongsTo
     {
         return $this->belongsTo(Service::class);
+    }
+
+    /**
+     * Get the delivery and/or withdrawal acts emitted for this contracted service.
+     */
+    public function acts(): HasMany
+    {
+        return $this->hasMany(ServiceAct::class)->orderBy('id');
     }
 }

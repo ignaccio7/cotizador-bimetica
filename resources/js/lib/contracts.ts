@@ -63,11 +63,19 @@ export type ContractFormData = {
     tariff_text: string;
 };
 
+export interface ServiceActSummary {
+    id: number;
+    contract_service_id: number;
+    type: 'delivery' | 'withdrawal';
+    act_date: string;
+}
+
 export interface ContractServiceRecord {
     id: number;
     contract_id: number;
     designation_service_id: number;
     service_id: number;
+    acts?: ServiceActSummary[];
 }
 
 export interface ContractRecord {

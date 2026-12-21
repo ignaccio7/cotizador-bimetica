@@ -135,6 +135,7 @@ class ContractController extends Controller
         $this->loadContractContext($quote, $sourceDesignation);
 
         $activeContract = $sourceDesignation->contracts->firstWhere('id', $contract->id) ?? $contract;
+        $activeContract->load('services.acts:id,contract_service_id,type,act_date');
 
         $designationServiceIds = $this->extractDesignationServiceIds($sourceDesignation);
         $allContractedIds = $this->extractContractServiceIds($sourceDesignation->contracts);

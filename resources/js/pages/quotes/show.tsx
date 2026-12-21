@@ -2,6 +2,7 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     AlertCircle,
     ArrowLeft,
+    Ban,
     Building2,
     CheckCircle2,
     Clock,
@@ -9,6 +10,7 @@ import {
     EyeOff,
     Pencil,
     Printer,
+    RotateCcw,
     Trash2,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -229,12 +231,18 @@ export default function QuoteShow({
         }
     })();
 
-    const { flash } = usePage<{ flash?: { success?: string; error?: string } }>().props;
+    const { auth, flash } = usePage<{
+        auth?: { user?: { role?: string } };
+        flash?: { success?: string; error?: string };
+    }>().props;
+    const isAdmin = auth?.user?.role === 'admin';
     const advisorName = quote.seller?.name || 'Asesor Bimetica';
     const canEditQuote =
         quote.status === 'draft' && (quote.initial_forms?.length ?? 0) === 0;
     const [deleteOpen, setDeleteOpen] = useState(false);
     const [deleting, setDeleting] = useState(false);
+    const [cancelOpen, setCancelOpen] = useState(false);
+    const [statusUpdating, setStatusUpdating] = useState(false);
 
     const handleConfirmDelete = () => {
         if (!canEditQuote || deleting) return;
@@ -245,6 +253,35 @@ export default function QuoteShow({
                 setDeleteOpen(false);
             },
         });
+    };
+
+    const handleConfirmCancel = () => {
+        if (quote.status === 'cancelled' || statusUpdating) return;
+        router.patch(
+            quotesRoute.cancel.url({ quote: quote.id }),
+            {},
+            {
+                preserveScroll: true,
+                onStart: () => setStatusUpdating(true),
+                onFinish: () => {
+                    setStatusUpdating(false);
+                    setCancelOpen(false);
+                },
+            }
+        );
+    };
+
+    const handleReactivate = () => {
+        if (quote.status !== 'cancelled' || !isAdmin || statusUpdating) return;
+        router.patch(
+            quotesRoute.reactivate.url({ quote: quote.id }),
+            {},
+            {
+                preserveScroll: true,
+                onStart: () => setStatusUpdating(true),
+                onFinish: () => setStatusUpdating(false),
+            }
+        );
     };
 
     return (
@@ -324,6 +361,32 @@ export default function QuoteShow({
                                 quoteCode={quote.code}
                                 client={quote.client}
                             />
+                        )}
+
+                        {quote.status !== 'cancelled' ? (
+                            <button
+                                type="button"
+                                onClick={() => setCancelOpen(true)}
+                                disabled={statusUpdating}
+                                className="h-9 px-3 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+                                title="Anular / Cancelar cotización por desistimiento"
+                            >
+                                <Ban className="size-3.5" />
+                                <span>Anular</span>
+                            </button>
+                        ) : (
+                            isAdmin && (
+                                <button
+                                    type="button"
+                                    onClick={handleReactivate}
+                                    disabled={statusUpdating}
+                                    className="h-9 px-3 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+                                    title="Reactivar cotización a su estado correspondiente"
+                                >
+                                    <RotateCcw className="size-3.5" />
+                                    <span>{statusUpdating ? 'Reactivando...' : 'Reactivar'}</span>
+                                </button>
+                            )
                         )}
 
                         <button
@@ -471,6 +534,41 @@ export default function QuoteShow({
                                 onClick={handleConfirmDelete}
                             >
                                 {deleting ? 'Eliminando...' : 'Eliminar Cotización'}
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+            )}
+
+            {quote.status !== 'cancelled' && (
+                <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
+                    <DialogContent className="sm:max-w-md">
+                        <DialogHeader>
+                            <DialogTitle>Anular Cotización</DialogTitle>
+                            <DialogDescription>
+                                ¿Confirmas que deseas marcar la cotización{' '}
+                                <strong>{quote.code}</strong> como <strong>Anulada</strong>? Se
+                                bloqueará la edición de sus documentos, pero se conservará todo su
+                                historial (y un Administrador podrá reactivarla si el cliente
+                                reaparece).
+                            </DialogDescription>
+                        </DialogHeader>
+                        <DialogFooter className="gap-2 pt-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                disabled={statusUpdating}
+                                onClick={() => setCancelOpen(false)}
+                            >
+                                Volver
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="destructive"
+                                disabled={statusUpdating}
+                                onClick={handleConfirmCancel}
+                            >
+                                {statusUpdating ? 'Anulando...' : 'Sí, Anular Cotización'}
                             </Button>
                         </DialogFooter>
                     </DialogContent>
