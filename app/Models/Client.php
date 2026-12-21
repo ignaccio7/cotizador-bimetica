@@ -4,7 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Client extends Model
 {
@@ -21,59 +21,26 @@ class Client extends Model
         'ci',
         'phone',
         'address',
-        'additional_clients',
     ];
 
     /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
+     * Normalize a client C.I. value (collapse spaces, uppercase extensions like "10918766 LP", empty -> null).
      */
-    protected function casts(): array
+    public static function normalizeCi(?string $ci): ?string
     {
-        return [
-            'additional_clients' => 'array',
-        ];
+        $clean = preg_replace('/\s+/', ' ', trim((string) $ci));
+
+        return ($clean !== null && $clean !== '') ? mb_strtoupper($clean, 'UTF-8') : null;
     }
 
     /**
-     * Normalize and filter additional co-owner entries before persisting.
-     *
-     * @return list<array{full_name: string, phone: string|null, ci: string|null}>
+     * Get all quotes in which this client participates (primary or co-owner).
      */
-    public static function sanitizeAdditionalClients(mixed $items): array
+    public function quotes(): BelongsToMany
     {
-        if (! is_array($items)) {
-            return [];
-        }
-
-        $clean = [];
-        foreach ($items as $item) {
-            if (! is_array($item)) {
-                continue;
-            }
-            $name = trim((string) ($item['full_name'] ?? ''));
-            if ($name === '') {
-                continue;
-            }
-            $phone = trim((string) ($item['phone'] ?? ''));
-            $ci = trim((string) ($item['ci'] ?? ''));
-            $clean[] = [
-                'full_name' => $name,
-                'phone' => $phone !== '' ? $phone : null,
-                'ci' => $ci !== '' ? $ci : null,
-            ];
-        }
-
-        return $clean;
-    }
-
-    /**
-     * Get the quotes for this client.
-     */
-    public function quotes(): HasMany
-    {
-        return $this->hasMany(Quote::class);
+        return $this->belongsToMany(Quote::class, 'client_quote')
+            ->withPivot('position')
+            ->withTimestamps();
     }
 
     /**

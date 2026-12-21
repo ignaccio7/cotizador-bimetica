@@ -1,6 +1,7 @@
 import { usePage } from '@inertiajs/react';
 import {
     Calculator,
+    Contact,
     FilePlus,
     FileSignature,
     FileSpreadsheet,
@@ -20,6 +21,7 @@ import {
     SidebarHeader,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import clients from '@/routes/clients';
 import configurations from '@/routes/configurations';
 import contractTemplates from '@/routes/contract-templates';
 import parameters from '@/routes/parameters';
@@ -48,6 +50,11 @@ export function AppSidebar() {
             title: 'Nueva Cotización',
             href: quotes.create(),
             icon: FilePlus,
+        },
+        {
+            title: 'Clientes',
+            href: clients.index(),
+            icon: Contact,
         },
     ];
 

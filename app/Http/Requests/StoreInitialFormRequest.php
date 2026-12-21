@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Client;
 use App\Models\InitialForm;
 use App\Models\InitialFormService;
 use App\Models\Quote;
@@ -86,7 +87,7 @@ class StoreInitialFormRequest extends FormRequest
             'services.*.discount_applied' => ['required', 'integer', 'min:0', 'max:100'],
             'services.*.payment_method' => ['required', 'string', 'max:100'],
             'services.*.invoice_type' => ['required', 'string', Rule::in(self::INVOICE_TYPES)],
-            'client_ci' => ['nullable', 'string', 'max:20'],
+            'client_ci' => ['nullable', 'string', 'max:30'],
             'additional_client_cis' => ['nullable', 'array', 'max:10'],
             'additional_client_cis.*' => ['nullable', 'string', 'max:30'],
             'project_address' => ['required', 'string', 'max:500'],
@@ -104,14 +105,59 @@ class StoreInitialFormRequest extends FormRequest
      */
     public function withValidator(Validator $validator): void
     {
+        /** @var Quote|null $quote */
+        $quote = $this->route('quote');
         /** @var InitialForm|null $currentForm */
         $currentForm = $this->route('initialForm');
-        if (!$currentForm instanceof InitialForm) {
-            return;
-        }
 
-        $validator->after(function (Validator $validator) use ($currentForm) {
-            // 1. Traer solo los servicios de este Formulario Inicial que ya tienen Designación,
+        $validator->after(function (Validator $validator) use ($quote, $currentForm) {
+            // A. Validar unicidad de C.I. (principal y copropietarios) contra la tabla clients
+            if ($quote instanceof Quote) {
+                $orderedClients = $quote->clients()->get()->values();
+                $primaryClientId = (int) ($orderedClients->get(0)?->id ?? $quote->client_id ?? 0);
+                $seenCis = [];
+
+                $primaryCi = Client::normalizeCi($this->input('client_ci'));
+                if ($primaryCi !== null) {
+                    $seenCis[$primaryCi] = 'client_ci';
+                    $existsOther = Client::where('ci', $primaryCi)
+                        ->when($primaryClientId > 0, fn ($q) => $q->where('id', '!=', $primaryClientId))
+                        ->exists();
+                    if ($existsOther) {
+                        $validator->errors()->add('client_ci', 'Ya existe otro cliente registrado con esa Cédula de Identidad.');
+                    }
+                }
+
+                $extraCis = $this->input('additional_client_cis', []);
+                if (is_array($extraCis)) {
+                    foreach ($extraCis as $idx => $rawCi) {
+                        $normalized = Client::normalizeCi(is_string($rawCi) ? $rawCi : null);
+                        if ($normalized === null) {
+                            continue;
+                        }
+                        $field = "additional_client_cis.{$idx}";
+                        if (isset($seenCis[$normalized])) {
+                            $validator->errors()->add($field, 'No puedes repetir el mismo C.I. en dos propietarios.');
+                            continue;
+                        }
+                        $seenCis[$normalized] = $field;
+
+                        $coOwnerId = (int) ($orderedClients->get($idx + 1)?->id ?? 0);
+                        $existsOther = Client::where('ci', $normalized)
+                            ->when($coOwnerId > 0, fn ($q) => $q->where('id', '!=', $coOwnerId))
+                            ->exists();
+                        if ($existsOther) {
+                            $validator->errors()->add($field, 'Ya existe otro cliente registrado con esa Cédula de Identidad.');
+                        }
+                    }
+                }
+            }
+
+            if (! $currentForm instanceof InitialForm) {
+                return;
+            }
+
+            // B. Traer solo los servicios de este Formulario Inicial que ya tienen Designación,
             //    cargando el nombre del servicio y (si existe) su fila hija en contract_services.
             $designatedServices = $currentForm->services()
                 ->whereHas('designationService')
@@ -206,7 +252,7 @@ class StoreInitialFormRequest extends FormRequest
             'services.*.payment_method.max' => 'La modalidad de pago no debe superar los 100 caracteres.',
             'services.*.invoice_type.required' => 'Debe seleccionar el tipo de emisión en cada servicio.',
             'services.*.invoice_type.in' => 'El tipo de emisión debe ser Factura o Recibo.',
-            'client_ci.max' => 'El carnet de identidad no debe superar los 20 caracteres.',
+            'client_ci.max' => 'El carnet de identidad no debe superar los 30 caracteres.',
             'project_address.required' => 'La ubicación del proyecto es obligatoria.',
             'advertising_channel.required' => 'Debe seleccionar el canal de publicidad.',
             'advertising_channel.in' => 'El canal de publicidad seleccionado no es válido.',

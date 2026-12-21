@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
@@ -43,11 +44,49 @@ class Quote extends Model
     }
 
     /**
-     * Get the client for this quote.
+     * Get the primary client for this quote.
      */
     public function client(): BelongsTo
     {
         return $this->belongsTo(Client::class);
+    }
+
+    /**
+     * Get all clients (primary and co-owners) ordered by position in this quote.
+     */
+    public function clients(): BelongsToMany
+    {
+        return $this->belongsToMany(Client::class, 'client_quote')
+            ->withPivot('position')
+            ->orderByPivot('position')
+            ->withTimestamps();
+    }
+
+    /**
+     * Project real co-owner rows (position >= 1) onto client.additional_clients
+     * so downstream views keep reading all owners in order without JSON storage.
+     *
+     * @return array<string, mixed>
+     */
+    public function toArray(): array
+    {
+        $array = parent::toArray();
+
+        if ($this->relationLoaded('clients') && isset($array['client']) && is_array($array['client'])) {
+            $primaryId = (int) ($this->client_id ?? 0);
+            $array['client']['additional_clients'] = $this->clients
+                ->filter(fn (Client $c) => (int) $c->id !== $primaryId)
+                ->values()
+                ->map(fn (Client $c) => [
+                    'id' => $c->id,
+                    'full_name' => $c->full_name,
+                    'phone' => $c->phone,
+                    'ci' => $c->ci,
+                ])
+                ->all();
+        }
+
+        return $array;
     }
 
     /**

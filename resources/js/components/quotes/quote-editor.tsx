@@ -68,8 +68,12 @@ export function QuoteEditor({
     // ── Estado y Acciones desde Zustand (la página padre decide si resetea o hidrata) ──
     const clientData = useQuoteStore((state) => state.clientData);
     const updateClientField = useQuoteStore((state) => state.updateClientField);
+    const selectExistingPrimaryClient = useQuoteStore((state) => state.selectExistingPrimaryClient);
     const addAdditionalClient = useQuoteStore((state) => state.addAdditionalClient);
     const updateAdditionalClient = useQuoteStore((state) => state.updateAdditionalClient);
+    const selectExistingAdditionalClient = useQuoteStore(
+        (state) => state.selectExistingAdditionalClient
+    );
     const removeAdditionalClient = useQuoteStore((state) => state.removeAdditionalClient);
 
     const designParameters = useQuoteStore((state) => state.designParameters);
@@ -144,12 +148,14 @@ export function QuoteEditor({
         );
 
         return {
+            client_id: !isEditing ? (clientData.clientId ?? null) : null,
             client: {
                 full_name: clientData.fullName.trim(),
                 phone: clientData.phone?.trim() || null,
                 address: clientData.address?.trim() || null,
                 ci: clientData.ci?.trim() || null,
                 additional_clients: (clientData.additionalClients ?? []).map((extra) => ({
+                    id: !isEditing ? (extra.id ?? null) : null,
                     full_name: extra.fullName.trim(),
                     phone: extra.phone?.trim() || null,
                     ci: extra.ci?.trim() || null,
@@ -198,6 +204,7 @@ export function QuoteEditor({
             status: 'draft',
         };
     }, [
+        isEditing,
         clientData,
         activeServices,
         serviceVariables,
@@ -267,9 +274,12 @@ export function QuoteEditor({
                             <QuoteClientCard
                                 clientData={clientData}
                                 onChange={updateClientField}
+                                onSelectPrimaryClient={selectExistingPrimaryClient}
                                 onAddAdditionalClient={addAdditionalClient}
                                 onUpdateAdditionalClient={updateAdditionalClient}
+                                onSelectAdditionalClient={selectExistingAdditionalClient}
                                 onRemoveAdditionalClient={removeAdditionalClient}
+                                enableClientSearch={!isEditing}
                                 clientParameterGroup={clientParameterGroup}
                                 clientParameters={clientHeaderParameters}
                                 selectedClientParameterId={

@@ -15,10 +15,9 @@ return new class extends Migration
             $table->id();
             $table->string('code', 20)->unique();
             $table->string('full_name', 150);
-            $table->string('ci', 20)->nullable();
-            $table->string('phone', 20)->nullable();
+            $table->string('ci', 30)->nullable()->unique();
+            $table->string('phone', 30)->nullable();
             $table->string('address')->nullable();
-            $table->jsonb('additional_clients')->nullable();
             $table->timestamps();
         });
     }

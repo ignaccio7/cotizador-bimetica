@@ -6,6 +6,7 @@ import { z } from 'zod';
  */
 
 export const additionalClientSchema = z.object({
+    id: z.number().int().positive().nullable().optional(),
     full_name: z
         .string()
         .trim()
@@ -49,6 +50,7 @@ export const quoteServiceSchema = z.object({
 });
 
 export const quoteSchema = z.object({
+    client_id: z.number().int().positive().nullable().optional(),
     client: quoteClientSchema,
     total_amount: z.number().min(0, 'El monto total acordado no puede ser negativo.'),
     filled_parameters: z.record(z.string(), z.any()).optional(),

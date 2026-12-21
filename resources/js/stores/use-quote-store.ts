@@ -1,5 +1,9 @@
 import { create } from 'zustand';
-import type { AdditionalClientItem, ClientData } from '@/components/quotes/quote-client-card';
+import type {
+    AdditionalClientItem,
+    ClientData,
+    ExistingClientOption,
+} from '@/components/quotes/quote-client-card';
 import type { DesignParameters } from '@/lib/quote-services';
 import {
     createFloorName,
@@ -10,6 +14,7 @@ import {
 } from '@/components/quotes/quote-floor-table';
 
 export const INITIAL_CLIENT_DATA: ClientData = {
+    clientId: null,
     fullName: '',
     phone: '',
     ci: '',
@@ -54,9 +59,11 @@ export interface QuoteState {
 
     // ── Acciones de Cliente ──
     updateClientField: (field: 'fullName' | 'phone' | 'ci' | 'address', value: string) => void;
+    selectExistingPrimaryClient: (client: ExistingClientOption) => void;
     setClientData: (data: Partial<ClientData>) => void;
     addAdditionalClient: () => void;
-    updateAdditionalClient: (index: number, field: keyof AdditionalClientItem, value: string) => void;
+    updateAdditionalClient: (index: number, field: 'fullName' | 'phone' | 'ci', value: string) => void;
+    selectExistingAdditionalClient: (index: number, client: ExistingClientOption) => void;
     removeAdditionalClient: (index: number) => void;
 
     // ── Acciones de Parámetros de Diseño ──
@@ -102,7 +109,23 @@ export const useQuoteStore = create<QuoteState>((set) => ({
     // Cliente
     updateClientField: (field, value) => {
         set((state) => ({
-            clientData: { ...state.clientData, [field]: value },
+            clientData: {
+                ...state.clientData,
+                [field]: value,
+                ...(field === 'fullName' ? { clientId: null } : {}),
+            },
+        }));
+    },
+    selectExistingPrimaryClient: (client) => {
+        set((state) => ({
+            clientData: {
+                ...state.clientData,
+                clientId: client.id,
+                fullName: client.full_name ?? '',
+                phone: client.phone ?? '',
+                ci: client.ci ?? '',
+                address: state.clientData.address || (client.address ?? ''),
+            },
         }));
     },
     setClientData: (data) => {
@@ -116,7 +139,7 @@ export const useQuoteStore = create<QuoteState>((set) => ({
                 ...state.clientData,
                 additionalClients: [
                     ...(state.clientData.additionalClients ?? []),
-                    { fullName: '', phone: '', ci: '' },
+                    { id: null, fullName: '', phone: '', ci: '' },
                 ],
             },
         }));
@@ -126,7 +149,30 @@ export const useQuoteStore = create<QuoteState>((set) => ({
             clientData: {
                 ...state.clientData,
                 additionalClients: (state.clientData.additionalClients ?? []).map((item, idx) =>
-                    idx === index ? { ...item, [field]: value } : item
+                    idx === index
+                        ? {
+                              ...item,
+                              [field]: value,
+                              ...(field === 'fullName' ? { id: null } : {}),
+                          }
+                        : item
+                ),
+            },
+        }));
+    },
+    selectExistingAdditionalClient: (index, client) => {
+        set((state) => ({
+            clientData: {
+                ...state.clientData,
+                additionalClients: (state.clientData.additionalClients ?? []).map((item, idx) =>
+                    idx === index
+                        ? {
+                              id: client.id,
+                              fullName: client.full_name ?? '',
+                              phone: client.phone ?? '',
+                              ci: client.ci ?? '',
+                          }
+                        : item
                 ),
             },
         }));

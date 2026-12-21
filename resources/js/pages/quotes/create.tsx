@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import type { ExistingClientOption } from '@/components/quotes/quote-client-card';
 import { QuoteEditor } from '@/components/quotes/quote-editor';
 import type { ParameterItem, ServiceItem } from '@/lib/quote-services';
 import quotesRoute from '@/routes/quotes';
@@ -24,6 +25,7 @@ interface QuoteCreateProps {
     totalFormula?: string;
     clientParameterGroup?: string;
     serviceInfoParameterGroup?: string;
+    initialClient?: ExistingClientOption | null;
 }
 
 export default function QuoteCreate({
@@ -34,14 +36,19 @@ export default function QuoteCreate({
     totalFormula = 'services_subtotal',
     clientParameterGroup = '',
     serviceInfoParameterGroup = '',
+    initialClient = null,
 }: QuoteCreateProps) {
     const resetQuoteStore = useQuoteStore((state) => state.resetQuoteStore);
+    const selectExistingPrimaryClient = useQuoteStore((state) => state.selectExistingPrimaryClient);
     const quoteCode = propQuoteCode || nextQuoteCode || 'COT-2026-00001';
 
-    // Al montar la página de creación, limpiar el store para garantizar una cotización en blanco
+    // Al montar la página de creación, limpiar el store y (si viene ?client_id=...) precargar el propietario 1
     useEffect(() => {
         resetQuoteStore();
-    }, [resetQuoteStore]);
+        if (initialClient) {
+            selectExistingPrimaryClient(initialClient);
+        }
+    }, [resetQuoteStore, selectExistingPrimaryClient, initialClient]);
 
     return (
         <QuoteEditor

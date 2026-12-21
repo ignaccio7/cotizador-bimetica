@@ -27,7 +27,8 @@ class QuoteController extends Controller
         $user = $request->user();
 
         $query = Quote::with([
-            'client:id,code,full_name,ci,phone,additional_clients',
+            'client:id,code,full_name,ci,phone',
+            'clients:id,code,full_name,ci,phone',
             'seller:id,name',
             'quoteServices.service:id,name',
         ])
@@ -39,24 +40,18 @@ class QuoteController extends Controller
             $query->where('seller_id', $user->id);
         }
 
-        // Búsqueda por código de cotización, nombre del cliente, CI, código o copropietarios
+        // Búsqueda por código de cotización o cualquier cliente (principal o copropietario)
         if ($search = $request->input('search')) {
             $driver = DB::connection()->getDriverName();
             $like = $driver === 'pgsql' ? 'ilike' : 'like';
 
-            $query->where(function ($q) use ($search, $like, $driver) {
+            $query->where(function ($q) use ($search, $like) {
                 $q->where('code', $like, "%{$search}%")
-                    ->orWhereHas('client', function ($clientQ) use ($search, $like, $driver) {
+                    ->orWhereHas('clients', function ($clientQ) use ($search, $like) {
                         $clientQ->where('full_name', $like, "%{$search}%")
                             ->orWhere('ci', $like, "%{$search}%")
                             ->orWhere('code', $like, "%{$search}%")
-                            ->orWhere('phone', $like, "%{$search}%")
-                            ->orWhereRaw(
-                                $driver === 'pgsql'
-                                    ? 'CAST(additional_clients AS TEXT) ILIKE ?'
-                                    : 'additional_clients LIKE ?',
-                                ["%{$search}%"]
-                            );
+                            ->orWhere('phone', $like, "%{$search}%");
                     });
             });
         }
@@ -72,10 +67,27 @@ class QuoteController extends Controller
     }
 
     /**
-     * Show the form for creating a new quote.
+     * Show the form for creating a new quote (optionally prefilled with an existing client).
      */
-    public function create(): Response
+    public function create(Request $request): Response
     {
+        $initialClient = null;
+        $preselectedClientId = (int) $request->query('client_id');
+
+        if ($preselectedClientId > 0) {
+            $user = $request->user();
+            $clientQuery = Client::where('id', $preselectedClientId);
+
+            if ($user && ! $user->isAdmin()) {
+                $clientQuery->whereHas('quotes', fn ($q) => $q->where('seller_id', $user->id));
+            }
+
+            $found = $clientQuery->first(['id', 'code', 'full_name', 'ci', 'phone', 'address']);
+            if ($found) {
+                $initialClient = $found->toArray();
+            }
+        }
+
         return Inertia::render('quotes/create', [
             'services' => $this->loadCatalogServices(),
             'parameters' => $this->loadActiveParameters(),
@@ -83,6 +95,7 @@ class QuoteController extends Controller
             'totalFormula' => Setting::get('quote_total_formula', 'services_subtotal'),
             'clientParameterGroup' => Setting::get('quote_client_parameter_group', ''),
             'serviceInfoParameterGroup' => Setting::get('quote_service_info_parameter_group', ''),
+            'initialClient' => $initialClient,
         ]);
     }
 
@@ -92,31 +105,42 @@ class QuoteController extends Controller
     public function store(StoreQuoteRequest $request): RedirectResponse
     {
         $quote = DB::transaction(function () use ($request) {
-            // 1. Resolver o crear cliente
-            $clientId = $request->input('client_id');
-            if (! $clientId) {
-                $clientData = $request->input('client', []);
-                $client = Client::create([
-                    'code' => Client::generateNextCode(),
-                    'full_name' => trim((string) ($clientData['full_name'] ?? '')) ?: 'Cliente Sin Nombre',
-                    'ci' => trim((string) ($clientData['ci'] ?? '')) ?: null,
-                    'phone' => trim((string) ($clientData['phone'] ?? '')) ?: null,
-                    'address' => trim((string) ($clientData['address'] ?? '')) ?: null,
-                    'additional_clients' => Client::sanitizeAdditionalClients($clientData['additional_clients'] ?? []),
+            // 1. Resolver o crear cliente principal y copropietarios reales en `clients`
+            $clientData = $request->input('client', []);
+            $primaryClient = $this->resolveOrCreateClient([
+                'id' => $request->input('client_id'),
+                'full_name' => $clientData['full_name'] ?? null,
+                'ci' => $clientData['ci'] ?? null,
+                'phone' => $clientData['phone'] ?? null,
+                'address' => $clientData['address'] ?? null,
+            ]);
+
+            $orderedClients = [$primaryClient];
+            foreach ((array) ($clientData['additional_clients'] ?? []) as $extra) {
+                if (! is_array($extra) || trim((string) ($extra['full_name'] ?? '')) === '') {
+                    continue;
+                }
+                $orderedClients[] = $this->resolveOrCreateClient([
+                    'id' => $extra['id'] ?? null,
+                    'full_name' => $extra['full_name'] ?? null,
+                    'ci' => $extra['ci'] ?? null,
+                    'phone' => $extra['phone'] ?? null,
+                    'address' => null,
                 ]);
-                $clientId = $client->id;
             }
 
-            // 2. Crear el encabezado de la cotización
+            // 2. Crear el encabezado de la cotización y sincronizar pivote client_quote
             $quote = Quote::create([
                 'code' => Quote::generateNextCode(),
-                'client_id' => $clientId,
+                'client_id' => $primaryClient->id,
                 'seller_id' => auth()->id() ?? 1,
                 'status' => $request->input('status', 'draft'),
                 'total_amount' => $request->input('total_amount'),
                 'filled_parameters' => $request->input('filled_parameters', []),
                 'filled_settings' => $request->input('filled_settings', []),
             ]);
+
+            $this->syncQuoteClientsPivot($quote, $orderedClients);
 
             // 3. Persistir grupos de pisos, niveles y servicios cotizados
             $this->persistFloorGroupsAndServices($quote, $request);
@@ -137,6 +161,7 @@ class QuoteController extends Controller
 
         $quote->load([
             'client',
+            'clients',
             'seller:id,name,email',
             'floorGroups.floors',
             'quoteServices.service' => function ($query) {
@@ -190,6 +215,7 @@ class QuoteController extends Controller
 
         $quote->load([
             'client',
+            'clients',
             'floorGroups.floors',
             'quoteServices',
         ]);
@@ -228,16 +254,22 @@ class QuoteController extends Controller
         }
 
         DB::transaction(function () use ($request, $quote) {
-            // 1. Actualizar los datos del cliente asociado sin crear registros duplicados
+            // 1. Actualizar cliente principal y sincronizar copropietarios reales en client_quote
             $clientData = $request->input('client', []);
             if ($quote->client && is_array($clientData) && ! empty($clientData['full_name'])) {
                 $quote->client->update([
                     'full_name' => trim((string) $clientData['full_name']),
-                    'ci' => trim((string) ($clientData['ci'] ?? '')) ?: null,
+                    'ci' => Client::normalizeCi($clientData['ci'] ?? null),
                     'phone' => trim((string) ($clientData['phone'] ?? '')) ?: null,
                     'address' => trim((string) ($clientData['address'] ?? '')) ?: null,
-                    'additional_clients' => Client::sanitizeAdditionalClients($clientData['additional_clients'] ?? []),
                 ]);
+
+                $orderedClients = $this->resolveUpdatedCoOwners(
+                    $quote,
+                    $quote->client,
+                    (array) ($clientData['additional_clients'] ?? [])
+                );
+                $this->syncQuoteClientsPivot($quote, $orderedClients);
             }
 
             // 2. Actualizar totales, parámetros y configuración congelada de la cotización
@@ -268,17 +300,26 @@ class QuoteController extends Controller
 
         $validated = $request->validated();
 
-        if ($quote->client) {
+        DB::transaction(function () use ($quote, $validated) {
+            if (! $quote->client) {
+                return;
+            }
+
             $phone = trim((string) ($validated['phone'] ?? ''));
-            $ci = trim((string) ($validated['ci'] ?? ''));
 
             $quote->client->update([
                 'full_name' => trim((string) $validated['full_name']),
                 'phone' => $phone !== '' ? $phone : null,
-                'ci' => $ci !== '' ? $ci : null,
-                'additional_clients' => Client::sanitizeAdditionalClients($validated['additional_clients'] ?? []),
+                'ci' => Client::normalizeCi($validated['ci'] ?? null),
             ]);
-        }
+
+            $orderedClients = $this->resolveUpdatedCoOwners(
+                $quote,
+                $quote->client,
+                (array) ($validated['additional_clients'] ?? [])
+            );
+            $this->syncQuoteClientsPivot($quote, $orderedClients);
+        });
 
         return back()->with('success', "Clientes de {$quote->code} actualizados correctamente.");
     }
@@ -295,18 +336,141 @@ class QuoteController extends Controller
         }
 
         $quoteCode = $quote->code;
-        $client = $quote->client;
+        $attachedClients = $quote->clients()->get();
+        if ($quote->client && ! $attachedClients->contains('id', $quote->client->id)) {
+            $attachedClients->push($quote->client);
+        }
 
-        DB::transaction(function () use ($quote, $client) {
+        DB::transaction(function () use ($quote, $attachedClients) {
             $quote->delete();
 
-            if ($client && $client->quotes()->doesntExist()) {
-                $client->delete();
+            foreach ($attachedClients as $client) {
+                if ($client->quotes()->doesntExist()) {
+                    $client->delete();
+                }
             }
         });
 
         return to_route('quotes.index')
             ->with('success', "Cotización {$quoteCode} eliminada correctamente.");
+    }
+
+    /**
+     * Reuse an existing client by ID (filling only empty phone/address/ci) or create a new Client row.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    protected function resolveOrCreateClient(array $data): Client
+    {
+        $existingId = (int) ($data['id'] ?? 0);
+        $normalizedCi = Client::normalizeCi(isset($data['ci']) ? (string) $data['ci'] : null);
+        $phone = trim((string) ($data['phone'] ?? '')) ?: null;
+        $address = trim((string) ($data['address'] ?? '')) ?: null;
+
+        if ($existingId > 0) {
+            $existing = Client::findOrFail($existingId);
+            $fill = [];
+
+            if (! $existing->ci && $normalizedCi) {
+                $fill['ci'] = $normalizedCi;
+            }
+            if (! $existing->phone && $phone) {
+                $fill['phone'] = $phone;
+            }
+            if (! $existing->address && $address) {
+                $fill['address'] = $address;
+            }
+
+            if ($fill !== []) {
+                $existing->update($fill);
+            }
+
+            return $existing;
+        }
+
+        return Client::create([
+            'code' => Client::generateNextCode(),
+            'full_name' => trim((string) ($data['full_name'] ?? '')) ?: 'Cliente Sin Nombre',
+            'ci' => $normalizedCi,
+            'phone' => $phone,
+            'address' => $address,
+        ]);
+    }
+
+    /**
+     * Resolve updated co-owner rows for an existing quote without duplicating existing Client records.
+     *
+     * @param  array<int, mixed>  $extras
+     * @return list<Client>
+     */
+    protected function resolveUpdatedCoOwners(Quote $quote, Client $primaryClient, array $extras): array
+    {
+        $existingCoOwners = $quote->clients()
+            ->where('clients.id', '!=', $primaryClient->id)
+            ->get()
+            ->values();
+
+        $ordered = [$primaryClient];
+
+        foreach ($extras as $idx => $extra) {
+            if (! is_array($extra)) {
+                continue;
+            }
+            $name = trim((string) ($extra['full_name'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+
+            $phone = trim((string) ($extra['phone'] ?? '')) ?: null;
+            $ci = Client::normalizeCi(isset($extra['ci']) ? (string) $extra['ci'] : null);
+            $explicitId = (int) ($extra['id'] ?? 0);
+
+            if ($explicitId > 0) {
+                $client = Client::findOrFail($explicitId);
+                $client->update([
+                    'full_name' => $name,
+                    'phone' => $phone,
+                    'ci' => $ci,
+                ]);
+                $ordered[] = $client;
+            } elseif ($existing = $existingCoOwners->get($idx)) {
+                $existing->update([
+                    'full_name' => $name,
+                    'phone' => $phone,
+                    'ci' => $ci,
+                ]);
+                $ordered[] = $existing;
+            } else {
+                $ordered[] = Client::create([
+                    'code' => Client::generateNextCode(),
+                    'full_name' => $name,
+                    'phone' => $phone,
+                    'ci' => $ci,
+                ]);
+            }
+        }
+
+        return $ordered;
+    }
+
+    /**
+     * Sync ordered clients into client_quote avoiding duplicate client_id in the same quote.
+     *
+     * @param  list<Client>  $orderedClients
+     */
+    protected function syncQuoteClientsPivot(Quote $quote, array $orderedClients): void
+    {
+        $syncPayload = [];
+        $position = 0;
+
+        foreach ($orderedClients as $client) {
+            if (! isset($syncPayload[$client->id])) {
+                $syncPayload[$client->id] = ['position' => $position];
+                $position++;
+            }
+        }
+
+        $quote->clients()->sync($syncPayload);
     }
 
     /**

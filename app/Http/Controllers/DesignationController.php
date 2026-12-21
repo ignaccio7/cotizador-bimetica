@@ -214,6 +214,7 @@ class DesignationController extends Controller
     {
         $quote->load([
             'client',
+            'clients',
             'seller:id,name,email',
             'floorGroups.floors',
             'quoteServices.service:id,name,category,description',

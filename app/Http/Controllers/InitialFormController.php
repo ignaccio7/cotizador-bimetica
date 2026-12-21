@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreInitialFormRequest;
 use App\Http\Requests\UpdateInitialFormRequest;
+use App\Models\Client;
 use App\Models\InitialForm;
 use App\Models\InitialFormService;
 use App\Models\Parameter;
@@ -171,6 +172,7 @@ class InitialFormController extends Controller
     {
         $quote->load([
             'client',
+            'clients',
             'seller:id,name,email',
             'floorGroups.floors',
             'quoteServices.service' => function ($query) {
@@ -320,36 +322,28 @@ class InitialFormController extends Controller
      */
     protected function syncClientCi(Quote $quote, array $validated): void
     {
-        if (! $quote->client) {
-            return;
+        $orderedClients = $quote->clients()->get()->values();
+        if ($orderedClients->isEmpty() && $quote->client) {
+            $orderedClients = collect([$quote->client]);
         }
 
-        $updates = [];
-
-        if (array_key_exists('client_ci', $validated)) {
-            $ci = trim((string) ($validated['client_ci'] ?? ''));
-            $updates['ci'] = $ci !== '' ? $ci : null;
+        $primaryClient = $orderedClients->get(0);
+        if ($primaryClient && array_key_exists('client_ci', $validated)) {
+            $primaryClient->update([
+                'ci' => Client::normalizeCi($validated['client_ci'] ?? null),
+            ]);
         }
 
-        if (
-            array_key_exists('additional_client_cis', $validated)
-            && is_array($validated['additional_client_cis'])
-            && is_array($quote->client->additional_clients)
-            && count($quote->client->additional_clients) > 0
-        ) {
-            $extras = $quote->client->additional_clients;
-            foreach ($extras as $idx => $extra) {
-                if (! is_array($extra) || ! array_key_exists($idx, $validated['additional_client_cis'])) {
+        if (array_key_exists('additional_client_cis', $validated) && is_array($validated['additional_client_cis'])) {
+            foreach ($validated['additional_client_cis'] as $idx => $rawCi) {
+                $coOwner = $orderedClients->get((int) $idx + 1);
+                if (! $coOwner) {
                     continue;
                 }
-                $extraCi = trim((string) ($validated['additional_client_cis'][$idx] ?? ''));
-                $extras[$idx]['ci'] = $extraCi !== '' ? $extraCi : null;
+                $coOwner->update([
+                    'ci' => Client::normalizeCi(is_string($rawCi) ? $rawCi : null),
+                ]);
             }
-            $updates['additional_clients'] = $extras;
-        }
-
-        if ($updates !== []) {
-            $quote->client->update($updates);
         }
     }
 
