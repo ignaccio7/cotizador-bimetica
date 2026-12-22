@@ -66,7 +66,7 @@ export type ContractFormData = {
 export interface ServiceActSummary {
     id: number;
     contract_service_id: number;
-    type: 'delivery' | 'withdrawal';
+    type: 'delivery' | 'notification' | 'withdrawal';
     act_date: string;
 }
 

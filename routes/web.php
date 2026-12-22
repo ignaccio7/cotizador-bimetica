@@ -51,10 +51,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('quotes/{quote}/contracts/{contract}', [ContractController::class, 'update'])->name('quotes.contracts.update');
     Route::get('quotes/{quote}/contracts/{contract}/pdf', [ContractController::class, 'printPdf'])->name('quotes.contracts.pdf');
     Route::get('quotes/{quote}/contracts/{contract}/services/{contractService}/acts/{type}', [ServiceActController::class, 'show'])
-        ->whereIn('type', ['delivery', 'withdrawal'])
+        ->whereIn('type', ['delivery', 'notification', 'withdrawal'])
         ->name('quotes.contracts.acts.show');
     Route::put('quotes/{quote}/contracts/{contract}/services/{contractService}/acts/{type}', [ServiceActController::class, 'save'])
-        ->whereIn('type', ['delivery', 'withdrawal'])
+        ->whereIn('type', ['delivery', 'notification', 'withdrawal'])
         ->name('quotes.contracts.acts.save');
 
     // Rutas exclusivas para Administradores

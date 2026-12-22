@@ -50,6 +50,27 @@ class StoreServiceActRequest extends FormRequest
             ];
         }
 
+        if ($type === ServiceAct::TYPE_NOTIFICATION) {
+            return [
+                'act_date' => ['required', 'date'],
+                'act_data' => ['required', 'array'],
+                'act_data.city' => ['required', 'string', 'max:80'],
+                'act_data.client_treatment' => ['required', 'string', 'max:60'],
+                'act_data.client_name' => ['required', 'string', 'max:300'],
+                'act_data.contract_number' => ['required', 'string', 'max:50'],
+                'act_data.contract_date_text' => ['required', 'string', 'max:100'],
+                'act_data.service_name' => ['required', 'string', 'max:200'],
+                'act_data.followup_detail' => ['required', 'string', 'max:4000'],
+                'act_data.company_name' => ['required', 'string', 'max:200'],
+                'act_data.deadline_text' => ['required', 'string', 'max:100'],
+                'act_data.office_address' => ['required', 'string', 'max:300'],
+                'act_data.presentation_stage' => ['required', 'string', 'max:300'],
+                'act_data.signer_name' => ['required', 'string', 'max:200'],
+                'act_data.signer_ci' => ['nullable', 'string', 'max:50'],
+                'act_data.signer_company' => ['required', 'string', 'max:200'],
+            ];
+        }
+
         return [
             'act_date' => ['required', 'date'],
             'act_data' => ['required', 'array'],
@@ -93,6 +114,9 @@ class StoreServiceActRequest extends FormRequest
             'act_data.chronology.*.text' => 'detalle del punto',
             'act_data.legal_clause_text' => 'fundamentación legal',
             'act_data.liberation_stage' => 'etapa liberada',
+            'act_data.followup_detail' => 'detalle de seguimiento y fechas',
+            'act_data.deadline_text' => 'plazo otorgado',
+            'act_data.presentation_stage' => 'etapa de presentación',
         ];
     }
 
@@ -104,8 +128,9 @@ class StoreServiceActRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'act_date.required' => 'La fecha del acta es obligatoria.',
+            'act_date.required' => 'La fecha del documento es obligatoria.',
             'act_data.deliverables_text.required' => 'Debe detallar la documentación que se entrega.',
+            'act_data.followup_detail.required' => 'Debe ingresar el detalle de seguimiento y fechas de contacto.',
             'act_data.chronology.required' => 'Debe incluir al menos un punto en la cronología de contacto.',
             'act_data.chronology.min' => 'Debe incluir al menos un punto en la cronología de contacto.',
             'act_data.chronology.*.label.required' => 'Cada punto de la cronología debe tener una fecha o título.',

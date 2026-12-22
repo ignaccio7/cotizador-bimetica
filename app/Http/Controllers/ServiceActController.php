@@ -57,13 +57,17 @@ class ServiceActController extends Controller
             ->where('type', $type)
             ->first();
 
-        $defaultData = $type === ServiceAct::TYPE_DELIVERY
-            ? $this->buildDeliveryDefaults($quote, $contract, $contractService)
-            : $this->buildWithdrawalDefaults($quote, $contract, $contractService);
+        $defaultData = match ($type) {
+            ServiceAct::TYPE_DELIVERY => $this->buildDeliveryDefaults($quote, $contract, $contractService),
+            ServiceAct::TYPE_NOTIFICATION => $this->buildNotificationDefaults($quote, $contract, $contractService),
+            default => $this->buildWithdrawalDefaults($quote, $contract, $contractService),
+        };
 
-        $component = $type === ServiceAct::TYPE_DELIVERY
-            ? 'service-acts/delivery'
-            : 'service-acts/withdrawal';
+        $component = match ($type) {
+            ServiceAct::TYPE_DELIVERY => 'service-acts/delivery',
+            ServiceAct::TYPE_NOTIFICATION => 'service-acts/notification',
+            default => 'service-acts/withdrawal',
+        };
 
         return Inertia::render($component, [
             'quote' => [
@@ -124,7 +128,11 @@ class ServiceActController extends Controller
             ]
         );
 
-        $label = $type === ServiceAct::TYPE_DELIVERY ? 'Acta de Entrega' : 'Acta de Desistimiento';
+        $label = match ($type) {
+            ServiceAct::TYPE_DELIVERY => 'Acta de Entrega',
+            ServiceAct::TYPE_NOTIFICATION => 'Notificación de Resolución de Contrato',
+            default => 'Acta de Desistimiento',
+        };
 
         return back()->with('success', "{$label} guardada correctamente.");
     }
@@ -147,7 +155,11 @@ class ServiceActController extends Controller
         );
 
         abort_unless(
-            in_array($type, [ServiceAct::TYPE_DELIVERY, ServiceAct::TYPE_WITHDRAWAL], true),
+            in_array($type, [
+                ServiceAct::TYPE_DELIVERY,
+                ServiceAct::TYPE_NOTIFICATION,
+                ServiceAct::TYPE_WITHDRAWAL,
+            ], true),
             404
         );
 
@@ -189,6 +201,43 @@ class ServiceActController extends Controller
             'signer_ci' => (string) ($header['signer_ci'] ?? '12376082'),
             'signer_company' => (string) ($header['signer_company'] ?? 'DISEÑO Y CONSTRUCCIÓN BIMETICA SRL.'),
             'footer_text' => "Av. 16 de Julio (el prado), Edificio San Pablo #1479, piso 5, Of. 506 - La Paz. Celular: {$whatsapp}",
+        ];
+    }
+
+    /**
+     * Build prefilled editable defaults for a Notificación de Resolución de Contrato.
+     *
+     * @return array<string, mixed>
+     */
+    protected function buildNotificationDefaults(
+        Quote $quote,
+        Contract $contract,
+        ContractService $contractService
+    ): array {
+        $header = is_array($contract->template_snapshot['header_data'] ?? null)
+            ? $contract->template_snapshot['header_data']
+            : [];
+
+        $clientNames = $this->resolveContractClientNames($quote, $contract);
+        $serviceNameRaw = trim((string) ($contractService->service?->name ?? 'Servicio'));
+        $serviceNameLower = mb_strtolower($serviceNameRaw, 'UTF-8');
+        $serviceNameUpper = mb_strtoupper($serviceNameRaw, 'UTF-8');
+
+        return [
+            'city' => (string) ($header['signature_city'] ?? 'La Paz'),
+            'client_treatment' => count($clientNames) > 1 ? 'Señores Clientes' : 'Señor Cliente',
+            'client_name' => implode(' y ', $clientNames),
+            'contract_number' => (string) $contract->contract_number,
+            'contract_date_text' => $this->formatSpanishDate($contract->form_date, true),
+            'service_name' => $serviceNameLower,
+            'followup_detail' => '',
+            'company_name' => 'DISEÑO Y CONSTRUCCIÓN BIMETICA SRL.',
+            'deadline_text' => '3 días hábiles',
+            'office_address' => 'Central, Av. 16 de Julio Nro. 1479, Edificio San Pablo – Piso 5 – Oficina Nro. 506',
+            'presentation_stage' => "PRIMERA PRESENTACIÓN DE PROYECTO {$serviceNameUpper}",
+            'signer_name' => (string) ($header['signer_name'] ?? 'JOEL EDUARDO FRANCO RIVAS DELGADO'),
+            'signer_ci' => (string) ($header['signer_ci'] ?? '12376082'),
+            'signer_company' => (string) ($header['signer_company'] ?? 'DISEÑO Y CONSTRUCCIÓN BIMETICA S.R.L.'),
         ];
     }
 
@@ -303,15 +352,18 @@ class ServiceActController extends Controller
     }
 
     /**
-     * Format a Carbon date as "27 de octubre de 2026".
+     * Format a Carbon date as "27 de octubre de 2026" (or "27 de Octubre de 2026" when capitalized).
      */
-    protected function formatSpanishDate(?CarbonInterface $date): string
+    protected function formatSpanishDate(?CarbonInterface $date, bool $capitalizeMonth = false): string
     {
         if (! $date) {
             return '';
         }
 
         $month = self::SPANISH_MONTHS[(int) $date->month] ?? '';
+        if ($capitalizeMonth && $month !== '') {
+            $month = mb_strtoupper(mb_substr($month, 0, 1, 'UTF-8'), 'UTF-8').mb_substr($month, 1, null, 'UTF-8');
+        }
 
         return "{$date->day} de {$month} de {$date->year}";
     }

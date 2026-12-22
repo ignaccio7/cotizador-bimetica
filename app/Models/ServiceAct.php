@@ -12,6 +12,8 @@ class ServiceAct extends Model
 
     public const TYPE_DELIVERY = 'delivery';
 
+    public const TYPE_NOTIFICATION = 'notification';
+
     public const TYPE_WITHDRAWAL = 'withdrawal';
 
     /**

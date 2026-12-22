@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { Check, FileCheck2, FileX2 } from 'lucide-react';
+import { BellRing, Check, FileCheck2, FileX2 } from 'lucide-react';
 import { QuoteServicesSelector } from '@/components/quotes/quote-services-selector';
 import type { CompanyServiceItem, ContractServiceRecord } from '@/lib/contracts';
 import type { ServiceItem } from '@/lib/quote-services';
@@ -100,21 +100,24 @@ export function ContractSidebar({
                 />
             </div>
 
-            {/* Actas de Entrega y Desistimiento por cada servicio contratado */}
+            {/* Actas de Entrega, Notificación y Desistimiento por cada servicio contratado */}
             {canShowActs && quoteId && contractId && (
                 <div className="rounded-xl border border-border bg-card p-5 shadow-xs space-y-3">
                     <div>
                         <h2 className="font-bold text-foreground text-sm tracking-tight">
-                            Actas por Servicio
+                            Actas y Notificaciones
                         </h2>
                         <p className="text-[11px] text-muted-foreground">
-                            Genera el Acta de Entrega o el Acta de Desistimiento por cada servicio.
+                            Genera Entrega, Notificación de Resolución o Desistimiento por servicio.
                         </p>
                     </div>
 
                     <div className="space-y-2.5 border-t border-border pt-3">
                         {contractServices.map((cs) => {
                             const hasDelivery = (cs.acts ?? []).some((a) => a.type === 'delivery');
+                            const hasNotification = (cs.acts ?? []).some(
+                                (a) => a.type === 'notification'
+                            );
                             const hasWithdrawal = (cs.acts ?? []).some(
                                 (a) => a.type === 'withdrawal'
                             );
@@ -127,7 +130,7 @@ export function ContractSidebar({
                                     <div className="text-xs font-bold text-foreground leading-snug">
                                         {resolveServiceName(cs.service_id)}
                                     </div>
-                                    <div className="grid grid-cols-2 gap-1.5">
+                                    <div className="grid grid-cols-3 gap-1.5">
                                         <Link
                                             href={actsRoute.show({
                                                 quote: quoteId,
@@ -135,18 +138,39 @@ export function ContractSidebar({
                                                 contractService: cs.id,
                                                 type: 'delivery',
                                             })}
-                                            className={`inline-flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-[11px] font-semibold transition-colors ${
+                                            className={`inline-flex items-center justify-center gap-1 rounded-md border px-1.5 py-1.5 text-[10.5px] font-semibold transition-colors ${
                                                 hasDelivery
                                                     ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
                                                     : 'border-border bg-background text-foreground hover:bg-muted'
                                             }`}
                                         >
                                             {hasDelivery ? (
-                                                <Check className="size-3.5 text-emerald-600 shrink-0" />
+                                                <Check className="size-3 text-emerald-600 shrink-0" />
                                             ) : (
-                                                <FileCheck2 className="size-3.5 text-emerald-600 shrink-0" />
+                                                <FileCheck2 className="size-3 text-emerald-600 shrink-0" />
                                             )}
-                                            <span>Entrega</span>
+                                            <span className="truncate">Entrega</span>
+                                        </Link>
+
+                                        <Link
+                                            href={actsRoute.show({
+                                                quote: quoteId,
+                                                contract: contractId,
+                                                contractService: cs.id,
+                                                type: 'notification',
+                                            })}
+                                            className={`inline-flex items-center justify-center gap-1 rounded-md border px-1.5 py-1.5 text-[10.5px] font-semibold transition-colors ${
+                                                hasNotification
+                                                    ? 'border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100'
+                                                    : 'border-border bg-background text-foreground hover:bg-muted'
+                                            }`}
+                                        >
+                                            {hasNotification ? (
+                                                <Check className="size-3 text-sky-600 shrink-0" />
+                                            ) : (
+                                                <BellRing className="size-3 text-sky-600 shrink-0" />
+                                            )}
+                                            <span className="truncate">Notificación</span>
                                         </Link>
 
                                         <Link
@@ -156,18 +180,18 @@ export function ContractSidebar({
                                                 contractService: cs.id,
                                                 type: 'withdrawal',
                                             })}
-                                            className={`inline-flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-[11px] font-semibold transition-colors ${
+                                            className={`inline-flex items-center justify-center gap-1 rounded-md border px-1.5 py-1.5 text-[10.5px] font-semibold transition-colors ${
                                                 hasWithdrawal
                                                     ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
                                                     : 'border-border bg-background text-foreground hover:bg-muted'
                                             }`}
                                         >
                                             {hasWithdrawal ? (
-                                                <Check className="size-3.5 text-amber-600 shrink-0" />
+                                                <Check className="size-3 text-amber-600 shrink-0" />
                                             ) : (
-                                                <FileX2 className="size-3.5 text-amber-600 shrink-0" />
+                                                <FileX2 className="size-3 text-amber-600 shrink-0" />
                                             )}
-                                            <span>Desistimiento</span>
+                                            <span className="truncate">Desistimiento</span>
                                         </Link>
                                     </div>
                                 </div>
