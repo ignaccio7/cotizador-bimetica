@@ -164,7 +164,7 @@ class QuoteController extends Controller
         $quote->load([
             'client',
             'clients',
-            'seller:id,name,email',
+            'seller:id,name,email,phone',
             'floorGroups.floors',
             'quoteServices.service' => function ($query) {
                 $query->select(['id', 'name', 'category', 'description'])
@@ -220,6 +220,7 @@ class QuoteController extends Controller
         $quote->load([
             'client',
             'clients',
+            'seller:id,name,email,phone',
             'floorGroups.floors',
             'quoteServices',
         ]);

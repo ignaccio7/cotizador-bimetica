@@ -25,7 +25,7 @@ export default function Profile() {
                 <Heading
                     variant="small"
                     title="Perfil"
-                    description="Actualiza tu nombre, usuario de acceso y correo electrónico opcional"
+                    description="Actualiza tu nombre, usuario de acceso, celular de asesor y correo electrónico"
                 />
 
                 <Form
@@ -104,6 +104,31 @@ export default function Profile() {
                                 <InputError
                                     className="mt-2"
                                     message={errors.email}
+                                />
+                            </div>
+
+                            <div className="grid gap-2">
+                                <Label htmlFor="phone">
+                                    Celular / WhatsApp{' '}
+                                    <span className="font-normal text-muted-foreground">
+                                        (Se muestra en tu firma de cotizaciones)
+                                    </span>
+                                </Label>
+
+                                <Input
+                                    id="phone"
+                                    type="text"
+                                    maxLength={30}
+                                    className="mt-1 block w-full font-mono"
+                                    defaultValue={auth.user.phone ?? ''}
+                                    name="phone"
+                                    autoComplete="tel"
+                                    placeholder="ej. 71212168"
+                                />
+
+                                <InputError
+                                    className="mt-2"
+                                    message={errors.phone}
                                 />
                             </div>
 

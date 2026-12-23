@@ -43,16 +43,14 @@ class Setting extends Model
     }
 
     /**
-     * Retrieve the normalized configuration for the Quote footer (Bank Accounts, Private QR, Signature).
+     * Retrieve the normalized configuration for the Quote footer (Bank Accounts and Private QR).
      *
      * @return array{
      *     bank_holder: string,
      *     bank_accounts: list<array{bank: string, number: string}>,
      *     qr_title: string,
      *     qr_subtitle: string,
-     *     qr_image_base64: string|null,
-     *     signature_title: string,
-     *     signature_phone: string
+     *     qr_image_base64: string|null
      * }
      */
     public static function getQuoteFooterConfig(): array
@@ -60,12 +58,10 @@ class Setting extends Model
         $rows = static::whereIn('key', [
             'quote_bank_accounts',
             'quote_payment_qr',
-            'quote_advisor_signature',
         ])->pluck('value', 'key');
 
         $banksRaw = json_decode((string) ($rows['quote_bank_accounts'] ?? ''), true);
         $qrRaw = json_decode((string) ($rows['quote_payment_qr'] ?? ''), true);
-        $sigRaw = json_decode((string) ($rows['quote_advisor_signature'] ?? ''), true);
 
         $defaultAccounts = [
             ['bank' => 'Banco Unión (Bs.):', 'number' => '100000458921 (Cta. Cte.)'],
@@ -95,12 +91,6 @@ class Setting extends Model
                 ? (string) $qrRaw['subtitle']
                 : 'Bimetica S.R.L.',
             'qr_image_base64' => $imageBase64,
-            'signature_title' => is_array($sigRaw) && isset($sigRaw['title'])
-                ? (string) $sigRaw['title']
-                : 'FIRMA ASESOR COMERCIAL',
-            'signature_phone' => is_array($sigRaw) && isset($sigRaw['phone'])
-                ? (string) $sigRaw['phone']
-                : '71212168',
         ];
     }
 }

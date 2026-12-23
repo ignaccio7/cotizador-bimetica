@@ -81,19 +81,6 @@ class SettingSeeder extends Seeder
                 'description' => 'Imagen privada del código QR (Base64) y textos mostrados en la cotización.',
             ]
         );
-
-        Setting::firstOrCreate(
-            ['key' => 'quote_advisor_signature'],
-            [
-                'value' => json_encode([
-                    'title' => 'FIRMA ASESOR COMERCIAL',
-                    'phone' => '71212168',
-                ], JSON_UNESCAPED_UNICODE),
-                'type' => 'json',
-                'label' => 'Firma de Asesor Comercial',
-                'description' => 'Título de firma y celular corporativo del pie de cotización.',
-            ]
-        );
     }
 }
 

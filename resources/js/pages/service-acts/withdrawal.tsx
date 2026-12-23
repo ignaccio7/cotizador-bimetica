@@ -12,6 +12,7 @@ import {
     Trash2,
 } from 'lucide-react';
 import { useState } from 'react';
+import { ServiceActLetterhead } from '@/components/service-acts/service-act-letterhead';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -268,7 +269,7 @@ export default function WithdrawalActPage({
             className={
                 isPrint
                     ? 'bg-white text-black font-sans text-[10.5pt] leading-[1.5] space-y-5'
-                    : 'bg-white text-slate-900 font-sans text-[13px] leading-[1.55] px-8 sm:px-12 py-9 space-y-5'
+                    : 'bg-white text-slate-900 font-sans text-[13px] leading-[1.55] space-y-5'
             }
         >
             {/* Título principal */}
@@ -446,9 +447,7 @@ export default function WithdrawalActPage({
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                     {/* Columna Izquierda: Vista Previa Real de la Hoja (8 cols) */}
                     <div className="order-2 lg:order-1 lg:col-span-8">
-                        <div className="max-w-[820px] mx-auto rounded-xl border border-border bg-white shadow-sm overflow-hidden">
-                            {renderDocumentSheet(false)}
-                        </div>
+                        <ServiceActLetterhead>{renderDocumentSheet(false)}</ServiceActLetterhead>
                     </div>
 
                     {/* Columna Derecha: Panel de Datos Editables y Cronología (4 cols) */}
@@ -780,25 +779,9 @@ export default function WithdrawalActPage({
                 </Dialog>
             )}
 
-            {/* Hoja limpia exclusiva para impresión Carta (margin: 0 en @page elimina URL/fecha del navegador y thead/tfoot garantizan márgenes en cada hoja) */}
+            {/* Hoja limpia exclusiva para impresión Carta con membrete lateral vertical en todas las páginas */}
             <div className="hidden print:block w-full">
-                <table className="w-full border-collapse">
-                    <thead className="table-header-group">
-                        <tr>
-                            <td className="h-[1.8cm]" />
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td className="px-[2cm] align-top">{renderDocumentSheet(true)}</td>
-                        </tr>
-                    </tbody>
-                    <tfoot className="table-footer-group">
-                        <tr>
-                            <td className="h-[1.8cm]" />
-                        </tr>
-                    </tfoot>
-                </table>
+                <ServiceActLetterhead isPrint>{renderDocumentSheet(true)}</ServiceActLetterhead>
             </div>
         </>
     );

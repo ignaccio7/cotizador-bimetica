@@ -50,7 +50,7 @@ class SettingController extends Controller
     }
 
     /**
-     * Update bank accounts, private Base64 QR image and commercial signature settings.
+     * Update bank accounts and private Base64 QR image settings.
      */
     public function updateQuoteFooter(UpdateQuoteFooterRequest $request): RedirectResponse
     {
@@ -93,17 +93,7 @@ class SettingController extends Controller
             'json'
         );
 
-        Setting::set(
-            'quote_advisor_signature',
-            json_encode([
-                'title' => trim((string) $validated['signature_title']),
-                'phone' => trim((string) ($validated['signature_phone'] ?? '')),
-            ], JSON_UNESCAPED_UNICODE),
-            'Firma de Asesor Comercial',
-            'json'
-        );
-
         return redirect()->back()
-            ->with('success', 'Pie de cotización (cuentas, QR y firma) actualizado correctamente.');
+            ->with('success', 'Pie de cotización (cuentas bancarias y QR) actualizado correctamente.');
     }
 }

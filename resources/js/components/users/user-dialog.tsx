@@ -21,6 +21,7 @@ export interface UserItem {
     name: string;
     username: string;
     email: string | null;
+    phone?: string | null;
     role: UserRole;
     quotes_count?: number;
     created_at: string;
@@ -119,21 +120,40 @@ export function UserDialog({
                                 <InputError message={errors.username} className="mt-1" />
                             </div>
 
-                            {/* Correo Electrónico (Opcional) */}
-                            <div>
-                                <Label htmlFor="user-email" className="text-xs font-semibold">
-                                    Correo Electrónico{' '}
-                                    <span className="font-normal text-muted-foreground">(Opcional)</span>
-                                </Label>
-                                <Input
-                                    id="user-email"
-                                    name="email"
-                                    type="email"
-                                    defaultValue={userToEdit?.email ?? ''}
-                                    placeholder="ej. cmendoza@bimetica.bo"
-                                    className="text-xs text-foreground mt-1"
-                                />
-                                <InputError message={errors.email} className="mt-1" />
+                            {/* Correo Electrónico y Celular (Opcionales) */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <Label htmlFor="user-email" className="text-xs font-semibold">
+                                        Correo{' '}
+                                        <span className="font-normal text-muted-foreground">(Opcional)</span>
+                                    </Label>
+                                    <Input
+                                        id="user-email"
+                                        name="email"
+                                        type="email"
+                                        defaultValue={userToEdit?.email ?? ''}
+                                        placeholder="ej. cmendoza@bimetica.bo"
+                                        className="text-xs text-foreground mt-1"
+                                    />
+                                    <InputError message={errors.email} className="mt-1" />
+                                </div>
+
+                                <div>
+                                    <Label htmlFor="user-phone" className="text-xs font-semibold">
+                                        Celular{' '}
+                                        <span className="font-normal text-muted-foreground">(Firma)</span>
+                                    </Label>
+                                    <Input
+                                        id="user-phone"
+                                        name="phone"
+                                        type="text"
+                                        maxLength={30}
+                                        defaultValue={userToEdit?.phone ?? ''}
+                                        placeholder="ej. 71212168"
+                                        className="text-xs font-mono text-foreground mt-1"
+                                    />
+                                    <InputError message={errors.phone} className="mt-1" />
+                                </div>
                             </div>
 
                             {/* Rol del Sistema */}

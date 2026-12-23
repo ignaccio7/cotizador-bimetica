@@ -5,6 +5,7 @@ export type User = {
     name: string;
     username: string;
     email: string | null;
+    phone?: string | null;
     role: UserRole;
     avatar?: string;
     email_verified_at: string | null;

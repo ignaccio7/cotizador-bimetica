@@ -138,7 +138,7 @@ class ClientController extends Controller
     }
 
     /**
-     * Search existing clients by name, C.I., phone or code for autocomplete.
+     * Search existing clients across the company by name, C.I., phone or code for autocomplete.
      */
     public function search(Request $request): JsonResponse
     {
@@ -147,25 +147,17 @@ class ClientController extends Controller
             return response()->json(['clients' => []]);
         }
 
-        $user = $request->user();
-        $isAdmin = $user?->isAdmin() === true;
         $like = DB::getDriverName() === 'pgsql' ? 'ilike' : 'like';
         $pattern = "%{$term}%";
 
-        $query = Client::query()
+        $clients = Client::query()
             ->select(['id', 'code', 'full_name', 'ci', 'phone', 'address'])
             ->where(function ($sub) use ($like, $pattern) {
                 $sub->where('full_name', $like, $pattern)
                     ->orWhere('ci', $like, $pattern)
                     ->orWhere('phone', $like, $pattern)
                     ->orWhere('code', $like, $pattern);
-            });
-
-        if (! $isAdmin && $user) {
-            $query->whereHas('quotes', fn ($q) => $q->where('seller_id', $user->id));
-        }
-
-        $clients = $query
+            })
             ->orderByDesc('id')
             ->limit(8)
             ->get();

@@ -27,6 +27,11 @@ class ProfileUpdateRequest extends FormRequest
             $email = is_string($this->input('email')) ? strtolower(trim($this->input('email'))) : '';
             $this->merge(['email' => $email !== '' ? $email : null]);
         }
+
+        if ($this->has('phone')) {
+            $phone = is_string($this->input('phone')) ? trim($this->input('phone')) : '';
+            $this->merge(['phone' => $phone !== '' ? $phone : null]);
+        }
     }
 
     /**
@@ -52,6 +57,7 @@ class ProfileUpdateRequest extends FormRequest
             'username.unique' => 'Este nombre de usuario ya se encuentra registrado.',
             'email.email' => 'Debes ingresar un correo electrónico válido.',
             'email.unique' => 'Este correo electrónico ya se encuentra registrado.',
+            'phone.max' => 'El número de celular no puede superar los 30 caracteres.',
         ];
     }
 }

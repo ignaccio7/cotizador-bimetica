@@ -26,6 +26,12 @@ interface EditableQuotePayload {
     status: string;
     project_address?: string | null;
     filled_parameters?: Record<string, string | number | null> | null;
+    seller?: {
+        id: number;
+        name: string;
+        email?: string | null;
+        phone?: string | null;
+    } | null;
     client?: {
         id: number;
         full_name: string;
@@ -268,6 +274,8 @@ export default function QuoteEdit({
             totalFormula={totalFormula}
             clientParameterGroup={clientParameterGroup}
             serviceInfoParameterGroup={serviceInfoParameterGroup}
+            advisorName={quote.seller?.name}
+            advisorPhone={quote.seller?.phone ?? ''}
             quoteFooter={quoteFooter}
             topBanner={topBanner}
         />

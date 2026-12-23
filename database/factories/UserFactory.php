@@ -28,6 +28,7 @@ class UserFactory extends Factory
             'name' => fake()->name(),
             'username' => strtolower(preg_replace('/[^a-z0-9._-]/i', '', fake()->unique()->userName()) ?: 'user'.fake()->unique()->numberBetween(100, 99999)),
             'email' => fake()->unique()->safeEmail(),
+            'phone' => fake()->numerify('7#######'),
             'role' => User::ROLE_SELLER,
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),

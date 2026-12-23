@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
             [
                 'name' => 'Admin Bimetica',
                 'email' => 'admin@bimetica.bo',
+                'phone' => '71212168',
                 'password' => bcrypt('password'),
                 'role' => User::ROLE_ADMIN,
                 'email_verified_at' => now(),
@@ -31,6 +32,7 @@ class DatabaseSeeder extends Seeder
             [
                 'name' => 'Nestor Rojas',
                 'email' => 'nestorignaciorg@gmail.com',
+                'phone' => '70000001',
                 'password' => bcrypt('password'),
                 'role' => User::ROLE_SELLER,
                 'email_verified_at' => now(),

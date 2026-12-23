@@ -34,6 +34,13 @@ class UpdateUserRequest extends FormRequest
             ]);
         }
 
+        if ($this->has('phone')) {
+            $phone = is_string($this->input('phone')) ? trim($this->input('phone')) : '';
+            $this->merge([
+                'phone' => $phone !== '' ? $phone : null,
+            ]);
+        }
+
         if ($this->has('name') && is_string($this->input('name'))) {
             $this->merge([
                 'name' => trim($this->input('name')),
@@ -68,6 +75,7 @@ class UpdateUserRequest extends FormRequest
                 'max:255',
                 Rule::unique('users', 'email')->ignore($userId),
             ],
+            'phone' => ['nullable', 'string', 'max:30'],
             'role' => ['required', 'string', Rule::in([User::ROLE_ADMIN, User::ROLE_SELLER])],
             'password' => ['nullable', 'string', 'min:8'],
         ];
@@ -90,6 +98,7 @@ class UpdateUserRequest extends FormRequest
             'username.unique' => 'Este nombre de usuario ya se encuentra registrado por otro usuario.',
             'email.email' => 'Debes ingresar un correo electrónico válido.',
             'email.unique' => 'Este correo electrónico ya se encuentra registrado por otro usuario.',
+            'phone.max' => 'El número de celular no puede superar los 30 caracteres.',
             'role.required' => 'Debes seleccionar un rol para el usuario.',
             'role.in' => 'El rol seleccionado no es válido. Solo se permite Administrador o Vendedor.',
             'password.min' => 'La contraseña debe tener al menos 8 caracteres.',

@@ -19,6 +19,7 @@ trait ProfileValidationRules
             'name' => $this->nameRules(),
             'username' => $this->usernameRules($userId),
             'email' => $this->emailRules($userId),
+            'phone' => $this->phoneRules(),
         ];
     }
 
@@ -67,5 +68,15 @@ trait ProfileValidationRules
                 ? Rule::unique(User::class, 'email')
                 : Rule::unique(User::class, 'email')->ignore($userId),
         ];
+    }
+
+    /**
+     * Get the validation rules used to validate optional user phone numbers.
+     *
+     * @return array<int, ValidationRule|array<mixed>|string>
+     */
+    protected function phoneRules(): array
+    {
+        return ['nullable', 'string', 'max:30'];
     }
 }

@@ -8,6 +8,7 @@ import {
     Save,
 } from 'lucide-react';
 import { useState } from 'react';
+import { ServiceActLetterhead } from '@/components/service-acts/service-act-letterhead';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -165,111 +166,91 @@ export default function DeliveryActPage({
         <article
             className={
                 isPrint
-                    ? 'bg-white text-black font-sans text-[11pt] leading-[1.6] min-h-[23.5cm] flex flex-col justify-between'
-                    : 'bg-white text-slate-950 font-sans text-[13.5px] leading-[1.65] px-8 sm:px-14 py-10 sm:py-12 min-h-[820px] flex flex-col justify-between'
+                    ? 'bg-white text-black font-sans text-[11pt] leading-[1.58] space-y-5'
+                    : 'bg-white text-slate-950 font-sans text-[13.5px] leading-[1.6] space-y-5'
             }
         >
-            <div className="space-y-6">
-                {/* Título centrado con sutil acento corporativo */}
-                <header className="text-center pt-1 pb-2 space-y-2">
-                    <h2 className="text-xl font-extrabold uppercase tracking-wider text-[#002845]">
-                        ACTA DE ENTREGA
-                    </h2>
-                    <div className="mx-auto h-0.5 w-24 bg-[#fbad03] [print-color-adjust:exact] [-webkit-print-color-adjust:exact]" />
-                </header>
+            {/* Título centrado */}
+            <header className="text-center pt-1 pb-1">
+                <h2 className="text-xl font-extrabold uppercase tracking-wider text-black">
+                    ACTA DE ENTREGA
+                </h2>
+            </header>
 
-                {/* Párrafo principal */}
-                <p className="text-justify">
-                    En virtud del contrato privado{' '}
-                    <strong className="font-bold">N° {data.contract_number || '___/____'}</strong>,
-                    celebrado en fecha{' '}
-                    <strong className="font-bold">{data.contract_date_text || '___'}</strong>, y en
-                    cumplimiento de lo dispuesto en la Cláusula 18.1 y 18.2, que establece:{' '}
-                    <em className="italic">
-                        “Entregar el producto final del servicio descrito y el Acta de entrega a la
-                        conclusión del mismo”
-                    </em>
-                    ; la empresa DISEÑO Y CONSTRUCCIÓN BIMETICA S.R.L. procede a realizar la entrega
-                    del/los servicio(s) solicitado(s):{' '}
-                    <strong className="font-bold">{data.service_name || 'SERVICIO'}</strong>{' '}
-                    {data.client_treatment || 'al señor(a)'}{' '}
-                    <strong className="font-bold">{data.client_name || 'CLIENTE'}</strong>
-                    {data.dimensions_text.trim() !== '' ? (
-                        <>
-                            , correspondiente a{' '}
-                            <strong className="font-bold">{data.dimensions_text}</strong>
-                        </>
-                    ) : null}
-                    , en los términos y condiciones previamente acordados. Se adjunta a la presente
-                    entrega la siguiente documentación:
-                </p>
+            {/* Párrafo principal */}
+            <p className="text-justify">
+                En virtud del contrato privado{' '}
+                <strong className="font-bold">N° {data.contract_number || '___/____'}</strong>,
+                celebrado en fecha{' '}
+                <strong className="font-bold">{data.contract_date_text || '___'}</strong>, y en
+                cumplimiento de lo dispuesto en la Cláusula 18.1 y 18.2, que establece:{' '}
+                <em className="italic">
+                    “Entregar el producto final del servicio descrito y el Acta de entrega a la
+                    conclusión del mismo”
+                </em>
+                ; la empresa DISEÑO Y CONSTRUCCIÓN BIMETICA S.R.L. procede a realizar la entrega
+                del/los servicio(s) solicitado(s):{' '}
+                <strong className="font-bold">{data.service_name || 'SERVICIO'}</strong>{' '}
+                {data.client_treatment || 'al señor(a)'}{' '}
+                <strong className="font-bold">{data.client_name || 'CLIENTE'}</strong>
+                {data.dimensions_text.trim() !== '' ? (
+                    <>
+                        , correspondiente a{' '}
+                        <strong className="font-bold">{data.dimensions_text}</strong>
+                    </>
+                ) : null}
+                , en los términos y condiciones previamente acordados. Se adjunta a la presente
+                entrega la siguiente documentación:
+            </p>
 
-                {/* Documentación entregada */}
-                <div className="rounded-md border-l-3 border-[#003e65] bg-slate-50/70 px-4 py-3 text-justify whitespace-pre-line [print-color-adjust:exact] [-webkit-print-color-adjust:exact]">
-                    {data.deliverables_text || '—'}
-                </div>
-
-                {/* Párrafo de cierre */}
-                <p className="text-justify">
-                    Por lo que, en muestra de satisfacción, declarando no tener ningún tipo de
-                    reclamo, pendiente de servicio o pago, firmamos al pie de la presente acta.
-                </p>
-
-                {/* Lugar y fecha */}
-                <p className="font-medium">
-                    {data.city || 'La Paz'}, {formatSpanishDate(actDate)}.
-                </p>
-
-                {/* Firmas (evita cortes a la mitad al imprimir) */}
-                <div className="pt-12 space-y-14 break-inside-avoid">
-                    {/* Firma de la Empresa */}
-                    <div className="flex flex-col items-center text-center text-[12px] leading-snug">
-                        <div className="w-72 border-t border-black pt-1.5" />
-                        <div className="font-semibold uppercase">{data.signer_name}</div>
-                        {data.signer_ci && <div>C.I. Nro. {data.signer_ci}</div>}
-                        <div className="uppercase">{data.signer_company}</div>
-                        <div className="font-bold uppercase tracking-wide text-[#002845]">
-                            EMPRESA
-                        </div>
-                    </div>
-
-                    {/* Firma(s) del Cliente */}
-                    <div
-                        className={
-                            signersArray.length > 1
-                                ? 'grid grid-cols-2 gap-x-10 gap-y-12 pt-4'
-                                : 'flex flex-col items-center pt-4'
-                        }
-                    >
-                        {signersArray.map((_, idx) => (
-                            <div
-                                key={idx}
-                                className="flex flex-col items-center text-center text-[12px] leading-relaxed"
-                            >
-                                <div className="w-72 border-t border-black pt-2" />
-                                <div className="w-72 flex items-end gap-1.5 text-left">
-                                    <span className="shrink-0">NOMBRE:</span>
-                                    <span className="flex-1 border-b border-black h-4" />
-                                </div>
-                                <div className="w-60 flex items-end gap-1.5 text-left mt-1">
-                                    <span className="shrink-0">C.I.</span>
-                                    <span className="flex-1 border-b border-black h-4" />
-                                </div>
-                                <div className="font-bold uppercase tracking-wide text-[#002845] mt-1">
-                                    {signersArray.length > 1 ? `CLIENTE ${idx + 1}` : 'CLIENTE'}
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
+            {/* Documentación entregada */}
+            <div className="pl-5 text-justify whitespace-pre-line">
+                {data.deliverables_text || '—'}
             </div>
 
-            {/* Pie de página corporativo en azul cursiva */}
-            {data.footer_text && (
-                <footer className="mt-10 border-t border-slate-200 pt-3 text-center text-[11px] italic text-[#003e65]">
-                    {data.footer_text}
-                </footer>
-            )}
+            {/* Párrafo de cierre */}
+            <p className="text-justify">
+                Por lo que, en muestra de satisfacción, declarando no tener ningún tipo de
+                reclamo, pendiente de servicio o pago, firmamos al pie de la presente acta.
+            </p>
+
+            {/* Lugar y fecha */}
+            <p className="font-medium">
+                {data.city || 'La Paz'}, {formatSpanishDate(actDate)}.
+            </p>
+
+            {/* Firmas paralelas (Empresa izquierda, Cliente(s) derecha) */}
+            <div className="grid grid-cols-2 gap-x-8 gap-y-12 pt-16 break-inside-avoid">
+                {/* Firma de la Empresa */}
+                <div className="flex flex-col items-center justify-end text-center text-[11.5px] leading-snug">
+                    <div className="w-full max-w-[260px] border-t border-black pt-1.5" />
+                    <div className="font-semibold uppercase">{data.signer_name}</div>
+                    {data.signer_ci && <div>C.I. {data.signer_ci}</div>}
+                    <div className="uppercase">{data.signer_company}</div>
+                    <div className="font-bold uppercase tracking-wide">EMPRESA</div>
+                </div>
+
+                {/* Firma(s) del Cliente */}
+                {signersArray.map((_, idx) => (
+                    <div
+                        key={idx}
+                        className="flex flex-col items-center justify-end text-center text-[11.5px] leading-relaxed"
+                    >
+                        <div className="w-full max-w-[260px] border-t border-black pt-2" />
+                        <div className="w-full max-w-[260px] flex items-end gap-1.5 text-left">
+                            <span className="shrink-0">NOMBRE:</span>
+                            <span className="flex-1 border-b border-black h-4" />
+                        </div>
+                        <div className="w-full max-w-[220px] flex items-end gap-1.5 text-left mt-1">
+                            <span className="shrink-0">C.I.</span>
+                            <span className="flex-1 border-b border-black h-4" />
+                        </div>
+                        <div className="font-bold uppercase tracking-wide mt-1">
+                            {signersArray.length > 1 ? `CLIENTE ${idx + 1}` : 'CLIENTE'}
+                        </div>
+                    </div>
+                ))}
+            </div>
         </article>
     );
 
@@ -342,9 +323,9 @@ export default function DeliveryActPage({
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                     {/* Columna Izquierda: Vista Previa Real de la Hoja (8 cols) */}
                     <div className="order-2 lg:order-1 lg:col-span-8">
-                        <div className="max-w-[820px] mx-auto rounded-xl border border-border bg-white shadow-sm overflow-hidden">
+                        <ServiceActLetterhead footerText={data.footer_text}>
                             {renderDocumentSheet(false)}
-                        </div>
+                        </ServiceActLetterhead>
                     </div>
 
                     {/* Columna Derecha: Panel de Datos Editables y Guardado (4 cols) */}
@@ -546,25 +527,11 @@ export default function DeliveryActPage({
                 </div>
             </main>
 
-            {/* Hoja limpia exclusiva para impresión Carta (margin: 0 en @page elimina URL/fecha del navegador y thead/tfoot garantizan márgenes en cada hoja) */}
+            {/* Hoja limpia exclusiva para impresión Carta con membrete lateral vertical en todas las páginas */}
             <div className="hidden print:block w-full">
-                <table className="w-full border-collapse">
-                    <thead className="table-header-group">
-                        <tr>
-                            <td className="h-[1.8cm]" />
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td className="px-[2.2cm] align-top">{renderDocumentSheet(true)}</td>
-                        </tr>
-                    </tbody>
-                    <tfoot className="table-footer-group">
-                        <tr>
-                            <td className="h-[1.6cm]" />
-                        </tr>
-                    </tfoot>
-                </table>
+                <ServiceActLetterhead isPrint footerText={data.footer_text}>
+                    {renderDocumentSheet(true)}
+                </ServiceActLetterhead>
             </div>
         </>
     );

@@ -27,8 +27,6 @@ export interface QuoteFooterConfig {
     qr_title: string;
     qr_subtitle: string;
     qr_image_base64: string | null;
-    signature_title: string;
-    signature_phone: string;
 }
 
 interface QuoteFooterSettingsCardProps {
@@ -48,9 +46,6 @@ export function QuoteFooterSettingsCard({ initialConfig }: QuoteFooterSettingsCa
     const [qrFile, setQrFile] = useState<File | null>(null);
     const [qrPreview, setQrPreview] = useState<string | null>(initialConfig.qr_image_base64);
     const [removeQr, setRemoveQr] = useState(false);
-
-    const [signatureTitle, setSignatureTitle] = useState(initialConfig.signature_title);
-    const [signaturePhone, setSignaturePhone] = useState(initialConfig.signature_phone);
 
     const [processing, setProcessing] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
@@ -112,8 +107,6 @@ export function QuoteFooterSettingsCard({ initialConfig }: QuoteFooterSettingsCa
         if (qrFile) {
             formData.append('qr_image', qrFile);
         }
-        formData.append('signature_title', signatureTitle);
-        formData.append('signature_phone', signaturePhone);
 
         setProcessing(true);
         setErrors({});
@@ -139,7 +132,7 @@ export function QuoteFooterSettingsCard({ initialConfig }: QuoteFooterSettingsCa
                     <div className="flex items-center gap-2">
                         <Landmark className="size-4 text-primary" />
                         <CardTitle className="text-base font-bold text-foreground">
-                            Pie de Cotización (Cuentas Bancarias, QR y Firma)
+                            Pie de Cotización (Cuentas Bancarias y QR)
                         </CardTitle>
                     </div>
                     <Badge
@@ -150,8 +143,9 @@ export function QuoteFooterSettingsCard({ initialConfig }: QuoteFooterSettingsCa
                     </Badge>
                 </div>
                 <CardDescription className="text-xs text-muted-foreground mt-1">
-                    Personaliza las cuentas bancarias habilitadas, la imagen privada del código QR y
-                    los datos de firma comercial que aparecen en el pie de todas las cotizaciones.
+                    Personaliza las cuentas bancarias habilitadas y la imagen privada del código QR
+                    que aparecen en el pie de todas las cotizaciones. La firma y el celular del
+                    asesor se toman automáticamente de cada usuario.
                 </CardDescription>
             </CardHeader>
 
@@ -359,43 +353,6 @@ export function QuoteFooterSettingsCard({ initialConfig }: QuoteFooterSettingsCa
                                         </div>
                                     </div>
                                 </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* 3. Firma Asesor Comercial */}
-                    <div className="border-t border-border pt-5 space-y-3">
-                        <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">
-                            3. Firma Asesor Comercial
-                        </h3>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div className="space-y-1.5">
-                                <Label htmlFor="footer-sig-title" className="text-xs">
-                                    Título de Firma *
-                                </Label>
-                                <Input
-                                    id="footer-sig-title"
-                                    value={signatureTitle}
-                                    onChange={(e) => setSignatureTitle(e.target.value)}
-                                    placeholder="FIRMA ASESOR COMERCIAL"
-                                    className="h-9 text-xs"
-                                />
-                                <InputError message={errors.signature_title} />
-                            </div>
-
-                            <div className="space-y-1.5">
-                                <Label htmlFor="footer-sig-phone" className="text-xs">
-                                    Celular Corporativo
-                                </Label>
-                                <Input
-                                    id="footer-sig-phone"
-                                    value={signaturePhone}
-                                    onChange={(e) => setSignaturePhone(e.target.value)}
-                                    placeholder="Ej. 71212168"
-                                    className="h-9 text-xs font-mono"
-                                />
-                                <InputError message={errors.signature_phone} />
                             </div>
                         </div>
                     </div>

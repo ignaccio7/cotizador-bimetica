@@ -30,8 +30,6 @@ class UpdateQuoteFooterRequest extends FormRequest
             'qr_subtitle' => ['nullable', 'string', 'max:120'],
             'qr_image' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:512'],
             'remove_qr_image' => ['nullable', 'boolean'],
-            'signature_title' => ['required', 'string', 'max:80'],
-            'signature_phone' => ['nullable', 'string', 'max:30'],
         ];
     }
 
@@ -49,8 +47,6 @@ class UpdateQuoteFooterRequest extends FormRequest
             'qr_title' => 'título del QR',
             'qr_subtitle' => 'subtítulo del QR',
             'qr_image' => 'imagen del código QR',
-            'signature_title' => 'título de firma',
-            'signature_phone' => 'celular corporativo',
         ];
     }
 
@@ -69,7 +65,6 @@ class UpdateQuoteFooterRequest extends FormRequest
             'qr_image.image' => 'El archivo del QR debe ser una imagen válida.',
             'qr_image.mimes' => 'La imagen del QR debe estar en formato PNG, JPG o WEBP.',
             'qr_image.max' => 'La imagen del QR no debe superar los 512 KB (recomendado 300×300 a 500×500 px).',
-            'signature_title.required' => 'El título de la firma es obligatorio.',
         ];
     }
 }

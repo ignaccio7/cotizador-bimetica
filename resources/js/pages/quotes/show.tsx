@@ -53,6 +53,7 @@ interface SellerPayload {
     id: number;
     name: string;
     email?: string;
+    phone?: string | null;
 }
 
 interface FloorPayload {
@@ -476,6 +477,7 @@ export default function QuoteShow({
                         designParameters={designParameters}
                         availableParameters={parameters}
                         advisorName={advisorName}
+                        advisorPhone={quote.seller?.phone ?? ''}
                         quoteDate={formattedQuoteDate}
                         savedTotalAmount={Number(quote.total_amount)}
                         totalFormula={totalFormula}

@@ -164,7 +164,7 @@ export default function UsersIndex({ users, filters }: Props) {
                     <form onSubmit={handleSearch} className="relative flex-1 sm:max-w-md">
                         <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                         <Input
-                            placeholder="Buscar por nombre, usuario, correo o rol..."
+                            placeholder="Buscar por nombre, usuario, correo, celular o rol..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                             className="pl-9 pr-8 text-xs bg-card"
@@ -190,6 +190,7 @@ export default function UsersIndex({ users, filters }: Props) {
                                 <tr>
                                     <th className="py-3 px-4">Usuario</th>
                                     <th className="py-3 px-4">Correo Electrónico</th>
+                                    <th className="py-3 px-4">Celular</th>
                                     <th className="py-3 px-4 text-center">Rol en el Sistema</th>
                                     <th className="py-3 px-4 text-center">Cotizaciones</th>
                                     <th className="py-3 px-4 text-right">Fecha Registro</th>
@@ -199,7 +200,7 @@ export default function UsersIndex({ users, filters }: Props) {
                             <tbody className="divide-y divide-border/40">
                                 {users.data.length === 0 ? (
                                     <tr>
-                                        <td colSpan={6} className="py-12 text-center text-muted-foreground">
+                                        <td colSpan={7} className="py-12 text-center text-muted-foreground">
                                             <div className="flex flex-col items-center justify-center gap-2">
                                                 <Users className="size-8 text-muted-foreground/40 stroke-1" />
                                                 <p className="font-medium text-foreground text-sm">
@@ -249,6 +250,11 @@ export default function UsersIndex({ users, filters }: Props) {
                                                 {/* Correo Electrónico */}
                                                 <td className="py-3.5 px-4 font-mono text-muted-foreground">
                                                     {user.email || <span className="text-muted-foreground/50">—</span>}
+                                                </td>
+
+                                                {/* Celular */}
+                                                <td className="py-3.5 px-4 font-mono text-foreground">
+                                                    {user.phone || <span className="text-muted-foreground/50">—</span>}
                                                 </td>
 
                                                 {/* Rol */}

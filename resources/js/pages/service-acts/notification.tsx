@@ -8,6 +8,7 @@ import {
     Save,
 } from 'lucide-react';
 import { useState } from 'react';
+import { ServiceActLetterhead } from '@/components/service-acts/service-act-letterhead';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -170,7 +171,7 @@ export default function NotificationActPage({
             className={
                 isPrint
                     ? 'bg-white text-black font-sans text-[10.5pt] leading-[1.48] space-y-3.5'
-                    : 'bg-white text-slate-950 font-sans text-[13px] leading-[1.55] px-8 sm:px-14 py-10 sm:py-12 space-y-4'
+                    : 'bg-white text-slate-950 font-sans text-[13px] leading-[1.55] space-y-4'
             }
         >
             {/* Lugar y Fecha alineados a la derecha */}
@@ -386,9 +387,7 @@ export default function NotificationActPage({
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                     {/* Columna Izquierda: Vista Previa Real de la Carta (8 cols) */}
                     <div className="order-2 lg:order-1 lg:col-span-8">
-                        <div className="max-w-[820px] mx-auto rounded-xl border border-border bg-white shadow-sm overflow-hidden">
-                            {renderDocumentSheet(false)}
-                        </div>
+                        <ServiceActLetterhead>{renderDocumentSheet(false)}</ServiceActLetterhead>
                     </div>
 
                     {/* Columna Derecha: Panel de Datos Editables y Guardado (4 cols) */}
@@ -607,25 +606,9 @@ export default function NotificationActPage({
                 </div>
             </main>
 
-            {/* Hoja limpia exclusiva para impresión Carta (margin: 0 en @page elimina URL/fecha del navegador y thead/tfoot garantizan márgenes en cada hoja) */}
+            {/* Hoja limpia exclusiva para impresión Carta con membrete lateral vertical en todas las páginas */}
             <div className="hidden print:block w-full">
-                <table className="w-full border-collapse">
-                    <thead className="table-header-group">
-                        <tr>
-                            <td className="h-[1.8cm]" />
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td className="px-[2.2cm] align-top">{renderDocumentSheet(true)}</td>
-                        </tr>
-                    </tbody>
-                    <tfoot className="table-footer-group">
-                        <tr>
-                            <td className="h-[1.6cm]" />
-                        </tr>
-                    </tfoot>
-                </table>
+                <ServiceActLetterhead isPrint>{renderDocumentSheet(true)}</ServiceActLetterhead>
             </div>
         </>
     );

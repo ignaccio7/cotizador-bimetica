@@ -42,6 +42,8 @@ export interface QuoteEditorProps {
     totalFormula?: string;
     clientParameterGroup?: string;
     serviceInfoParameterGroup?: string;
+    advisorName?: string;
+    advisorPhone?: string | null;
     quoteFooter?: QuoteFooterConfig;
     topBanner?: ReactNode;
 }
@@ -55,14 +57,18 @@ export function QuoteEditor({
     totalFormula = 'services_subtotal',
     clientParameterGroup = '',
     serviceInfoParameterGroup = '',
+    advisorName: advisorNameProp,
+    advisorPhone: advisorPhoneProp,
     quoteFooter,
     topBanner,
 }: QuoteEditorProps) {
     const { flash, auth } = usePage<{
         flash?: { success?: string; error?: string };
-        auth?: { user?: { name?: string } };
+        auth?: { user?: { name?: string; phone?: string | null } };
     }>().props;
-    const advisorName = auth?.user?.name || 'Asesor Bimetica';
+    const advisorName = advisorNameProp || auth?.user?.name || 'Asesor Bimetica';
+    const advisorPhone =
+        advisorPhoneProp !== undefined ? advisorPhoneProp : (auth?.user?.phone ?? null);
     const isEditing = mode === 'edit';
     const availableServices = services;
     const availableParameters = parameters;
@@ -360,7 +366,11 @@ export function QuoteEditor({
                         </div>
 
                         {/* PIE DE COTIZACIÓN INSTITUCIONAL a ras del borde inferior redondeado */}
-                        <QuoteSheetFooter advisorName={advisorName} quoteFooter={quoteFooter} />
+                        <QuoteSheetFooter
+                            advisorName={advisorName}
+                            advisorPhone={advisorPhone}
+                            quoteFooter={quoteFooter}
+                        />
                     </div>
 
                     {/* COLUMNA DERECHA: MOTOR DE CÁLCULO (4 COLUMNAS) */}
@@ -583,6 +593,8 @@ export function QuoteEditor({
                     activeServices={activeServices}
                     catalogServiceNames={availableServices.map((s) => s.name)}
                     serviceVariables={serviceVariables}
+                    advisorName={advisorName}
+                    advisorPhone={advisorPhone}
                     totalFormula={totalFormula}
                     clientParameterGroup={clientParameterGroup}
                     serviceInfoParameterGroup={serviceInfoParameterGroup}

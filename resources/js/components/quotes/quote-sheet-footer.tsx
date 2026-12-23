@@ -8,15 +8,17 @@ const DEFAULT_BANK_ACCOUNTS = [
     { bank: 'Banco BCP (Bs.):', number: '201-5098234-3-12 (Cta. Ahorros)' },
 ];
 
+const CORPORATE_PHONE = '71212168';
+
 interface QuoteSheetFooterProps {
     advisorName?: string;
-    advisorPhone?: string;
+    advisorPhone?: string | null;
     quoteFooter?: QuoteFooterConfig;
 }
 
 export function QuoteSheetFooter({
     advisorName = 'Asesor Bimetica',
-    advisorPhone = '71212168',
+    advisorPhone = '',
     quoteFooter,
 }: QuoteSheetFooterProps) {
     const bankHolder = quoteFooter?.bank_holder || 'BIMETICA S.R.L.';
@@ -24,8 +26,7 @@ export function QuoteSheetFooter({
     const qrTitle = quoteFooter?.qr_title || 'QR SIMPLE';
     const qrSubtitle = quoteFooter?.qr_subtitle ?? 'Bimetica S.R.L.';
     const qrImage = quoteFooter?.qr_image_base64 || null;
-    const signatureTitle = quoteFooter?.signature_title || 'FIRMA ASESOR COMERCIAL';
-    const effectivePhone = quoteFooter?.signature_phone || advisorPhone;
+    const cleanAdvisorPhone = (advisorPhone ?? '').trim();
 
     return (
         <footer className="print-break-inside-avoid">
@@ -82,12 +83,12 @@ export function QuoteSheetFooter({
                         <div className="md:col-span-3 text-center px-2 pb-1">
                             <div className="border-t border-slate-500 pt-1.5 text-[9.5px] leading-tight">
                                 <div className="font-black uppercase text-[#002845]">
-                                    {signatureTitle}
+                                    FIRMA ASESOR COMERCIAL
                                 </div>
                                 <div className="font-bold text-slate-900 mt-0.5">{advisorName}</div>
-                                {effectivePhone && (
+                                {cleanAdvisorPhone && (
                                     <div className="text-slate-600 font-mono">
-                                        Cel: {effectivePhone}
+                                        Cel: {cleanAdvisorPhone}
                                     </div>
                                 )}
                             </div>
@@ -115,16 +116,10 @@ export function QuoteSheetFooter({
                         <Globe className="size-3 text-[#fbad03]" />
                         <span>bimetica.com.bo</span>
                     </a>
-                    {effectivePhone && (
-                        <span className="inline-flex items-center gap-1">
-                            <Phone className="size-3 text-[#fbad03]" />
-                            <span>
-                                {effectivePhone.startsWith('+')
-                                    ? effectivePhone
-                                    : `+591 ${effectivePhone}`}
-                            </span>
-                        </span>
-                    )}
+                    <span className="inline-flex items-center gap-1">
+                        <Phone className="size-3 text-[#fbad03]" />
+                        <span>+591 {CORPORATE_PHONE}</span>
+                    </span>
                 </div>
                 <BimeticaSocialLinks variant="footer" />
             </div>

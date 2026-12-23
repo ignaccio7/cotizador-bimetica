@@ -214,7 +214,7 @@ class ParameterSeeder extends Seeder
                 'scope'       => 'service',
                 'name'        => 'Al contado',
                 'type'        => 'formula',
-                'value'       => 'round(subtotal * (m2 <= 1000 ? 0.95 : 0.97), 0)',
+                'value'       => 'ceil(round(subtotal * (m2 <= 1000 ? 0.95 : 0.97), 6))',
                 'description' => null,
             ],
             [

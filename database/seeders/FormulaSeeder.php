@@ -316,43 +316,43 @@ class FormulaSeeder extends Seeder
                 ],
             ],
 
-            // 9. ESTUDIO DE SUELOS GEOLÓGICO - GEOTÉCNICO (sin Arancel)
+            // 9. ESTUDIO DE SUELOS GEOLÓGICO - GEOTÉCNICO (sin Arancel, con Viático)
             'ESTUDIO DE SUELOS GEOLÓGICO - GEOTÉCNICO' => [
                 [
                     'code' => 'inversion_bs',
                     'name' => 'INVERSIÓN BS.',
-                    'expression' => "ceil((pozos >= 1 and pozos <= 7) ? (pozos * 2500) : 0)",
+                    'expression' => "(pozos >= 1 and pozos <= 7) ? (ceil(pozos * 2500) + viatico) : 0",
                     'is_visible' => true,
                     'is_subtotal' => true,
                     'variables' => ['pozos'],
                 ],
             ],
 
-            // 10. TRÁMITES (sin Arancel)
+            // 10. TRÁMITES (sin Arancel, con Viático)
             'TRÁMITES' => [
                 [
                     'code' => 'inversion_bs',
                     'name' => 'INVERSIÓN BS.',
-                    'expression' => "costo",
+                    'expression' => "(costo <= 0) ? 0 : (ceil(costo) + viatico)",
                     'is_visible' => true,
                     'is_subtotal' => true,
                     'variables' => ['costo'],
                 ],
             ],
 
-            // 11. LEVANTAMIENTO TOPOGRÁFICO GEOREFERENCIADO (sin Arancel)
+            // 11. LEVANTAMIENTO TOPOGRÁFICO GEOREFERENCIADO (sin Arancel, con Viático)
             'LEVANTAMIENTO TOPOGRÁFICO GEOREFERENCIADO' => [
                 [
                     'code' => 'inversion_bs',
                     'name' => 'INVERSIÓN BS.',
-                    'expression' => "costo",
+                    'expression' => "(costo <= 0) ? 0 : (ceil(costo) + viatico)",
                     'is_visible' => true,
                     'is_subtotal' => true,
                     'variables' => ['costo'],
                 ],
             ],
 
-            // 12. CONSTRUCCIÓN EN OBRA GRUESA (sin Arancel)
+            // 12. CONSTRUCCIÓN EN OBRA GRUESA (sin Arancel, con Viático)
             'CONSTRUCCIÓN EN OBRA GRUESA' => [
                 [
                     'code' => 'mano_obra',
@@ -365,14 +365,14 @@ class FormulaSeeder extends Seeder
                 [
                     'code' => 'inversion_bs',
                     'name' => 'INVERSIÓN BS.',
-                    'expression' => "m2 * 1950",
+                    'expression' => "(m2 <= 0) ? 0 : (ceil(m2 * 1950) + viatico)",
                     'is_visible' => true,
                     'is_subtotal' => true,
                     'variables' => ['m2'],
                 ],
             ],
 
-            // 13. CONSTRUCCIÓN EN OBRA FINA (sin Arancel)
+            // 13. CONSTRUCCIÓN EN OBRA FINA (sin Arancel, con Viático)
             'CONSTRUCCIÓN EN OBRA FINA' => [
                 [
                     'code' => 'mano_obra',
@@ -385,19 +385,19 @@ class FormulaSeeder extends Seeder
                 [
                     'code' => 'inversion_bs',
                     'name' => 'INVERSIÓN BS.',
-                    'expression' => "m2 * 3600",
+                    'expression' => "(m2 <= 0) ? 0 : (ceil(m2 * 3600) + viatico)",
                     'is_visible' => true,
                     'is_subtotal' => true,
                     'variables' => ['m2'],
                 ],
             ],
 
-            // 14. CONSTRUCCIÓN TOTAL (sin Arancel)
+            // 14. CONSTRUCCIÓN TOTAL (sin Arancel, con Viático)
             'CONSTRUCCIÓN TOTAL' => [
                 [
                     'code' => 'inversion_bs',
                     'name' => 'INVERSIÓN BS.',
-                    'expression' => "m2 * 5950",
+                    'expression' => "(m2 <= 0) ? 0 : (ceil(m2 * 5950) + viatico)",
                     'is_visible' => true,
                     'is_subtotal' => true,
                     'variables' => ['m2'],

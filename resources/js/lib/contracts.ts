@@ -420,7 +420,9 @@ export function computeContractMetrics(
                         }
                     } else {
                         const labelLower = metric.label.toLowerCase();
-                        const formatted = isPositiveNumber ? `Bs. ${rawVal}` : rawVal;
+                        const formatted = isPositiveNumber
+                            ? numberToBolivianosLiteral(numericVal)
+                            : rawVal;
                         const phrase = `${labelLower} de ${formatted}`;
                         singleFormulaTexts.push(phrase);
                         multiFormulaClauses.push(phrase);
@@ -456,7 +458,7 @@ export function computeContractMetrics(
     }
 
     const breakdownParts = serviceSummaries.map((item) => {
-        const amountStr = `Bs. ${item.agreedInt.toLocaleString('es-BO')}`;
+        const amountStr = numberToBolivianosLiteral(item.agreedInt);
         let line = `${item.name} con ${amountStr}`;
 
         if (item.units.length > 0) {
