@@ -38,3 +38,17 @@ void createInertiaApp({
 
 // This will set light / dark mode on load...
 initializeTheme();
+
+// Evita que la rueda del mouse altere accidentalmente el valor de cualquier <input type="number"> al hacer scroll
+if (typeof document !== 'undefined') {
+    document.addEventListener(
+        'wheel',
+        () => {
+            const active = document.activeElement;
+            if (active instanceof HTMLInputElement && active.type === 'number') {
+                active.blur();
+            }
+        },
+        { capture: true, passive: true }
+    );
+}

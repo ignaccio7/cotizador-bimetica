@@ -259,6 +259,18 @@
     body {
         @apply bg-background text-foreground;
     }
+
+    /* Ocultar flechas nativas de incremento en inputs numéricos para evitar cambios accidentales */
+    input[type='number']::-webkit-inner-spin-button,
+    input[type='number']::-webkit-outer-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+
+    input[type='number'] {
+        -moz-appearance: textfield;
+        appearance: textfield;
+    }
 }
 
 /* ── CALIBRACIÓN DE IMPRESIÓN Y EXPORTACIÓN A PDF (ESTILO INSTITUCIONAL BIMETICA) ── */
